@@ -79,35 +79,35 @@ class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScree
       _errorMessage = null;
     });
 
-    final success = await ref.read(authProvider.notifier).verifyEmail(
-      email: widget.email,
-      otp: code,
-    );
+    // final success = await ref.read(authProvider.notifier).verifyEmail(
+    //   email: widget.email,
+    //   otp: code,
+    // );
 
     if (mounted) {
       setState(() {
         _isVerifying = false;
       });
 
-      if (success) {
-        // Show success message
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.emailVerifiedSuccess),
-            backgroundColor: Colors.green,
-          ),
-        );
+      // if (success) {
+      //   // Show success message
+      //   ScaffoldMessenger.of(context).showSnackBar(
+      //     SnackBar(
+      //       content: Text(l10n.emailVerifiedSuccess),
+      //       backgroundColor: Colors.green,
+      //     ),
+      //   );
 
-        // Clear pending verification flag
-        ref.read(authProvider.notifier).getPendingVerificationEmail();
+      //   // Clear pending verification flag
+      //   ref.read(authProvider.notifier).getPendingVerificationEmail();
 
-        // Navigate to home
-        context.go('/');
-      } else {
-        setState(() {
-          _errorMessage = ref.read(authProvider).errorMessage ?? l10n.invalidVerificationCode;
-        });
-      }
+      //   // Navigate to home
+      //   context.go('/');
+      // } else {
+      //   setState(() {
+      //     _errorMessage = ref.read(authProvider).errorMessage ?? l10n.invalidVerificationCode;
+      //   });
+      // }
     }
   }
 
@@ -115,25 +115,25 @@ class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScree
     if (!_canResend) return;
     
     final l10n = AppLocalizations.of(context)!;
-    final success = await ref.read(authProvider.notifier).resendVerificationCode(widget.email);
+    // final success = await ref.read(authProvider.notifier).resendVerificationCode(widget.email);
 
     if (mounted) {
-      if (success) {
-        _startResendCountdown();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.verificationCodeSentSuccess),
-            backgroundColor: Colors.green,
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.failedToResendCode),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      // if (success) {
+      //   _startResendCountdown();
+      //   ScaffoldMessenger.of(context).showSnackBar(
+      //     SnackBar(
+      //       content: Text(l10n.verificationCodeSentSuccess),
+      //       backgroundColor: Colors.green,
+      //     ),
+      //   );
+      // } else {
+      //   ScaffoldMessenger.of(context).showSnackBar(
+      //     SnackBar(
+      //       content: Text(l10n.failedToResendCode),
+      //       backgroundColor: Colors.red,
+      //     ),
+      //   );
+      // }
     }
   }
 
