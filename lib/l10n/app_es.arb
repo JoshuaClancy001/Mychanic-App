@@ -1,0 +1,486 @@
+{
+  "@@locale": "es",
+  
+  "appName": "Mychanic",
+  "welcome": "Bienvenido",
+  "welcomeBack": "Bienvenido de nuevo",
+  "email": "Correo electrónico",
+  "password": "Contraseña",
+  "confirmPassword": "Confirmar contraseña",
+  "continueButton": "Continuar",
+  "cancel": "Cancelar",
+  "close": "Cerrar",
+  "save": "Guardar",
+  "delete": "Eliminar",
+  "edit": "Editar",
+  "home": "Inicio",
+  "settings": "Configuración",
+  "about": "Acerca de",
+  "loading": "Cargando",
+  "error": "Error",
+  "success": "Éxito",
+  "yes": "Sí",
+  "no": "No",
+  "ok": "OK",
+  "retry": "Reintentar",
+  
+  "signIn": "Iniciar sesión",
+  "signUp": "Registrarse",
+  "logout": "Cerrar sesión",
+  "login": "Ingresar",
+  "welcomeBackTitle": "Bienvenido de nuevo",
+  "signInToAccount": "Inicia sesión en tu cuenta de taller mecánico",
+  "emailAddress": "Correo electrónico",
+  "enterEmailAddress": "Ingresa tu correo electrónico",
+  "enterEmail": "Ingresa tu correo",
+  "enterPassword": "Ingresa tu contraseña",
+  "enterYourPassword": "Ingresa tu contraseña",
+  "rememberMe": "Recordarme",
+  "forgotPassword": "¿Olvidaste tu contraseña?",
+  "dontHaveAccount": "¿No tienes una cuenta? ",
+  "alreadyHaveAccount": "¿Ya tienes una cuenta? ",
+  "resetPassword": "Restablecer contraseña",
+  "sendResetCode": "Enviar código de restablecimiento",
+  "verifyAndReset": "Verificar y restablecer contraseña",
+  "enterVerificationCode": "Ingresa el código de verificación",
+  "enterNewPassword": "Ingresa una nueva contraseña",
+  "newPasswordHint": "Ingresa nueva contraseña (mín. 6 caracteres)",
+  "resetPasswordDesc": "Ingresa tu correo para recibir un código de restablecimiento",
+  "resetCodeSent": "¡Código enviado! Revisa tu correo electrónico.",
+  "passwordResetSuccess": "¡Contraseña restablecida con éxito! Ahora puedes iniciar sesión.",
+  "invalidOrExpiredCode": "Código inválido o expirado. Por favor, inténtalo de nuevo.",
+  
+  "pleaseEnterEmail": "Por favor, ingresa tu correo electrónico",
+  "pleaseEnterValidEmail": "Por favor, ingresa un correo válido",
+  "pleaseEnterPassword": "Por favor, ingresa tu contraseña",
+  "passwordMinLength": "La contraseña debe tener al menos 6 caracteres",
+  "passwordsDoNotMatch": "Las contraseñas no coinciden",
+  "pleaseEnterCode": "Por favor, ingresa el código",
+  "pleaseEnterNewPassword": "Por favor, ingresa una nueva contraseña",
+  "pleaseFillAllFields": "Por favor, completa todos los campos requeridos",
+  
+  "verifyEmail": "Verificar correo",
+  "emailVerification": "Verificación de correo electrónico",
+  "verificationCodeSent": "Hemos enviado un código de 6 dígitos a",
+  "enterVerificationCodeBelow": "Ingresa el código a continuación para verificar tu correo",
+  "enterSixDigitCode": "Ingresa el código de 6 dígitos",
+  "verifyEmailButton": "Verificar correo",
+  "resendCode": "Reenviar código",
+  "resendCodeIn": "Reenviar código en {seconds}s",
+  "@resendCodeIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "didntReceiveCode": "¿No recibiste el código?",
+  "enterComplete6DigitCode": "Por favor, ingresa el código completo de 6 dígitos",
+  "emailVerifiedSuccess": "¡Correo verificado exitosamente!",
+  "invalidVerificationCode": "Código de verificación inválido",
+  "verificationCodeSentSuccess": "¡Código de verificación enviado! Revisa tu correo.",
+  "failedToResendCode": "Error al reenviar el código. Por favor, inténtalo de nuevo.",
+  
+  "createAccount": "Crear cuenta",
+  "inviteCode": "Código de invitación",
+  "enterInviteCode": "Ingresa tu código de invitación",
+  "validateCode": "Validar código",
+  "inviteCodeRequired": "Se requiere un código de invitación para registrarse",
+  "personalInformation": "Información personal",
+  "firstName": "Nombre",
+  "lastName": "Apellido",
+  "enterFirstName": "Ingresa tu nombre",
+  "enterLastName": "Ingresa tu apellido",
+  "shopInformation": "Información del taller",
+  "shopName": "Nombre del taller",
+  "shopCode": "Código del taller",
+  "address": "Dirección",
+  "city": "Ciudad",
+  "state": "Estado",
+  "zipCode": "Código postal",
+  "country": "País",
+  "phoneNumber": "Número de teléfono",
+  "enterShopName": "Ingresa el nombre del taller",
+  "enterAddress": "Ingresa la dirección",
+  "enterCity": "Ingresa la ciudad",
+  "enterState": "Ingresa el estado",
+  "enterZipCode": "Ingresa el código postal",
+  "enterPhoneNumber": "Ingresa el número de teléfono",
+  "optional": "Opcional",
+  "next": "Siguiente",
+  "back": "Atrás",
+  "createAccountButton": "Crear cuenta",
+  
+  "welcomeBackUser": "Bienvenido de nuevo,",
+  "startNewDiagnostic": "Iniciar nuevo diagnóstico",
+  "inProgressSessions": "Sesiones en progreso",
+  "viewAll": "Ver todas",
+  "noSessionsYet": "Aún no hay sesiones",
+  "startNewDiagnosticToGetGoing": "Inicia un nuevo diagnóstico para comenzar",
+  "quickActions": "Acciones rápidas",
+  "sessionHistory": "Historial de sesiones",
+  "viewAllPastDiagnostics": "Ver todos los diagnósticos anteriores",
+  "sendFeedback": "Enviar comentarios",
+  "helpUsImprove": "Ayúdanos a mejorar Mychanic",
+  "recentSessions": "Sesiones recientes",
+  "total": "Total",
+  "complete": "Completadas",
+  "rate": "Tasa",
+  "couldNotOpenFeedbackForm": "No se pudo abrir el formulario de comentarios",
+  "errorOpeningForm": "Error al abrir formulario: {error}",
+  "@errorOpeningForm": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  
+  "aboutMychanic": "Acerca de Mychanic",
+  "version": "Versión 1.0.0",
+  "aiPoweredDiagnostic": "Asistente de diagnóstico automotriz con inteligencia artificial",
+  "copyright": "© 2024 Mychanic",
+  "appVersion": "Mychanic v1.0.0",
+  
+  "language": "Idioma",
+  "selectLanguage": "Seleccionar idioma",
+  "english": "English",
+  "spanish": "Español",
+  
+  "deleteChatSession": "Eliminar sesión de chat",
+  "deleteSessionConfirmation": "¿Estás seguro de que deseas eliminar \"{title}\"? Esta acción no se puede deshacer.",
+  "@deleteSessionConfirmation": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSessionDeleted": "Sesión de chat eliminada",
+  "failedToDeleteSession": "Error al eliminar la sesión",
+  
+  "vehicleInformation": "Información del vehículo",
+  "manualEntry": "Ingreso manual",
+  "enterVehicleDetails": "Ingresar detalles del vehículo",
+  "startByEnteringVin": "Comienza ingresando el VIN para identificar automáticamente el vehículo",
+  "vehicleIdentificationNumber": "Número de identificación del vehículo (VIN)",
+  "enter17CharacterVin": "Ingresa el VIN de 17 caracteres",
+  "scanVin": "Escanear VIN",
+  "continueToDtcEntry": "Continuar al ingreso de DTC",
+  "tryVinEntry": "Probar ingreso de VIN",
+  "manuallyEnterVehicleInfo": "Ingresar información del vehículo manualmente",
+  "lookingUpVehicleInfo": "Buscando información del vehículo...",
+  "vehicleIdentifiedSuccess": "Vehículo identificado exitosamente",
+  "unableToIdentifyVehicle": "No se pudo identificar el vehículo - prueba el ingreso manual",
+  "continueTypingVin": "Continúa escribiendo el VIN...",
+  "invalidVinFormat": "Formato de VIN inválido",
+  "vehicleIdentified": "Vehículo identificado",
+  "year": "Año",
+  "make": "Marca",
+  "model": "Modelo",
+  "engine": "Motor",
+  "vin": "VIN",
+  "unknown": "Desconocido",
+  "manualVehicleEntry": "Ingreso manual de vehículo",
+  "yearHint": "ej., 2020",
+  "makeHint": "ej., Honda, Toyota, Ford",
+  "modelHint": "ej., Civic, Camry, F-150",
+  
+  "vehicleDiagnosis": "Diagnóstico del vehículo",
+  "diagnosticTroubleCodes": "Códigos de diagnóstico de problemas (DTC)",
+  "enterDtcCodes": "Ingresa los códigos DTC mostrados en tu escáner, separados por comas",
+  "dtcCodesLabel": "Códigos DTC",
+  "dtcCodesHint": "ej., P0301, P0420, B0001",
+  "dtcCodesHelper": "Formato: Letra + 4 dígitos (P0301, B0001, etc.)",
+  "symptomsDescription": "Descripción de síntomas",
+  "describeSymptomsPrompt": "Describe qué síntomas estás experimentando con el vehículo",
+  "symptomsLabel": "Síntomas",
+  "symptomsHint": "ej., Motor inestable al ralentí, luz de motor, poca aceleración...",
+  "describeSymptoms": "Por favor, describe los síntomas que estás experimentando",
+  "generateDiagnosis": "Generar diagnóstico",
+  "clearAll": "Limpiar todo",
+  "completeFollowing": "Completa lo siguiente para continuar:",
+  "enterValidDtcCodes": "Ingresar códigos DTC válidos (opcional)",
+  "describeSymptomsCaps": "Describir síntomas",
+  "fixInvalidDtcCodes": "Corregir códigos DTC inválidos",
+  "dtcAnalysis": "Análisis de DTC",
+  "invalidFormatDtc": "Formato inválido - debe ser Letra + 4 dígitos",
+  "engineRoughIdle": "Motor inestable al ralentí",
+  "poorAcceleration": "Poca aceleración",
+  "checkEngineLight": "Luz de motor encendida",
+  "hardStarting": "Dificultad para arrancar",
+  "unusualNoises": "Ruidos inusuales",
+  
+  "scanVinTitle": "Escanear VIN",
+  "takePhotoOrSelect": "Toma una foto o selecciona de tu galería",
+  "vehicleIdentifiedLabel": "Vehículo Identificado:",
+  "decodingVin": "Decodificando VIN...",
+  "tipsForBestResults": "Consejos para Mejores Resultados:",
+  "tipFillFrame": "Llena el marco con la etiqueta/sticker del VIN",
+  "tipWorksInLighting": "Funciona con luz brillante u oscura",
+  "tipOkIfAngled": "OK si está ligeramente inclinado o sucio",
+  "orEnterCodeManually": "O ingresa el código manualmente...",
+  "confirm": "Confirmar",
+  "chooseFromLibrary": "Elegir de la Galería",
+  
+  "sessionComplete": "¿Sesión Completa?",
+  "sessionCompleted": "Sesión Completada",
+  "howWasDiagnosticExperience": "¿Cómo fue tu experiencia de diagnóstico?",
+  "reviewYourFeedbackBelow": "Revisa tus comentarios a continuación",
+  "messages": "Mensajes",
+  "stepsRated": "Pasos Calificados",
+  "overallExperience": "Experiencia General",
+  "extremelyHelpful": "Extremadamente Útil",
+  "veryHelpful": "Muy Útil",
+  "somewhatHelpful": "Algo Útil",
+  "notVeryHelpful": "No Muy Útil",
+  "notHelpfulAtAll": "Nada Útil",
+  "additionalFeedbackOptional": "Comentarios adicionales (opcional)",
+  "completeSession": "Completar Sesión",
+  "backToHome": "Volver al Inicio",
+  
+  "vehicleAndDiagnosticInfo": "Información del Vehículo",
+  "vehicleInformationTitle": "Información del Vehículo",
+  "diagnosticInformationTitle": "Información de Diagnóstico",
+  "vinOptional": "VIN (opcional)",
+  "yearPlaceholder": "Año (ej., 2022)",
+  "makePlaceholder": "Marca (ej., Honda)",
+  "modelPlaceholder": "Modelo (ej., CR-V)",
+  "enginePlaceholder": "Motor (ej., 2.0L 4-Cyl)",
+  "mileagePlaceholder": "Kilometraje (ej., 45000)",
+  "dtcCodesPlaceholder": "Códigos DTC (ej., P0420, P0171)",
+  "symptomsPlaceholder": "Síntomas (ej., Luz del motor encendida)",
+  "done": "Listo",
+  
+  "whatAreWeWorkingOn": "¿En qué estamos trabajando?",
+  "describeYourCarProblem": "Describe el problema de tu auto...",
+  "examples": "Ejemplos:",
+  "carWontStart": "El auto no arranca",
+  "checkEngineLightIsOn": "La luz del motor está encendida",
+  "strangeNoiseWhenBraking": "Ruido extraño al frenar",
+  "airConditioningNotWorking": "El aire acondicionado no funciona",
+  
+  "typeYourMessage": "Escribe tu mensaje...",
+  "send": "Enviar",
+  "askMeAnything": "Pregúntame lo que sea sobre el diagnóstico de tu vehículo...",
+  "startConversation": "Iniciar una conversación",
+  "endSession": "Finalizar sesión",
+  "shareSession": "Compartir sesión",
+  "exportSession": "Exportar sesión",
+  "newChat": "Nuevo chat",
+  
+  "allSessions": "Todas las sesiones",
+  "completedSessions": "Completadas",
+  "inProgress": "En progreso",
+  "searchSessions": "Buscar sesiones...",
+  "filterByStatus": "Filtrar por estado",
+  "noSessionsFound": "No se encontraron sesiones",
+  "createFirstSession": "Crea tu primera sesión de diagnóstico para comenzar",
+  "justNow": "Justo ahora",
+  "minutesAgo": "hace {minutes}m",
+  "@minutesAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursAgo": "hace {hours}h",
+  "@hoursAgo": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "daysAgo": "hace {days}d",
+  "@daysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "noVehicleInfo": "Sin información del vehículo",
+  "vehicle": "Vehículo",
+  
+  "sessionNotFound": "Sesión no encontrada",
+  "sessionOverview": "Resumen de sesión",
+  "status": "Estado",
+  "progress": "Progreso",
+  "stepsProgress": "{completed}/{total} pasos",
+  "@stepsProgress": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "created": "Creada",
+  "syncStatus": "Estado de sincronización",
+  "localOnly": "Solo local",
+  "pendingSync": "Sincronización pendiente",
+  "synced": "Sincronizada",
+  "syncError": "Error de sincronización",
+  "completed": "Completada",
+  "cancelled": "Cancelada",
+  "diagnosticTroubleCodesLabel": "Códigos de diagnóstico de problemas",
+  "symptomsReported": "Síntomas reportados",
+  "diagnosticSteps": "Pasos de diagnóstico",
+  "expectedResult": "Resultado esperado: {result}",
+  "@expectedResult": {
+    "placeholders": {
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "notes": "Notas: {notes}",
+  "@notes": {
+    "placeholders": {
+      "notes": {
+        "type": "String"
+      }
+    }
+  },
+  "finalNotes": "Notas finales",
+  "viewFullChat": "Ver chat completo",
+  "chatHistory": "Historial de chat",
+  "messagesCount": "{count} mensajes",
+  "@messagesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionReview": "Revisión de sesión",
+  "overallRating": "Calificación general: {rating}",
+  "@overallRating": {
+    "placeholders": {
+      "rating": {
+        "type": "String"
+      }
+    }
+  },
+  "feedback": "Comentarios:",
+  "noRating": "Sin calificación",
+  "pending": "Pendiente",
+  "passed": "Aprobado",
+  "failed": "Fallido",
+  "skipped": "Omitido",
+  
+  "diagnosisSummary": "Resumen de diagnóstico",
+  "diagnosticSummaryScreen": "Pantalla de resumen de diagnóstico",
+  "comingInStep8": "Próximamente en el paso 8",
+  
+  "visualInspection": "Inspección visual",
+  "visualInspectionDesc": "Realiza una inspección visual del compartimiento del motor, buscando signos obvios de daño, conexiones sueltas o fugas de fluidos.",
+  "expectedResultVisual": "No se encontraron daños visibles ni conexiones sueltas",
+  "ensureEngineCool": "Asegúrate de que el motor esté frío antes de la inspección",
+  "estimatedTime5to10": "5-10 minutos",
+  "checkSparkPlugs": "Revisar bujías",
+  "checkSparkPlugsDesc": "Retira e inspecciona las bujías en busca de desgaste, suciedad o daños. Verifica la separación y condición.",
+  "sparkPlugsClean": "Las bujías están limpias, con separación adecuada y en buenas condiciones",
+  "engineMustBeCool": "El motor debe estar frío. Retira una bujía a la vez para evitar confundir el orden de encendido.",
+  "crossThreadingRisk": "Riesgo de rosca cruzada al reinstalar",
+  "estimatedTime15to20": "15-20 minutos",
+  "testIgnitionCoils": "Probar bobinas de encendido",
+  "testIgnitionCoilsDesc": "Prueba la resistencia de las bobinas de encendido y verifica su funcionamiento adecuado. Busca grietas o marcas de quemaduras.",
+  "coilsWithinSpec": "Las bobinas de encendido están dentro de las especificaciones del fabricante",
+  "disconnectBattery": "Desconecta la batería antes de probar componentes eléctricos",
+  "estimatedTime10to15": "10-15 minutos",
+  "checkFuelSystem": "Revisar sistema de combustible",
+  "checkFuelSystemDesc": "Inspecciona los inyectores de combustible, presión de combustible y calidad del combustible. Verifica el patrón de pulverización adecuado.",
+  "fuelPressureWithinSpec": "Presión de combustible dentro de especificaciones, inyectores pulverizando correctamente",
+  "beCarefulAroundFuel": "Ten mucho cuidado con el combustible - no fumar ni usar llamas abiertas",
+  "fuelUnderPressure": "Combustible bajo presión - usa gafas de seguridad",
+  
+  "homeTooltip": "Inicio",
+  "settingsTooltip": "Configuración",
+  "scanVinTooltip": "Escanear VIN",
+  
+  "sessionDeleted": "Sesión eliminada",
+  "sessionDeletedSuccess": "Sesión de chat eliminada",
+  "failedToDelete": "Error al eliminar",
+  "errorOccurred": "Ocurrió un error",
+  "tryAgain": "Por favor, inténtalo de nuevo",
+  "savedSuccessfully": "Guardado exitosamente",
+  "sendingMessage": "Enviando mensaje...",
+  "attachImage": "Adjuntar Imagen",
+  "takePhoto": "Tomar Foto",
+  "chooseFromGallery": "Elegir de la Galería",
+  "maximumImagesPerMessage": "Máximo 10 imágenes por mensaje",
+  "canAddMoreImages": "Solo puedes agregar {count} imágenes más (máx. 10)",
+  "@canAddMoreImages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "failedToPickImage": "Error al seleccionar imagen",
+  "errorLoadingSession": "Error al cargar sesión: {error}",
+  "@errorLoadingSession": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "markedAsHelpful": "Marcado como: Útil",
+  "markedAsNotHelpful": "Marcado como: No útil",
+  "markedAsNA": "Marcado como: N/A",
+  "vehicleInfoRemoved": "Información del vehículo eliminada",
+  "noChatSessionToReview": "Aún no hay sesión de chat para revisar",
+  "sessionResumed": "Sesión reanudada",
+  "unableToSaveReview": "No se puede guardar la revisión: No has iniciado sesión",
+  "errorSavingSession": "Error al guardar sesión: {error}",
+  "@errorSavingSession": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "failedToUploadImages": "Error al subir imágenes",
+  "errorUploadingImages": "Error al subir imágenes",
+  "errorSavingInformation": "Error al guardar información: {error}",
+  "@errorSavingInformation": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionsSelected": "{count} seleccionadas",
+  "@sessionsSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "loadingSessions": "Cargando sesiones...",
+  "retry": "Reintentar",
+  "startDiagnosis": "Iniciar Diagnóstico",
+  "clearSearch": "Limpiar Búsqueda",
+  "filterSessions": "Filtrar Sesiones",
+  "chooseSessionsToDisplay": "Elige qué sesiones mostrar",
+  "deleteSessionsTitle": "Eliminar Sesiones",
+  "deleteSessionsConfirm": "¿Estás seguro de que quieres eliminar {count} sesión(es)? Esta acción no se puede deshacer.",
+  "@deleteSessionsConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noDiagnosticSteps": "No hay pasos de diagnóstico disponibles",
+  "returnToHome": "Volver al Inicio",
+  "previous": "Anterior",
+  "comingSoon": "Próximamente"
+}

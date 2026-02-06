@@ -1,0 +1,62 @@
+00:00 +0: loading /Users/napgosu/Documents/mychanic/test/new_chat/integration_tests.dart                                                                                                               test/new_chat/integration_tests.dart:16:29: Error: The method 'initDatabase' isn't defined for the type 'DatabaseService'.
+ - 'DatabaseService' is from 'package:mychanic/services/database_service.dart' ('lib/services/database_service.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'initDatabase'.
+      await databaseService.initDatabase();
+                            ^^^^^^^^^^^^
+test/new_chat/integration_tests.dart:189:46: Error: No named parameter with the name 'userId'.
+        await service.uploadSession(session, userId: 'test-user', shopId: 'test-shop');
+                                             ^^^^^^
+test/new_chat/integration_tests.dart:219:29: Error: The method 'initDatabase' isn't defined for the type 'DatabaseService'.
+ - 'DatabaseService' is from 'package:mychanic/services/database_service.dart' ('lib/services/database_service.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'initDatabase'.
+      await databaseService.initDatabase();
+                            ^^^^^^^^^^^^
+test/new_chat/integration_tests.dart:324:29: Error: The method 'initDatabase' isn't defined for the type 'DatabaseService'.
+ - 'DatabaseService' is from 'package:mychanic/services/database_service.dart' ('lib/services/database_service.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'initDatabase'.
+      await databaseService.initDatabase();
+                            ^^^^^^^^^^^^
+test/new_chat/integration_tests.dart:413:29: Error: The method 'initDatabase' isn't defined for the type 'DatabaseService'.
+ - 'DatabaseService' is from 'package:mychanic/services/database_service.dart' ('lib/services/database_service.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'initDatabase'.
+      await databaseService.initDatabase();
+                            ^^^^^^^^^^^^
+test/new_chat/integration_tests.dart:479:29: Error: The method 'initDatabase' isn't defined for the type 'DatabaseService'.
+ - 'DatabaseService' is from 'package:mychanic/services/database_service.dart' ('lib/services/database_service.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'initDatabase'.
+      await databaseService.initDatabase();
+                            ^^^^^^^^^^^^
+00:00 +0 -1: loading /Users/napgosu/Documents/mychanic/test/new_chat/integration_tests.dart [E]                                                                                                        
+  Failed to load "/Users/napgosu/Documents/mychanic/test/new_chat/integration_tests.dart":
+  Compilation failed for testPath=/Users/napgosu/Documents/mychanic/test/new_chat/integration_tests.dart: test/new_chat/integration_tests.dart:16:29: Error: The method 'initDatabase' isn't defined for the type 'DatabaseService'.
+   - 'DatabaseService' is from 'package:mychanic/services/database_service.dart' ('lib/services/database_service.dart').
+  Try correcting the name to the name of an existing method, or defining a method named 'initDatabase'.
+        await databaseService.initDatabase();
+                              ^^^^^^^^^^^^
+  test/new_chat/integration_tests.dart:189:46: Error: No named parameter with the name 'userId'.
+          await service.uploadSession(session, userId: 'test-user', shopId: 'test-shop');
+                                               ^^^^^^
+  test/new_chat/integration_tests.dart:219:29: Error: The method 'initDatabase' isn't defined for the type 'DatabaseService'.
+   - 'DatabaseService' is from 'package:mychanic/services/database_service.dart' ('lib/services/database_service.dart').
+  Try correcting the name to the name of an existing method, or defining a method named 'initDatabase'.
+        await databaseService.initDatabase();
+                              ^^^^^^^^^^^^
+  test/new_chat/integration_tests.dart:324:29: Error: The method 'initDatabase' isn't defined for the type 'DatabaseService'.
+   - 'DatabaseService' is from 'package:mychanic/services/database_service.dart' ('lib/services/database_service.dart').
+  Try correcting the name to the name of an existing method, or defining a method named 'initDatabase'.
+        await databaseService.initDatabase();
+                              ^^^^^^^^^^^^
+  test/new_chat/integration_tests.dart:413:29: Error: The method 'initDatabase' isn't defined for the type 'DatabaseService'.
+   - 'DatabaseService' is from 'package:mychanic/services/database_service.dart' ('lib/services/database_service.dart').
+  Try correcting the name to the name of an existing method, or defining a method named 'initDatabase'.
+        await databaseService.initDatabase();
+                              ^^^^^^^^^^^^
+  test/new_chat/integration_tests.dart:479:29: Error: The method 'initDatabase' isn't defined for the type 'DatabaseService'.
+   - 'DatabaseService' is from 'package:mychanic/services/database_service.dart' ('lib/services/database_service.dart').
+  Try correcting the name to the name of an existing method, or defining a method named 'initDatabase'.
+        await databaseService.initDatabase();
+                              ^^^^^^^^^^^^
+  .
+
+To run this test again: /Users/napgosu/Development/flutter/bin/cache/dart-sdk/bin/dart test /Users/napgosu/Documents/mychanic/test/new_chat/integration_tests.dart -p vm --plain-name 'loading /Users/napgosu/Documents/mychanic/test/new_chat/integration_tests.dart'
+00:00 +0 -1: Some tests failed.                                                                                                                                                                        

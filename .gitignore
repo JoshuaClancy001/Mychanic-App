@@ -1,0 +1,68 @@
+# Flutter
+/build/
+/android/build/
+/ios/build/
+/web/build/
+/macos/build/
+/windows/build/
+/linux/build/
+
+# Dart
+.dart_tool/
+.packages
+pubspec.lock
+.metadata
+
+# Environment variables (IMPORTANT: Keep API keys private)
+.env
+.env.local
+.env.production
+.env.staging
+build_release.local.sh
+
+# Keystore files (CRITICAL: Never commit these!)
+*.jks
+*.keystore
+key.properties
+/android/key.properties
+/android/*.jks
+/android/*.keystore
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Firebase
+/android/app/google-services.json
+/ios/Runner/GoogleService-Info.plist
+/web/firebase-config.js
+
+# Supabase (if using local config files)
+supabase/.branches
+supabase/.temp
+
+# Build artifacts
+*.log
+*.tmp
+*.temp
+
+# Testing
+coverage/
+test/reports/
+
+# Generated files
+*.g.dart
+*.freezed.dart
+*.chopper.dart
+
+# Local database files
+*.db
+*.sqlite
+*.sqlite3

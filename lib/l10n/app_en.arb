@@ -1,0 +1,486 @@
+{
+  "@@locale": "en",
+  
+  "appName": "Mychanic",
+  "welcome": "Welcome",
+  "welcomeBack": "Welcome back",
+  "email": "Email",
+  "password": "Password",
+  "confirmPassword": "Confirm Password",
+  "continueButton": "Continue",
+  "cancel": "Cancel",
+  "close": "Close",
+  "save": "Save",
+  "delete": "Delete",
+  "edit": "Edit",
+  "home": "Home",
+  "settings": "Settings",
+  "about": "About",
+  "loading": "Loading",
+  "error": "Error",
+  "success": "Success",
+  "yes": "Yes",
+  "no": "No",
+  "ok": "OK",
+  "retry": "Retry",
+  
+  "signIn": "Sign In",
+  "signUp": "Sign Up",
+  "logout": "Logout",
+  "login": "Login",
+  "welcomeBackTitle": "Welcome Back",
+  "signInToAccount": "Sign in to your mechanic shop account",
+  "emailAddress": "Email address",
+  "enterEmailAddress": "Enter your email address",
+  "enterEmail": "Enter your email",
+  "enterPassword": "Enter your password",
+  "enterYourPassword": "Enter your password",
+  "rememberMe": "Remember me",
+  "forgotPassword": "Forgot Password?",
+  "dontHaveAccount": "Don't have an account? ",
+  "alreadyHaveAccount": "Already have an account? ",
+  "resetPassword": "Reset Password",
+  "sendResetCode": "Send Reset Code",
+  "verifyAndReset": "Verify & Reset Password",
+  "enterVerificationCode": "Enter verification code",
+  "enterNewPassword": "Enter new password",
+  "newPasswordHint": "Enter new password (min. 6 characters)",
+  "resetPasswordDesc": "Enter your email to receive a password reset code",
+  "resetCodeSent": "Reset code sent! Check your email.",
+  "passwordResetSuccess": "Password reset successfully! You can now sign in.",
+  "invalidOrExpiredCode": "Invalid or expired code. Please try again.",
+  
+  "pleaseEnterEmail": "Please enter your email",
+  "pleaseEnterValidEmail": "Please enter a valid email",
+  "pleaseEnterPassword": "Please enter your password",
+  "passwordMinLength": "Password must be at least 6 characters",
+  "passwordsDoNotMatch": "Passwords do not match",
+  "pleaseEnterCode": "Please enter the code",
+  "pleaseEnterNewPassword": "Please enter a new password",
+  "pleaseFillAllFields": "Please fill in all required fields",
+  
+  "verifyEmail": "Verify Email",
+  "emailVerification": "Email Verification",
+  "verificationCodeSent": "We've sent a 6-digit code to",
+  "enterVerificationCodeBelow": "Enter the code below to verify your email",
+  "enterSixDigitCode": "Enter 6-digit code",
+  "verifyEmailButton": "Verify Email",
+  "resendCode": "Resend Code",
+  "resendCodeIn": "Resend code in {seconds}s",
+  "@resendCodeIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "didntReceiveCode": "Didn't receive the code?",
+  "enterComplete6DigitCode": "Please enter the complete 6-digit code",
+  "emailVerifiedSuccess": "Email verified successfully!",
+  "invalidVerificationCode": "Invalid verification code",
+  "verificationCodeSentSuccess": "Verification code sent! Check your email.",
+  "failedToResendCode": "Failed to resend code. Please try again.",
+  
+  "createAccount": "Create Account",
+  "inviteCode": "Invite Code",
+  "enterInviteCode": "Enter your invite code",
+  "validateCode": "Validate Code",
+  "inviteCodeRequired": "Invite code is required for sign up",
+  "personalInformation": "Personal Information",
+  "firstName": "First Name",
+  "lastName": "Last Name",
+  "enterFirstName": "Enter your first name",
+  "enterLastName": "Enter your last name",
+  "shopInformation": "Shop Information",
+  "shopName": "Shop Name",
+  "shopCode": "Shop Code",
+  "address": "Address",
+  "city": "City",
+  "state": "State",
+  "zipCode": "ZIP Code",
+  "country": "Country",
+  "phoneNumber": "Phone Number",
+  "enterShopName": "Enter shop name",
+  "enterAddress": "Enter street address",
+  "enterCity": "Enter city",
+  "enterState": "Enter state",
+  "enterZipCode": "Enter ZIP code",
+  "enterPhoneNumber": "Enter phone number",
+  "optional": "Optional",
+  "next": "Next",
+  "back": "Back",
+  "createAccountButton": "Create Account",
+  
+  "welcomeBackUser": "Welcome back,",
+  "startNewDiagnostic": "Start New Diagnostic",
+  "inProgressSessions": "In-progress Sessions",
+  "viewAll": "View All",
+  "noSessionsYet": "No sessions yet",
+  "startNewDiagnosticToGetGoing": "Start a new diagnostic to get going",
+  "quickActions": "Quick Actions",
+  "sessionHistory": "Session History",
+  "viewAllPastDiagnostics": "View all past diagnostics",
+  "sendFeedback": "Send Feedback",
+  "helpUsImprove": "Help us improve Mychanic",
+  "recentSessions": "Recent Sessions",
+  "total": "Total",
+  "complete": "Complete",
+  "rate": "Rate",
+  "couldNotOpenFeedbackForm": "Could not open the feedback form",
+  "errorOpeningForm": "Error opening form: {error}",
+  "@errorOpeningForm": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  
+  "aboutMychanic": "About Mychanic",
+  "version": "Version 1.0.0",
+  "aiPoweredDiagnostic": "AI-powered automotive diagnostic assistant",
+  "copyright": "© 2024 Mychanic",
+  "appVersion": "Mychanic v1.0.0",
+  
+  "language": "Language",
+  "selectLanguage": "Select Language",
+  "english": "English",
+  "spanish": "Español",
+  
+  "deleteChatSession": "Delete Chat Session",
+  "deleteSessionConfirmation": "Are you sure you want to delete \"{title}\"? This action cannot be undone.",
+  "@deleteSessionConfirmation": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSessionDeleted": "Chat session deleted",
+  "failedToDeleteSession": "Failed to delete session",
+  
+  "vehicleInformation": "Vehicle Information",
+  "manualEntry": "Manual Entry",
+  "enterVehicleDetails": "Enter Vehicle Details",
+  "startByEnteringVin": "Start by entering the VIN to automatically identify the vehicle",
+  "vehicleIdentificationNumber": "Vehicle Identification Number (VIN)",
+  "enter17CharacterVin": "Enter 17-character VIN",
+  "scanVin": "Scan VIN",
+  "continueToDtcEntry": "Continue to DTC Entry",
+  "tryVinEntry": "Try VIN Entry",
+  "manuallyEnterVehicleInfo": "Manually Enter Vehicle Information",
+  "lookingUpVehicleInfo": "Looking up vehicle information...",
+  "vehicleIdentifiedSuccess": "Vehicle identified successfully",
+  "unableToIdentifyVehicle": "Unable to identify vehicle - try manual entry",
+  "continueTypingVin": "Continue typing VIN...",
+  "invalidVinFormat": "Invalid VIN format",
+  "vehicleIdentified": "Vehicle Identified",
+  "year": "Year",
+  "make": "Make",
+  "model": "Model",
+  "engine": "Engine",
+  "vin": "VIN",
+  "unknown": "Unknown",
+  "manualVehicleEntry": "Manual Vehicle Entry",
+  "yearHint": "e.g., 2020",
+  "makeHint": "e.g., Honda, Toyota, Ford",
+  "modelHint": "e.g., Civic, Camry, F-150",
+  
+  "vehicleDiagnosis": "Vehicle Diagnosis",
+  "diagnosticTroubleCodes": "Diagnostic Trouble Codes (DTC)",
+  "enterDtcCodes": "Enter the DTC codes shown on your scanner, separated by commas",
+  "dtcCodesLabel": "DTC Codes",
+  "dtcCodesHint": "e.g., P0301, P0420, B0001",
+  "dtcCodesHelper": "Format: Letter + 4 digits (P0301, B0001, etc.)",
+  "symptomsDescription": "Symptoms Description",
+  "describeSymptomsPrompt": "Describe what symptoms you're experiencing with the vehicle",
+  "symptomsLabel": "Symptoms",
+  "symptomsHint": "e.g., Engine rough idle, check engine light, poor acceleration...",
+  "describeSymptoms": "Please describe the symptoms you're experiencing",
+  "generateDiagnosis": "Generate Diagnosis",
+  "clearAll": "Clear All",
+  "completeFollowing": "Complete the following to continue:",
+  "enterValidDtcCodes": "Enter valid DTC codes (optional)",
+  "describeSymptomsCaps": "Describe symptoms",
+  "fixInvalidDtcCodes": "Fix invalid DTC codes",
+  "dtcAnalysis": "DTC Analysis",
+  "invalidFormatDtc": "Invalid format - should be Letter + 4 digits",
+  "engineRoughIdle": "Engine rough idle",
+  "poorAcceleration": "Poor acceleration",
+  "checkEngineLight": "Check engine light",
+  "hardStarting": "Hard starting",
+  "unusualNoises": "Unusual noises",
+  
+  "scanVinTitle": "Scan VIN",
+  "takePhotoOrSelect": "Take a photo or select from your library",
+  "vehicleIdentifiedLabel": "Vehicle Identified:",
+  "decodingVin": "Decoding VIN...",
+  "tipsForBestResults": "Tips for Best Results:",
+  "tipFillFrame": "Fill frame with VIN label/sticker",
+  "tipWorksInLighting": "Works in bright or dim lighting",
+  "tipOkIfAngled": "OK if slightly angled or dirty",
+  "orEnterCodeManually": "Or enter code manually...",
+  "confirm": "Confirm",
+  "chooseFromLibrary": "Choose from Library",
+  
+  "sessionComplete": "Session Complete?",
+  "sessionCompleted": "Session Completed",
+  "howWasDiagnosticExperience": "How was your diagnostic experience?",
+  "reviewYourFeedbackBelow": "Review your feedback below",
+  "messages": "Messages",
+  "stepsRated": "Steps Rated",
+  "overallExperience": "Overall Experience",
+  "extremelyHelpful": "Extremely Helpful",
+  "veryHelpful": "Very Helpful",
+  "somewhatHelpful": "Somewhat Helpful",
+  "notVeryHelpful": "Not Very Helpful",
+  "notHelpfulAtAll": "Not Helpful At All",
+  "additionalFeedbackOptional": "Additional feedback (optional)",
+  "completeSession": "Complete Session",
+  "backToHome": "Back to Home",
+  
+  "vehicleAndDiagnosticInfo": "Vehicle & Diagnostic Info",
+  "vehicleInformationTitle": "Vehicle Information",
+  "diagnosticInformationTitle": "Diagnostic Information",
+  "vinOptional": "VIN (optional)",
+  "yearPlaceholder": "Year (e.g., 2022)",
+  "makePlaceholder": "Make (e.g., Honda)",
+  "modelPlaceholder": "Model (e.g., CR-V)",
+  "enginePlaceholder": "Engine (e.g., 2.0L 4-Cyl)",
+  "mileagePlaceholder": "Mileage (e.g., 45000)",
+  "dtcCodesPlaceholder": "DTC Codes (e.g., P0420, P0171)",
+  "symptomsPlaceholder": "Symptoms (e.g., Check engine light)",
+  "done": "Done",
+  
+  "whatAreWeWorkingOn": "What are we working on?",
+  "describeYourCarProblem": "Describe your car problem...",
+  "examples": "Examples:",
+  "carWontStart": "Car won't start",
+  "checkEngineLightIsOn": "Check engine light is on",
+  "strangeNoiseWhenBraking": "Strange noise when braking",
+  "airConditioningNotWorking": "Air conditioning not working",
+  
+  "typeYourMessage": "Type your message...",
+  "send": "Send",
+  "askMeAnything": "Ask me anything about your vehicle diagnosis...",
+  "startConversation": "Start a conversation",
+  "endSession": "End Session",
+  "shareSession": "Share Session",
+  "exportSession": "Export Session",
+  "newChat": "New Chat",
+  
+  "allSessions": "All Sessions",
+  "completedSessions": "Completed",
+  "inProgress": "In Progress",
+  "searchSessions": "Search sessions...",
+  "filterByStatus": "Filter by status",
+  "noSessionsFound": "No sessions found",
+  "createFirstSession": "Create your first diagnostic session to get started",
+  "justNow": "Just now",
+  "minutesAgo": "{minutes}m ago",
+  "@minutesAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursAgo": "{hours}h ago",
+  "@hoursAgo": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "daysAgo": "{days}d ago",
+  "@daysAgo": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "noVehicleInfo": "No vehicle info",
+  "vehicle": "Vehicle",
+  
+  "sessionNotFound": "Session Not Found",
+  "sessionOverview": "Session Overview",
+  "status": "Status",
+  "progress": "Progress",
+  "stepsProgress": "{completed}/{total} steps",
+  "@stepsProgress": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "created": "Created",
+  "syncStatus": "Sync Status",
+  "localOnly": "Local Only",
+  "pendingSync": "Pending Sync",
+  "synced": "Synced",
+  "syncError": "Sync Error",
+  "completed": "Completed",
+  "cancelled": "Cancelled",
+  "diagnosticTroubleCodesLabel": "Diagnostic Trouble Codes",
+  "symptomsReported": "Symptoms Reported",
+  "diagnosticSteps": "Diagnostic Steps",
+  "expectedResult": "Expected result: {result}",
+  "@expectedResult": {
+    "placeholders": {
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "notes": "Notes: {notes}",
+  "@notes": {
+    "placeholders": {
+      "notes": {
+        "type": "String"
+      }
+    }
+  },
+  "finalNotes": "Final Notes",
+  "viewFullChat": "View Full Chat",
+  "chatHistory": "Chat History",
+  "messagesCount": "{count} messages",
+  "@messagesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionReview": "Session Review",
+  "overallRating": "Overall Rating: {rating}",
+  "@overallRating": {
+    "placeholders": {
+      "rating": {
+        "type": "String"
+      }
+    }
+  },
+  "feedback": "Feedback:",
+  "noRating": "No rating",
+  "pending": "Pending",
+  "passed": "Passed",
+  "failed": "Failed",
+  "skipped": "Skipped",
+  
+  "diagnosisSummary": "Diagnosis Summary",
+  "diagnosticSummaryScreen": "Diagnostic Summary Screen",
+  "comingInStep8": "Coming in Step 8",
+  
+  "visualInspection": "Visual Inspection",
+  "visualInspectionDesc": "Perform a visual inspection of the engine bay, looking for obvious signs of damage, loose connections, or fluid leaks.",
+  "expectedResultVisual": "No visible damage or loose connections found",
+  "ensureEngineCool": "Ensure engine is cool before inspection",
+  "estimatedTime5to10": "5-10 minutes",
+  "checkSparkPlugs": "Check Spark Plugs",
+  "checkSparkPlugsDesc": "Remove and inspect spark plugs for wear, fouling, or damage. Check gap and condition.",
+  "sparkPlugsClean": "Spark plugs are clean, properly gapped, and in good condition",
+  "engineMustBeCool": "Engine must be cool. Remove one plug at a time to avoid mixing up firing order.",
+  "crossThreadingRisk": "Cross-threading risk when reinstalling",
+  "estimatedTime15to20": "15-20 minutes",
+  "testIgnitionCoils": "Test Ignition Coils",
+  "testIgnitionCoilsDesc": "Test the resistance of ignition coils and check for proper operation. Look for cracks or burn marks.",
+  "coilsWithinSpec": "Ignition coils test within manufacturer specifications",
+  "disconnectBattery": "Disconnect battery before testing electrical components",
+  "estimatedTime10to15": "10-15 minutes",
+  "checkFuelSystem": "Check Fuel System",
+  "checkFuelSystemDesc": "Inspect fuel injectors, fuel pressure, and fuel quality. Check for proper spray pattern.",
+  "fuelPressureWithinSpec": "Fuel pressure within specification, injectors spraying properly",
+  "beCarefulAroundFuel": "Be extremely careful around fuel - no smoking or open flames",
+  "fuelUnderPressure": "Fuel under pressure - wear safety glasses",
+  
+  "homeTooltip": "Home",
+  "settingsTooltip": "Settings",
+  "scanVinTooltip": "Scan VIN",
+  
+  "sessionDeleted": "Session deleted",
+  "sessionDeletedSuccess": "Chat session deleted",
+  "failedToDelete": "Failed to delete",
+  "errorOccurred": "An error occurred",
+  "tryAgain": "Please try again",
+  "savedSuccessfully": "Saved successfully",
+  "sendingMessage": "Sending message...",
+  "attachImage": "Attach Image",
+  "takePhoto": "Take Photo",
+  "chooseFromGallery": "Choose from Gallery",
+  "maximumImagesPerMessage": "Maximum 10 images per message",
+  "canAddMoreImages": "Can only add {count} more images (max 10)",
+  "@canAddMoreImages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "failedToPickImage": "Failed to pick image",
+  "errorLoadingSession": "Error loading session: {error}",
+  "@errorLoadingSession": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "markedAsHelpful": "Marked as: Helpful",
+  "markedAsNotHelpful": "Marked as: Not helpful",
+  "markedAsNA": "Marked as: N/A",
+  "vehicleInfoRemoved": "Vehicle info removed",
+  "noChatSessionToReview": "No chat session to review yet",
+  "sessionResumed": "Session resumed",
+  "unableToSaveReview": "Unable to save review: Not logged in",
+  "errorSavingSession": "Error saving session: {error}",
+  "@errorSavingSession": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "failedToUploadImages": "Failed to upload images",
+  "errorUploadingImages": "Error uploading images",
+  "errorSavingInformation": "Error saving information: {error}",
+  "@errorSavingInformation": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionsSelected": "{count} selected",
+  "@sessionsSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "loadingSessions": "Loading sessions...",
+  "retry": "Retry",
+  "startDiagnosis": "Start Diagnosis",
+  "clearSearch": "Clear Search",
+  "filterSessions": "Filter Sessions",
+  "chooseSessionsToDisplay": "Choose which sessions to display",
+  "deleteSessionsTitle": "Delete Sessions",
+  "deleteSessionsConfirm": "Are you sure you want to delete {count} session(s)? This action cannot be undone.",
+  "@deleteSessionsConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noDiagnosticSteps": "No diagnostic steps available",
+  "returnToHome": "Return to Home",
+  "previous": "Previous",
+  "comingSoon": "Coming soon"
+}
