@@ -1098,4 +1098,153 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get comingSoon => 'Próximamente';
+
+  @override
+  String get vinLabel => 'VIN';
+
+  @override
+  String get vinHintOptional => 'Opcional';
+
+  @override
+  String get yearLabel => 'Año';
+
+  @override
+  String get makeLabel => 'Marca';
+
+  @override
+  String get modelLabel => 'Modelo';
+
+  @override
+  String get engineLabel => 'Motor';
+
+  @override
+  String get engineHint => 'p.ej., 2.0L 4-Cil';
+
+  @override
+  String get mileageLabel => 'Millaje';
+
+  @override
+  String get mileageHint => 'p.ej., 45000';
+
+  @override
+  String get describeCarProblems => 'Describe los problemas del auto...';
+
+  @override
+  String get vehicleInfoTooltip => 'Información del Vehículo';
+
+  @override
+  String get markSessionCompleteTooltip => 'Marcar sesión como completa';
+
+  @override
+  String get stopAllActiveTestsTitle => '¿Detener Todas las Pruebas Activas?';
+
+  @override
+  String get stopAllButton => 'Detener Todo';
+
+  @override
+  String addNotesTitle(String stepTitle) {
+    return 'Agregar Notas: $stepTitle';
+  }
+
+  @override
+  String get addNotesToActiveStepsTitle => 'Agregar Notas a Pasos Activos';
+
+  @override
+  String get invalidVinTitle => 'VIN Inválido';
+
+  @override
+  String get explainStep => 'Explicar paso';
+
+  @override
+  String get showAlternatives => 'Mostrar alternativas';
+
+  @override
+  String get safetyTips => 'Consejos de seguridad';
+
+  @override
+  String get askAboutStep => 'Preguntar sobre este paso';
+
+  @override
+  String get tryThisStep => 'Intentar Este Paso';
+
+  @override
+  String get notHelpfulButton => 'No Útil';
+
+  @override
+  String get manualEntryLabel => 'Entrada Manual';
+
+  @override
+  String get stepActionsHelpTitle => 'Ayuda de Acciones de Pasos';
+
+  @override
+  String get gotItButton => 'Entendido';
+
+  @override
+  String get pdfExportComingSoon =>
+      '¡La funcionalidad de exportación PDF próximamente!';
+
+  @override
+  String get chatTranscriptExportComingSoon =>
+      '¡La funcionalidad de exportación de transcripción próximamente!';
+
+  @override
+  String get registerPageError =>
+      'No se pudo abrir la página de registro. Por favor, visite https://mychanic-site.vercel.app/register';
+
+  @override
+  String get checkSpamFolder => '• Revisa tu carpeta de spam/correo no deseado';
+
+  @override
+  String get correctEmailError =>
+      '• Asegúrate de haber ingresado el correo correcto';
+
+  @override
+  String get codeExpiresError => '• El código expira después de 1 hora';
+
+  @override
+  String get stepObservationsHint => 'Añade tus observaciones...';
+
+  @override
+  String get stepFindingsHint =>
+      'p.ej., Manguera de vacío suelta encontrada, Necesita parte #VH-2945, Sensor estaba limpio';
+
+  @override
+  String get addObservationsHint =>
+      'Añade tus observaciones, mediciones o hallazgos...';
+
+  @override
+  String get searchChatsPlaceholder => 'Buscar chats, VIN, marca, modelo...';
+
+  @override
+  String get submitButton => 'Enviar';
+
+  @override
+  String get markCompletedTooltip => 'Marcar paso como completado';
+
+  @override
+  String get markNotHelpfulTooltip => 'Marcar paso como no útil';
+
+  @override
+  String get year2020Hint => '2020';
+
+  @override
+  String get toyotaHint => 'Toyota';
+
+  @override
+  String get camryHint => 'Camry';
+
+  @override
+  String get mobXxxxxHint => 'MOB-XXXXX';
+
+  @override
+  String get askFollowUpQuestion => 'Haz una pregunta de seguimiento...';
+
+  @override
+  String get pageNotFoundTitle => 'Página No Encontrada';
+
+  @override
+  String get goHomeButton => 'Ir al Inicio';
+
+  @override
+  String get helpButton => 'Ayuda';
 }

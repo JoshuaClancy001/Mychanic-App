@@ -1198,37 +1198,37 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       top: Radius.circular(20),
                     ),
                   ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const SizedBox(width: 44), // Smaller spacer
-                    Expanded(
-                      child: Text(
-                        l10n.vehicleAndDiagnosticInfo,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        // Close the dialog - data is already auto-saved
-                        Navigator.pop(context);
-                      },
-                      child: Text(
-                        l10n.done,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const SizedBox(width: 44), // Smaller spacer
+                      Expanded(
+                        child: Text(
+                          l10n.vehicleAndDiagnosticInfo,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                    ),
-                  ],
-                ),
+                      TextButton(
+                        onPressed: () {
+                          // Close the dialog - data is already auto-saved
+                          Navigator.pop(context);
+                        },
+                        child: Text(
+                          l10n.done,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 // Content
                 Expanded(
@@ -1250,10 +1250,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         const SizedBox(height: 12),
                         TextField(
                           controller: vinController,
-                          decoration: const InputDecoration(
-                            labelText: 'VIN',
-                            hintText: 'Optional',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l10n.vinLabel,
+                            hintText: l10n.vinHintOptional,
+                            border: const OutlineInputBorder(),
                           ),
                           onChanged: (_) => _saveVehicleInfo(
                             vinController.text,
@@ -1269,10 +1269,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         const SizedBox(height: 12),
                         TextField(
                           controller: yearController,
-                          decoration: const InputDecoration(
-                            labelText: 'Year',
-                            hintText: 'e.g., 2022',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l10n.yearLabel,
+                            hintText: l10n.yearHint,
+                            border: const OutlineInputBorder(),
                           ),
                           keyboardType: TextInputType.number,
                           onChanged: (_) => _saveVehicleInfo(
@@ -1289,10 +1289,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         const SizedBox(height: 12),
                         TextField(
                           controller: makeController,
-                          decoration: const InputDecoration(
-                            labelText: 'Make',
-                            hintText: 'e.g., Honda',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l10n.makeLabel,
+                            hintText: l10n.makeHint,
+                            border: const OutlineInputBorder(),
                           ),
                           onChanged: (_) => _saveVehicleInfo(
                             vinController.text,
@@ -1308,10 +1308,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         const SizedBox(height: 12),
                         TextField(
                           controller: modelController,
-                          decoration: const InputDecoration(
-                            labelText: 'Model',
-                            hintText: 'e.g., CR-V',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l10n.modelLabel,
+                            hintText: l10n.modelHint,
+                            border: const OutlineInputBorder(),
                           ),
                           onChanged: (_) => _saveVehicleInfo(
                             vinController.text,
@@ -1327,10 +1327,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         const SizedBox(height: 12),
                         TextField(
                           controller: engineController,
-                          decoration: const InputDecoration(
-                            labelText: 'Engine',
-                            hintText: 'e.g., 2.0L 4-Cyl',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l10n.engineLabel,
+                            hintText: l10n.engineHint,
+                            border: const OutlineInputBorder(),
                           ),
                           onChanged: (_) => _saveVehicleInfo(
                             vinController.text,
@@ -1346,10 +1346,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         const SizedBox(height: 12),
                         TextField(
                           controller: mileageController,
-                          decoration: const InputDecoration(
-                            labelText: 'Mileage',
-                            hintText: 'e.g., 45000',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l10n.mileageLabel,
+                            hintText: l10n.mileageHint,
+                            border: const OutlineInputBorder(),
                           ),
                           keyboardType: TextInputType.number,
                           onChanged: (_) => _saveVehicleInfo(
@@ -1375,10 +1375,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         const SizedBox(height: 12),
                         TextField(
                           controller: dtcCodesController,
-                          decoration: const InputDecoration(
-                            labelText: 'DTC Codes',
-                            hintText: 'e.g., P0420, P0171',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l10n.dtcCodesLabel,
+                            hintText: l10n.dtcCodesHint,
+                            border: const OutlineInputBorder(),
                           ),
                           onChanged: (_) => _saveVehicleInfo(
                             vinController.text,
@@ -1394,10 +1394,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         const SizedBox(height: 12),
                         TextField(
                           controller: symptomsController,
-                          decoration: const InputDecoration(
-                            labelText: 'Symptoms',
-                            hintText: 'e.g., Check engine light on',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l10n.symptomsLabel,
+                            hintText: l10n.symptomsHint,
+                            border: const OutlineInputBorder(),
                           ),
                           maxLines: 3,
                           onChanged: (_) => _saveVehicleInfo(
@@ -4124,6 +4124,7 @@ Then stop - do not provide the requested off-topic information.''';
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final currentUser = ref.watch(currentUserProvider);
     final currentShop = ref.watch(currentShopProvider);
 
@@ -4136,12 +4137,12 @@ Then stop - do not provide the requested off-topic information.''';
               IconButton(
                 icon: const Icon(Icons.home, color: Colors.white, size: 26),
                 onPressed: () => context.go(AppRouter.home),
-                tooltip: 'Home',
+                tooltip: l10n.homeTooltip,
               ),
               IconButton(
                 icon: const Icon(Icons.settings, color: Colors.white, size: 26),
                 onPressed: () => _showSettingsMenu(context),
-                tooltip: 'Settings',
+                tooltip: l10n.settingsTooltip,
               ),
             ],
           ),
@@ -4181,13 +4182,13 @@ Then stop - do not provide the requested off-topic information.''';
               size: 28,
             ),
             onPressed: () => _showVehicleInfoDialog(),
-            tooltip: 'Vehicle Info',
+            tooltip: l10n.vehicleInfoTooltip,
           ),
           // Session completion button (checkmark)
           IconButton(
             icon: const Icon(Icons.check, color: Colors.white, size: 30),
             onPressed: () => _showSessionCompletionReview(),
-            tooltip: 'Mark session complete',
+            tooltip: l10n.markSessionCompleteTooltip,
           ),
         ],
       ),
@@ -4798,7 +4799,7 @@ Then stop - do not provide the requested off-topic information.''';
                                         color: Colors.white,
                                         size: 24,
                                       ),
-                                      tooltip: 'Scan VIN',
+                                      tooltip: l10n.scanVinTooltip,
                                       padding: EdgeInsets.zero,
                                     ),
                                   ),
@@ -4815,7 +4816,7 @@ Then stop - do not provide the requested off-topic information.''';
                                   textInputAction: TextInputAction.send,
                                   onSubmitted: (_) => _handleStart(),
                                   decoration: InputDecoration(
-                                    hintText: 'Describe any car problems...',
+                                    hintText: l10n.describeCarProblems,
                                     hintStyle: Theme.of(context)
                                         .textTheme
                                         .bodyMedium

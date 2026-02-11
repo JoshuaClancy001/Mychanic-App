@@ -36,9 +36,7 @@ class _SessionNotesWidgetState extends State<SessionNotesWidget> {
     return Card(
       elevation: 1,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -65,18 +63,25 @@ class _SessionNotesWidgetState extends State<SessionNotesWidget> {
               maxLines: 4,
               maxLength: 500,
               decoration: InputDecoration(
-                hintText: 'e.g., P0171 code cleared after vacuum hose replacement. Customer satisfied. Recommend checking for additional leaks in 3 months.',
+                hintText: l10n.stepFindingsHint,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: theme.colorScheme.outline.withValues(alpha: 0.3)),
+                  borderSide: BorderSide(
+                    color: theme.colorScheme.outline.withValues(alpha: 0.3),
+                  ),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: theme.colorScheme.outline.withValues(alpha: 0.3)),
+                  borderSide: BorderSide(
+                    color: theme.colorScheme.outline.withValues(alpha: 0.3),
+                  ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: theme.colorScheme.primary, width: 2),
+                  borderSide: BorderSide(
+                    color: theme.colorScheme.primary,
+                    width: 2,
+                  ),
                 ),
                 filled: true,
                 fillColor: theme.colorScheme.surfaceContainer,

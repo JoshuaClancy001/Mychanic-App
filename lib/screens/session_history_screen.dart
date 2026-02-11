@@ -16,14 +16,16 @@ class SessionHistoryScreen extends ConsumerStatefulWidget {
   const SessionHistoryScreen({super.key});
 
   @override
-  ConsumerState<SessionHistoryScreen> createState() => _SessionHistoryScreenState();
+  ConsumerState<SessionHistoryScreen> createState() =>
+      _SessionHistoryScreenState();
 }
 
 class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   bool _showSearch = false;
-  bool _isEditMode = false; // Industry standard: Edit mode for multi-select delete
+  bool _isEditMode =
+      false; // Industry standard: Edit mode for multi-select delete
   Set<String> _selectedSessions = {}; // Selected session IDs
 
   @override
@@ -64,7 +66,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
   String _formatTimeAgo(DateTime date) {
     final now = DateTime.now();
     final difference = now.difference(date);
-    
+
     if (difference.inMinutes < 1) {
       return 'Just now';
     } else if (difference.inHours < 1) {
@@ -80,16 +82,18 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
 
   String _getVehicleDisplay(DiagnosticSession session) {
     final vehicle = session.vehicle;
-    
+
     // Helper to check if a value is valid (not null, not empty, not "Unknown")
     bool isValid(String? value) {
-      return value != null && 
-             value.isNotEmpty && 
-             value.toLowerCase() != 'unknown';
+      return value != null &&
+          value.isNotEmpty &&
+          value.toLowerCase() != 'unknown';
     }
-    
+
     // Check for full vehicle info
-    if (vehicle.year != null && isValid(vehicle.make) && isValid(vehicle.model)) {
+    if (vehicle.year != null &&
+        isValid(vehicle.make) &&
+        isValid(vehicle.model)) {
       return '${vehicle.year} ${vehicle.make} ${vehicle.model}';
     } else if (isValid(vehicle.make) && isValid(vehicle.model)) {
       return '${vehicle.make} ${vehicle.model}';
@@ -110,12 +114,14 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
     final statistics = ref.watch(sessionStatisticsProvider);
 
     final l10n = AppLocalizations.of(context)!;
-    
+
     return Scaffold(
       appBar: AppBar(
-        title: _isEditMode 
-                ? Text(l10n.sessionsSelected(_selectedSessions.length))
-            : (_showSearch ? _buildSearchField(theme) : Text(l10n.sessionHistory)),
+        title: _isEditMode
+            ? Text(l10n.sessionsSelected(_selectedSessions.length))
+            : (_showSearch
+                  ? _buildSearchField(theme)
+                  : Text(l10n.sessionHistory)),
         backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -152,7 +158,8 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
                 // Filter menu - native platform picker
                 IconButton(
                   icon: const Icon(Icons.filter_list),
-                  onPressed: () => _showFilterPicker(context, theme, historyState.filter),
+                  onPressed: () =>
+                      _showFilterPicker(context, theme, historyState.filter),
                 ),
                 // Refresh button
                 IconButton(
@@ -189,11 +196,9 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
       return CupertinoSearchTextField(
         controller: _searchController,
         autofocus: true,
-        placeholder: 'Search chats, VIN, make, model...',
+        placeholder: l10n.searchChatsPlaceholder,
         style: const TextStyle(color: Colors.black),
-        placeholderStyle: TextStyle(
-          color: Colors.grey.withValues(alpha: 0.6),
-        ),
+        placeholderStyle: TextStyle(color: Colors.grey.withValues(alpha: 0.6)),
         backgroundColor: Colors.white,
         onChanged: (query) {
           ref.read(sessionHistoryProvider.notifier).searchSessions(query);
@@ -205,11 +210,9 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
         controller: _searchController,
         autofocus: true,
         decoration: InputDecoration(
-          hintText: 'Search chats, VIN, make, model...',
+          hintText: l10n.searchChatsPlaceholder,
           border: InputBorder.none,
-          hintStyle: TextStyle(
-            color: Colors.white.withValues(alpha: 0.7),
-          ),
+          hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.7)),
           prefixIcon: const Icon(Icons.search, color: Colors.white),
         ),
         style: const TextStyle(color: Colors.white),
@@ -226,9 +229,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
       decoration: BoxDecoration(
         color: AppTheme.backgroundGray,
         border: Border(
-          bottom: BorderSide(
-            color: AppTheme.lightGray.withValues(alpha: 0.3),
-          ),
+          bottom: BorderSide(color: AppTheme.lightGray.withValues(alpha: 0.3)),
         ),
       ),
       child: Row(
@@ -292,17 +293,18 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
           const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 11,
-              color: AppTheme.mediumGray,
-            ),
+            style: const TextStyle(fontSize: 11, color: AppTheme.mediumGray),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildContent(ThemeData theme, SessionHistoryState historyState, List<DiagnosticSession> sessions) {
+  Widget _buildContent(
+    ThemeData theme,
+    SessionHistoryState historyState,
+    List<DiagnosticSession> sessions,
+  ) {
     // Loading state
     if (historyState.isLoading) {
       final l10n = AppLocalizations.of(context)!;
@@ -324,16 +326,9 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.error_outline,
-              size: 66,
-              color: theme.colorScheme.error,
-            ),
+            Icon(Icons.error_outline, size: 66, color: theme.colorScheme.error),
             const SizedBox(height: 16),
-            Text(
-              'Error loading sessions',
-              style: theme.textTheme.titleLarge,
-            ),
+            Text('Error loading sessions', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
               historyState.errorMessage ?? 'Unknown error',
@@ -368,10 +363,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
               color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
             ),
             const SizedBox(height: 16),
-            Text(
-              'No Sessions Yet',
-              style: theme.textTheme.titleLarge,
-            ),
+            Text('No Sessions Yet', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
               'Complete a diagnostic session to see it here.',
@@ -403,10 +395,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
               color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
             ),
             const SizedBox(height: 16),
-            Text(
-              'No Results Found',
-              style: theme.textTheme.titleLarge,
-            ),
+            Text('No Results Found', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
               'Try a different search term or adjust your filters.',
@@ -445,60 +434,51 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
           SliverToBoxAdapter(
             child: _buildInProgressSection(theme, inProgressSessions),
           ),
-          const SliverToBoxAdapter(
-            child: SizedBox(height: 16),
-          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 16)),
         ],
-        
+
         // Completed sessions section
         if (completedSessions.isNotEmpty) ...[
-          SliverToBoxAdapter(
-            child: _buildCompletedSectionHeader(theme),
-          ),
+          SliverToBoxAdapter(child: _buildCompletedSectionHeader(theme)),
           SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, index) {
-                final session = completedSessions[index];
-                if (_isEditMode) {
-                  // Industry standard: Checkbox selection in edit mode
-                  return CheckboxListTile(
-                    value: _selectedSessions.contains(session.id),
-                    onChanged: (bool? value) {
-                      _toggleSessionSelection(session.id);
-                    },
-                    title: Text(
-                      session.title?.isNotEmpty == true 
-                          ? session.title! 
-                          : session.vehicle.toString(),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+            delegate: SliverChildBuilderDelegate((context, index) {
+              final session = completedSessions[index];
+              if (_isEditMode) {
+                // Industry standard: Checkbox selection in edit mode
+                return CheckboxListTile(
+                  value: _selectedSessions.contains(session.id),
+                  onChanged: (bool? value) {
+                    _toggleSessionSelection(session.id);
+                  },
+                  title: Text(
+                    session.title?.isNotEmpty == true
+                        ? session.title!
+                        : session.vehicle.toString(),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
                     ),
-                    subtitle: Text(
-                      _formatTimeAgo(session.createdAt),
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                    activeColor: AppTheme.primaryColor,
-                  );
-                } else {
-                  return SessionListItem(
-                    session: session,
-                    onTap: () => _navigateToSessionDetail(session),
-                  );
-                }
-              },
-              childCount: completedSessions.length,
-            ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    _formatTimeAgo(session.createdAt),
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                  activeColor: AppTheme.primaryColor,
+                );
+              } else {
+                return SessionListItem(
+                  session: session,
+                  onTap: () => _navigateToSessionDetail(session),
+                );
+              }
+            }, childCount: completedSessions.length),
           ),
         ],
-        
+
         // Bottom padding
-        const SliverToBoxAdapter(
-          child: SizedBox(height: 80),
-        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 80)),
       ],
     );
   }
@@ -515,7 +495,11 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
   }
 
   /// Show platform-native filter picker (Industry standard: iOS = CupertinoActionSheet, Android = Material)
-  void _showFilterPicker(BuildContext context, ThemeData theme, SessionFilter currentFilter) {
+  void _showFilterPicker(
+    BuildContext context,
+    ThemeData theme,
+    SessionFilter currentFilter,
+  ) {
     if (Platform.isIOS) {
       // iOS native action sheet
       showCupertinoModalPopup<void>(
@@ -594,16 +578,20 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
                     title: Text(
                       filter.displayName,
                       style: TextStyle(
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                        fontWeight: isSelected
+                            ? FontWeight.w600
+                            : FontWeight.normal,
                         color: isSelected ? theme.colorScheme.primary : null,
                       ),
                     ),
-                    trailing: isSelected 
+                    trailing: isSelected
                         ? Icon(Icons.check, color: theme.colorScheme.primary)
                         : null,
                     onTap: () {
                       Navigator.pop(context);
-                      ref.read(sessionHistoryProvider.notifier).setFilter(filter);
+                      ref
+                          .read(sessionHistoryProvider.notifier)
+                          .setFilter(filter);
                     },
                   );
                 }),
@@ -638,7 +626,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
 
   void _showDeleteSelectedDialog() {
     final l10n = AppLocalizations.of(context)!;
-    
+
     if (Platform.isIOS) {
       showCupertinoDialog(
         context: context,
@@ -692,7 +680,9 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
     int successCount = 0;
 
     for (final sessionId in sessionIds) {
-      final success = await ref.read(sessionHistoryProvider.notifier).deleteSession(sessionId);
+      final success = await ref
+          .read(sessionHistoryProvider.notifier)
+          .deleteSession(sessionId);
       if (success) successCount++;
     }
 
@@ -708,7 +698,9 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
         toastLength: Toast.LENGTH_SHORT,
         gravity: ToastGravity.BOTTOM,
         timeInSecForIosWeb: 2,
-        backgroundColor: successCount == sessionIds.length ? Colors.green : Colors.orange,
+        backgroundColor: successCount == sessionIds.length
+            ? Colors.green
+            : Colors.orange,
         textColor: Colors.white,
         fontSize: 16.0,
       );
@@ -718,7 +710,10 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
     }
   }
 
-  Widget _buildInProgressSection(ThemeData theme, List<DiagnosticSession> inProgressSessions) {
+  Widget _buildInProgressSection(
+    ThemeData theme,
+    List<DiagnosticSession> inProgressSessions,
+  ) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Column(
@@ -727,11 +722,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
           // Section header
           Row(
             children: [
-              Icon(
-                Icons.refresh,
-                color: theme.colorScheme.primary,
-                size: 26,
-              ),
+              Icon(Icons.refresh, color: theme.colorScheme.primary, size: 26),
               const SizedBox(width: 8),
               Text(
                 'IN-PROGRESS SESSIONS',
@@ -743,7 +734,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          
+
           // In-progress session cards
           ...inProgressSessions.map((session) {
             // Industry standard: Allow deleting in-progress sessions in edit mode
@@ -754,8 +745,8 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
                   _toggleSessionSelection(session.id);
                 },
                 title: Text(
-                  session.title?.isNotEmpty == true 
-                      ? session.title! 
+                  session.title?.isNotEmpty == true
+                      ? session.title!
                       : session.vehicle.toString(),
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
@@ -782,13 +773,19 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
     );
   }
 
-  Widget _buildInProgressSessionCard(ThemeData theme, DiagnosticSession session) {
+  Widget _buildInProgressSessionCard(
+    ThemeData theme,
+    DiagnosticSession session,
+  ) {
     return Card(
       elevation: 2,
       color: theme.colorScheme.primaryContainer.withValues(alpha: 0.1),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.colorScheme.primary.withValues(alpha: 0.3), width: 1),
+        side: BorderSide(
+          color: theme.colorScheme.primary.withValues(alpha: 0.3),
+          width: 1,
+        ),
       ),
       child: InkWell(
         onTap: () => _resumeSession(session),
@@ -818,7 +815,8 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Show session title prominently (like home screen)
-                        if (session.title != null && session.title!.isNotEmpty) ...[
+                        if (session.title != null &&
+                            session.title!.isNotEmpty) ...[
                           Text(
                             session.title!,
                             style: theme.textTheme.titleSmall?.copyWith(
@@ -833,7 +831,9 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
                           Text(
                             _getVehicleDisplay(session),
                             style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                              color: theme.colorScheme.onSurface.withValues(
+                                alpha: 0.6,
+                              ),
                             ),
                           ),
                         ] else ...[
@@ -849,7 +849,9 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
                             Text(
                               'Codes: ${session.dtcCodesString}',
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                                color: theme.colorScheme.onSurface.withValues(
+                                  alpha: 0.7,
+                                ),
                               ),
                             ),
                         ],
@@ -867,12 +869,18 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
                 const SizedBox(height: 12),
                 LinearProgressIndicator(
                   value: session.progressPercentage,
-                  backgroundColor: theme.colorScheme.outline.withValues(alpha: 0.2),
-                  valueColor: AlwaysStoppedAnimation<Color>(theme.colorScheme.primary),
+                  backgroundColor: theme.colorScheme.outline.withValues(
+                    alpha: 0.2,
+                  ),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    theme.colorScheme.primary,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  session.status == SessionStatus.completed ? 'Completed' : 'In-progress',
+                  session.status == SessionStatus.completed
+                      ? 'Completed'
+                      : 'In-progress',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                   ),

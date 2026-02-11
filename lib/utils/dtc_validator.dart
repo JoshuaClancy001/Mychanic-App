@@ -145,7 +145,7 @@ class DtcValidator {
   /// Parse and validate DTC codes from comma-separated input
   static DtcValidationResult validateDtcInput(String input) {
     if (input.trim().isEmpty) {
-      return DtcValidationResult.valid([]);
+      return DtcValidationResult.invalid('DTC codes are required');
     }
 
     // Split by comma and clean up
@@ -156,7 +156,7 @@ class DtcValidator {
         .toList();
 
     if (inputCodes.isEmpty) {
-      return DtcValidationResult.valid([]);
+      return DtcValidationResult.invalid('DTC codes are required');
     }
 
     final validCodes = <String>[];
