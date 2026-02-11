@@ -10,6 +10,7 @@ import '../screens/diagnostic_stepper_screen.dart';
 import '../screens/diagnostic_summary_screen.dart';
 import '../screens/session_history_screen.dart';
 import '../screens/auth/login_screen.dart';
+import '../l10n/app_localizations.dart';
 // import '../screens/auth/signup_screen.dart'; // Disabled - registration now handled via website
 // import '../screens/auth/email_verification_screen.dart'; // Disabled - keeping for potential future use
 import '../screens/auth/password_reset_otp_screen.dart';
@@ -115,27 +116,30 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const SessionHistoryScreen(),
       ),
     ],
-    errorBuilder: (context, state) => Scaffold(
-      appBar: AppBar(title: Text(l10n.pageNotFoundTitle)),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, size: 66, color: Colors.red),
-            const SizedBox(height: 16),
-            Text(
-              'Page not found: ${state.uri}',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () => context.go('/'),
-              child: Text(l10n.goHomeButton),
-            ),
-          ],
+    errorBuilder: (context, state) {
+      final l10n = AppLocalizations.of(context)!;
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.pageNotFoundTitle)),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.error_outline, size: 66, color: Colors.red),
+              const SizedBox(height: 16),
+              Text(
+                'Page not found: ${state.uri}',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () => context.go('/'),
+                child: Text(l10n.goHomeButton),
+              ),
+            ],
+          ),
         ),
-      ),
-    ),
+      );
+    },
   );
 });
 

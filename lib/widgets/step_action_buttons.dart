@@ -22,6 +22,7 @@ class StepActionButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -112,7 +113,7 @@ class StepActionButtons extends StatelessWidget {
             // Help button
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () => _showHelpDialog(context),
+                onPressed: () => _showHelpDialog(context, l10n),
                 icon: const Icon(Icons.help_outline),
                 label: Text(l10n.helpButton),
                 style: OutlinedButton.styleFrom(
@@ -200,7 +201,7 @@ class StepActionButtons extends StatelessWidget {
     }
   }
 
-  void _showHelpDialog(BuildContext context) {
+  void _showHelpDialog(BuildContext context, AppLocalizations l10n) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(

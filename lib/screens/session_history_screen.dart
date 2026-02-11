@@ -120,7 +120,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
         title: _isEditMode
             ? Text(l10n.sessionsSelected(_selectedSessions.length))
             : (_showSearch
-                  ? _buildSearchField(theme)
+                  ? _buildSearchField(theme, l10n)
                   : Text(l10n.sessionHistory)),
         backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
@@ -190,7 +190,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
     );
   }
 
-  Widget _buildSearchField(ThemeData theme) {
+  Widget _buildSearchField(ThemeData theme, AppLocalizations l10n) {
     // Industry standard: iOS-style search field with proper styling
     if (Platform.isIOS) {
       return CupertinoSearchTextField(

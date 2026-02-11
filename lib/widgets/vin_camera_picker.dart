@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/vin_camera_service.dart';
 import '../utils/app_theme.dart';
+import '../l10n/app_localizations.dart';
 
 /// Widget that provides camera and gallery options for VIN scanning
 /// Uses native iOS permission dialogs (like Instagram, Snapchat)
@@ -104,6 +105,8 @@ class _VinCameraPickerState extends State<VinCameraPicker> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,

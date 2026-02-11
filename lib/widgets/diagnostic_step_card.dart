@@ -60,6 +60,7 @@ class _DiagnosticStepCardState extends State<DiagnosticStepCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
     return Card(
       elevation: 2,
@@ -86,7 +87,7 @@ class _DiagnosticStepCardState extends State<DiagnosticStepCard> {
             const SizedBox(height: 20),
 
             // Notes section
-            _buildNotesSection(theme),
+            _buildNotesSection(theme, l10n),
 
             const SizedBox(height: 20),
 
@@ -363,7 +364,7 @@ class _DiagnosticStepCardState extends State<DiagnosticStepCard> {
     );
   }
 
-  Widget _buildNotesSection(ThemeData theme) {
+  Widget _buildNotesSection(ThemeData theme, AppLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

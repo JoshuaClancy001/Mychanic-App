@@ -1100,10 +1100,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get comingSoon => 'Próximamente';
 
   @override
+  String get pageNotFoundTitle => 'Página no encontrada';
+
+  @override
+  String get goHomeButton => 'Ir a Inicio';
+
+  @override
   String get vinLabel => 'VIN';
 
   @override
-  String get vinHintOptional => 'Opcional';
+  String get vinHintOptional => 'Ingresa VIN (opcional)';
 
   @override
   String get yearLabel => 'Año';
@@ -1118,133 +1124,57 @@ class AppLocalizationsEs extends AppLocalizations {
   String get engineLabel => 'Motor';
 
   @override
-  String get engineHint => 'p.ej., 2.0L 4-Cil';
+  String get engineHint => 'ej. 2.0L 4 cilindros';
 
   @override
-  String get mileageLabel => 'Millaje';
+  String get mileageLabel => 'Kilometraje';
 
   @override
-  String get mileageHint => 'p.ej., 45000';
-
-  @override
-  String get describeCarProblems => 'Describe los problemas del auto...';
+  String get mileageHint => 'ej. 45000';
 
   @override
   String get vehicleInfoTooltip => 'Información del Vehículo';
 
   @override
-  String get markSessionCompleteTooltip => 'Marcar sesión como completa';
+  String get markSessionCompleteTooltip => 'Marcar Sesión Completada';
 
   @override
-  String get stopAllActiveTestsTitle => '¿Detener Todas las Pruebas Activas?';
-
-  @override
-  String get stopAllButton => 'Detener Todo';
-
-  @override
-  String addNotesTitle(String stepTitle) {
-    return 'Agregar Notas: $stepTitle';
-  }
-
-  @override
-  String get addNotesToActiveStepsTitle => 'Agregar Notas a Pasos Activos';
-
-  @override
-  String get invalidVinTitle => 'VIN Inválido';
-
-  @override
-  String get explainStep => 'Explicar paso';
-
-  @override
-  String get showAlternatives => 'Mostrar alternativas';
-
-  @override
-  String get safetyTips => 'Consejos de seguridad';
-
-  @override
-  String get askAboutStep => 'Preguntar sobre este paso';
-
-  @override
-  String get tryThisStep => 'Intentar Este Paso';
-
-  @override
-  String get notHelpfulButton => 'No Útil';
+  String get describeCarProblems => 'Describe los problemas de tu vehículo...';
 
   @override
   String get manualEntryLabel => 'Entrada Manual';
 
   @override
-  String get stepActionsHelpTitle => 'Ayuda de Acciones de Pasos';
+  String get year2020Hint => 'ej. 2020';
 
   @override
-  String get gotItButton => 'Entendido';
+  String get toyotaHint => 'ej. Toyota';
 
   @override
-  String get pdfExportComingSoon =>
-      '¡La funcionalidad de exportación PDF próximamente!';
+  String get camryHint => 'ej. Camry';
 
   @override
-  String get chatTranscriptExportComingSoon =>
-      '¡La funcionalidad de exportación de transcripción próximamente!';
+  String get searchChatsPlaceholder => 'Buscar chats...';
 
   @override
-  String get registerPageError =>
-      'No se pudo abrir la página de registro. Por favor, visite https://mychanic-site.vercel.app/register';
+  String get registerPageError => 'Error al crear la cuenta';
 
   @override
-  String get checkSpamFolder => '• Revisa tu carpeta de spam/correo no deseado';
-
-  @override
-  String get correctEmailError =>
-      '• Asegúrate de haber ingresado el correo correcto';
-
-  @override
-  String get codeExpiresError => '• El código expira después de 1 hora';
-
-  @override
-  String get stepObservationsHint => 'Añade tus observaciones...';
-
-  @override
-  String get stepFindingsHint =>
-      'p.ej., Manguera de vacío suelta encontrada, Necesita parte #VH-2945, Sensor estaba limpio';
-
-  @override
-  String get addObservationsHint =>
-      'Añade tus observaciones, mediciones o hallazgos...';
-
-  @override
-  String get searchChatsPlaceholder => 'Buscar chats, VIN, marca, modelo...';
+  String get invalidVinTitle => 'VIN Inválido';
 
   @override
   String get submitButton => 'Enviar';
 
   @override
-  String get markCompletedTooltip => 'Marcar paso como completado';
-
-  @override
-  String get markNotHelpfulTooltip => 'Marcar paso como no útil';
-
-  @override
-  String get year2020Hint => '2020';
-
-  @override
-  String get toyotaHint => 'Toyota';
-
-  @override
-  String get camryHint => 'Camry';
-
-  @override
-  String get mobXxxxxHint => 'MOB-XXXXX';
-
-  @override
-  String get askFollowUpQuestion => 'Haz una pregunta de seguimiento...';
-
-  @override
-  String get pageNotFoundTitle => 'Página No Encontrada';
-
-  @override
-  String get goHomeButton => 'Ir al Inicio';
+  String get addObservationsHint =>
+      'Añade cualquier observación o problema encontrado...';
 
   @override
   String get helpButton => 'Ayuda';
+
+  @override
+  String get stepActionsHelpTitle => 'Ayuda de Acciones de Paso';
+
+  @override
+  String get gotItButton => 'Entendido';
 }

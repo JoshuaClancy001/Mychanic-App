@@ -1049,7 +1049,7 @@ abstract class AppLocalizations {
   /// No description provided for @dtcCodesHint.
   ///
   /// In en, this message translates to:
-  /// **'e.g., P0301, P0420, B0001'**
+  /// **'e.g., P0301, P0420, '**
   String get dtcCodesHint;
 
   /// No description provided for @dtcCodesHelper.
@@ -2126,6 +2126,18 @@ abstract class AppLocalizations {
   /// **'Coming soon'**
   String get comingSoon;
 
+  /// No description provided for @pageNotFoundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Page Not Found'**
+  String get pageNotFoundTitle;
+
+  /// No description provided for @goHomeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Go Home'**
+  String get goHomeButton;
+
   /// No description provided for @vinLabel.
   ///
   /// In en, this message translates to:
@@ -2135,7 +2147,7 @@ abstract class AppLocalizations {
   /// No description provided for @vinHintOptional.
   ///
   /// In en, this message translates to:
-  /// **'Optional'**
+  /// **'Enter VIN (optional)'**
   String get vinHintOptional;
 
   /// No description provided for @yearLabel.
@@ -2150,11 +2162,10 @@ abstract class AppLocalizations {
   /// **'Make'**
   String get makeLabel;
 
-  /// No description provided for @makeHint.
+  /// No description provided for @modelLabel.
   ///
   /// In en, this message translates to:
-  /// **'e.g., Honda'**
-
+  /// **'Model'**
   String get modelLabel;
 
   /// No description provided for @engineLabel.
@@ -2181,89 +2192,23 @@ abstract class AppLocalizations {
   /// **'e.g., 45000'**
   String get mileageHint;
 
-  /// No description provided for @describeCarProblems.
-  ///
-  /// In en, this message translates to:
-  /// **'Describe any car problems...'**
-  String get describeCarProblems;
-
   /// No description provided for @vehicleInfoTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Vehicle Info'**
+  /// **'Vehicle Information'**
   String get vehicleInfoTooltip;
 
   /// No description provided for @markSessionCompleteTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Mark session complete'**
+  /// **'Mark Session Complete'**
   String get markSessionCompleteTooltip;
 
-  /// No description provided for @stopAllActiveTestsTitle.
+  /// No description provided for @describeCarProblems.
   ///
   /// In en, this message translates to:
-  /// **'Stop All Active Tests?'**
-  String get stopAllActiveTestsTitle;
-
-  /// No description provided for @stopAllButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Stop All'**
-  String get stopAllButton;
-
-  /// No description provided for @addNotesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Add Notes: {stepTitle}'**
-  String addNotesTitle(String stepTitle);
-
-  /// No description provided for @addNotesToActiveStepsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Add Notes to Active Steps'**
-  String get addNotesToActiveStepsTitle;
-
-  /// No description provided for @invalidVinTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Invalid VIN'**
-  String get invalidVinTitle;
-
-  /// No description provided for @explainStep.
-  ///
-  /// In en, this message translates to:
-  /// **'Explain step'**
-  String get explainStep;
-
-  /// No description provided for @showAlternatives.
-  ///
-  /// In en, this message translates to:
-  /// **'Show alternatives'**
-  String get showAlternatives;
-
-  /// No description provided for @safetyTips.
-  ///
-  /// In en, this message translates to:
-  /// **'Safety tips'**
-  String get safetyTips;
-
-  /// No description provided for @askAboutStep.
-  ///
-  /// In en, this message translates to:
-  /// **'Ask about this step'**
-  String get askAboutStep;
-
-  /// No description provided for @tryThisStep.
-  ///
-  /// In en, this message translates to:
-  /// **'Try This Step'**
-  String get tryThisStep;
-
-  /// No description provided for @notHelpfulButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Not Helpful'**
-  String get notHelpfulButton;
+  /// **'Describe your car problems...'**
+  String get describeCarProblems;
 
   /// No description provided for @manualEntryLabel.
   ///
@@ -2271,77 +2216,41 @@ abstract class AppLocalizations {
   /// **'Manual Entry'**
   String get manualEntryLabel;
 
-  /// No description provided for @stepActionsHelpTitle.
+  /// No description provided for @year2020Hint.
   ///
   /// In en, this message translates to:
-  /// **'Step Actions Help'**
-  String get stepActionsHelpTitle;
+  /// **'e.g., 2020'**
+  String get year2020Hint;
 
-  /// No description provided for @gotItButton.
+  /// No description provided for @toyotaHint.
   ///
   /// In en, this message translates to:
-  /// **'Got it'**
-  String get gotItButton;
+  /// **'e.g., Toyota'**
+  String get toyotaHint;
 
-  /// No description provided for @pdfExportComingSoon.
+  /// No description provided for @camryHint.
   ///
   /// In en, this message translates to:
-  /// **'PDF export functionality coming soon!'**
-  String get pdfExportComingSoon;
-
-  /// No description provided for @chatTranscriptExportComingSoon.
-  ///
-  /// In en, this message translates to:
-  /// **'Chat transcript export functionality coming soon!'**
-  String get chatTranscriptExportComingSoon;
-
-  /// No description provided for @registerPageError.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not open registration page. Please visit https://mychanic-site.vercel.app/register'**
-  String get registerPageError;
-
-  /// No description provided for @checkSpamFolder.
-  ///
-  /// In en, this message translates to:
-  /// **'• Check your spam/junk folder'**
-  String get checkSpamFolder;
-
-  /// No description provided for @correctEmailError.
-  ///
-  /// In en, this message translates to:
-  /// **'• Make sure you entered the correct email'**
-  String get correctEmailError;
-
-  /// No description provided for @codeExpiresError.
-  ///
-  /// In en, this message translates to:
-  /// **'• The code expires after 1 hour'**
-  String get codeExpiresError;
-
-  /// No description provided for @stepObservationsHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Add your observations...'**
-  String get stepObservationsHint;
-
-  /// No description provided for @stepFindingsHint.
-  ///
-  /// In en, this message translates to:
-  /// **'e.g., Found loose vacuum hose, Need part #VH-2945, Sensor was clean'**
-  String get stepFindingsHint;
-
-  /// No description provided for @addObservationsHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Add your observations, measurements, or findings...'**
-  String get addObservationsHint;
+  /// **'e.g., Camry'**
+  String get camryHint;
 
   /// No description provided for @searchChatsPlaceholder.
   ///
   /// In en, this message translates to:
-  /// **'Search chats, VIN, make, model...'**
+  /// **'Search chats...'**
   String get searchChatsPlaceholder;
+
+  /// No description provided for @registerPageError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error creating account'**
+  String get registerPageError;
+
+  /// No description provided for @invalidVinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid VIN'**
+  String get invalidVinTitle;
 
   /// No description provided for @submitButton.
   ///
@@ -2349,65 +2258,29 @@ abstract class AppLocalizations {
   /// **'Submit'**
   String get submitButton;
 
-  /// No description provided for @markCompletedTooltip.
+  /// No description provided for @addObservationsHint.
   ///
   /// In en, this message translates to:
-  /// **'Mark step as completed'**
-  String get markCompletedTooltip;
-
-  /// No description provided for @markNotHelpfulTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Mark step as not helpful'**
-  String get markNotHelpfulTooltip;
-
-  /// No description provided for @year2020Hint.
-  ///
-  /// In en, this message translates to:
-  /// **'2020'**
-  String get year2020Hint;
-
-  /// No description provided for @toyotaHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Toyota'**
-  String get toyotaHint;
-
-  /// No description provided for @camryHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Camry'**
-  String get camryHint;
-
-  /// No description provided for @mobXxxxxHint.
-  ///
-  /// In en, this message translates to:
-  /// **'MOB-XXXXX'**
-  String get mobXxxxxHint;
-
-  /// No description provided for @askFollowUpQuestion.
-  ///
-  /// In en, this message translates to:
-  /// **'Ask follow-up question...'**
-  String get askFollowUpQuestion;
-
-  /// No description provided for @pageNotFoundTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Page Not Found'**
-  String get pageNotFoundTitle;
-
-  /// No description provided for @goHomeButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Go Home'**
-  String get goHomeButton;
+  /// **'Add any observations or issues found...'**
+  String get addObservationsHint;
 
   /// No description provided for @helpButton.
   ///
   /// In en, this message translates to:
   /// **'Help'**
   String get helpButton;
+
+  /// No description provided for @stepActionsHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Step Action Help'**
+  String get stepActionsHelpTitle;
+
+  /// No description provided for @gotItButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get gotItButton;
 }
 
 class _AppLocalizationsDelegate

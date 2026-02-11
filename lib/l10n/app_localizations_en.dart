@@ -501,7 +501,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dtcCodesLabel => 'DTC Codes';
 
   @override
-  String get dtcCodesHint => 'e.g., P0301, P0420, B0001';
+  String get dtcCodesHint => 'e.g., P0301, P0420, ';
 
   @override
   String get dtcCodesHelper => 'Format: Letter + 4 digits (P0301, B0001, etc.)';
@@ -1085,10 +1085,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get comingSoon => 'Coming soon';
 
   @override
+  String get pageNotFoundTitle => 'Page Not Found';
+
+  @override
+  String get goHomeButton => 'Go Home';
+
+  @override
   String get vinLabel => 'VIN';
 
   @override
-  String get vinHintOptional => 'Optional';
+  String get vinHintOptional => 'Enter VIN (optional)';
 
   @override
   String get yearLabel => 'Year';
@@ -1112,122 +1118,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mileageHint => 'e.g., 45000';
 
   @override
-  String get describeCarProblems => 'Describe any car problems...';
+  String get vehicleInfoTooltip => 'Vehicle Information';
 
   @override
-  String get vehicleInfoTooltip => 'Vehicle Info';
+  String get markSessionCompleteTooltip => 'Mark Session Complete';
 
   @override
-  String get markSessionCompleteTooltip => 'Mark session complete';
-
-  @override
-  String get stopAllActiveTestsTitle => 'Stop All Active Tests?';
-
-  @override
-  String get stopAllButton => 'Stop All';
-
-  @override
-  String addNotesTitle(String stepTitle) {
-    return 'Add Notes: $stepTitle';
-  }
-
-  @override
-  String get addNotesToActiveStepsTitle => 'Add Notes to Active Steps';
-
-  @override
-  String get invalidVinTitle => 'Invalid VIN';
-
-  @override
-  String get explainStep => 'Explain step';
-
-  @override
-  String get showAlternatives => 'Show alternatives';
-
-  @override
-  String get safetyTips => 'Safety tips';
-
-  @override
-  String get askAboutStep => 'Ask about this step';
-
-  @override
-  String get tryThisStep => 'Try This Step';
-
-  @override
-  String get notHelpfulButton => 'Not Helpful';
+  String get describeCarProblems => 'Describe your car problems...';
 
   @override
   String get manualEntryLabel => 'Manual Entry';
 
   @override
-  String get stepActionsHelpTitle => 'Step Actions Help';
+  String get year2020Hint => 'e.g., 2020';
 
   @override
-  String get gotItButton => 'Got it';
+  String get toyotaHint => 'e.g., Toyota';
 
   @override
-  String get pdfExportComingSoon => 'PDF export functionality coming soon!';
+  String get camryHint => 'e.g., Camry';
 
   @override
-  String get chatTranscriptExportComingSoon =>
-      'Chat transcript export functionality coming soon!';
+  String get searchChatsPlaceholder => 'Search chats...';
 
   @override
-  String get registerPageError =>
-      'Could not open registration page. Please visit https://mychanic-site.vercel.app/register';
+  String get registerPageError => 'Error creating account';
 
   @override
-  String get checkSpamFolder => '• Check your spam/junk folder';
-
-  @override
-  String get correctEmailError => '• Make sure you entered the correct email';
-
-  @override
-  String get codeExpiresError => '• The code expires after 1 hour';
-
-  @override
-  String get stepObservationsHint => 'Add your observations...';
-
-  @override
-  String get stepFindingsHint =>
-      'e.g., Found loose vacuum hose, Need part #VH-2945, Sensor was clean';
-
-  @override
-  String get addObservationsHint =>
-      'Add your observations, measurements, or findings...';
-
-  @override
-  String get searchChatsPlaceholder => 'Search chats, VIN, make, model...';
+  String get invalidVinTitle => 'Invalid VIN';
 
   @override
   String get submitButton => 'Submit';
 
   @override
-  String get markCompletedTooltip => 'Mark step as completed';
-
-  @override
-  String get markNotHelpfulTooltip => 'Mark step as not helpful';
-
-  @override
-  String get year2020Hint => '2020';
-
-  @override
-  String get toyotaHint => 'Toyota';
-
-  @override
-  String get camryHint => 'Camry';
-
-  @override
-  String get mobXxxxxHint => 'MOB-XXXXX';
-
-  @override
-  String get askFollowUpQuestion => 'Ask follow-up question...';
-
-  @override
-  String get pageNotFoundTitle => 'Page Not Found';
-
-  @override
-  String get goHomeButton => 'Go Home';
+  String get addObservationsHint => 'Add any observations or issues found...';
 
   @override
   String get helpButton => 'Help';
+
+  @override
+  String get stepActionsHelpTitle => 'Step Action Help';
+
+  @override
+  String get gotItButton => 'Got it';
 }
