@@ -11,16 +11,15 @@ import '../../widgets/loading_button.dart';
 class EmailVerificationScreen extends ConsumerStatefulWidget {
   final String email;
 
-  const EmailVerificationScreen({
-    super.key,
-    required this.email,
-  });
+  const EmailVerificationScreen({super.key, required this.email});
 
   @override
-  ConsumerState<EmailVerificationScreen> createState() => _EmailVerificationScreenState();
+  ConsumerState<EmailVerificationScreen> createState() =>
+      _EmailVerificationScreenState();
 }
 
-class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScreen> {
+class _EmailVerificationScreenState
+    extends ConsumerState<EmailVerificationScreen> {
   final _otpController = TextEditingController();
   final _otpFocusNode = FocusNode();
 
@@ -79,10 +78,9 @@ class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScree
       _errorMessage = null;
     });
 
-    final success = await ref.read(authProvider.notifier).verifyEmail(
-      email: widget.email,
-      otp: code,
-    );
+    final success = await ref
+        .read(authProvider.notifier)
+        .verifyEmail(email: widget.email, otp: code);
 
     if (mounted) {
       setState(() {
@@ -105,7 +103,9 @@ class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScree
         context.go('/');
       } else {
         setState(() {
-          _errorMessage = ref.read(authProvider).errorMessage ?? l10n.invalidVerificationCode;
+          _errorMessage =
+              ref.read(authProvider).errorMessage ??
+              l10n.invalidVerificationCode;
         });
       }
     }
@@ -113,9 +113,11 @@ class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScree
 
   Future<void> _handleResend() async {
     if (!_canResend) return;
-    
+
     final l10n = AppLocalizations.of(context)!;
-    final success = await ref.read(authProvider.notifier).resendVerificationCode(widget.email);
+    final success = await ref
+        .read(authProvider.notifier)
+        .resendVerificationCode(widget.email);
 
     if (mounted) {
       if (success) {
@@ -140,10 +142,10 @@ class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScree
   void _handlePaste(String text) {
     // Remove any non-digit characters
     final digits = text.replaceAll(RegExp(r'\D'), '');
-    
+
     if (digits.length >= 6) {
       _otpController.text = digits.substring(0, 6);
-      
+
       // Auto-verify after paste
       _handleVerification();
     }
@@ -152,7 +154,7 @@ class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScree
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -206,9 +208,9 @@ class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScree
               // Description
               Text(
                 l10n.verificationCodeSent,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: AppTheme.mediumGray,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyLarge?.copyWith(color: AppTheme.mediumGray),
                 textAlign: TextAlign.center,
               ),
 
@@ -268,12 +270,9 @@ class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScree
                     ),
                     errorBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(
-                        color: Colors.red,
-                        width: 2,
-                      ),
+                      borderSide: const BorderSide(color: Colors.red, width: 2),
                     ),
-                    hintText: '000000',
+                    hintText: l10n.enterSixDigitCode,
                     hintStyle: TextStyle(
                       fontSize: 32,
                       fontWeight: FontWeight.bold,
@@ -319,7 +318,11 @@ class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScree
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.error_outline, color: Colors.red.shade600, size: 20),
+                      Icon(
+                        Icons.error_outline,
+                        color: Colors.red.shade600,
+                        size: 20,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -417,18 +420,17 @@ class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScree
                         const SizedBox(width: 8),
                         Text(
                           'Verification Tips',
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w600),
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
-                    _buildTipText('• Check your spam/junk folder'),
-                    const SizedBox(height: 6),
-                    _buildTipText('• Make sure you entered the correct email'),
-                    const SizedBox(height: 6),
-                    _buildTipText('• The code expires after 1 hour'),
+                    _buildTipText(l10n.checkSpamFolder),
+                    const SizedBox(height: 4),
+                    _buildTipText(l10n.correctEmailError),
+                    const SizedBox(height: 4),
+                    _buildTipText(l10n.codeExpiresError),
                   ],
                 ),
               ),
@@ -442,10 +444,9 @@ class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScree
   Widget _buildTipText(String text) {
     return Text(
       text,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-        color: AppTheme.mediumGray,
-      ),
+      style: Theme.of(
+        context,
+      ).textTheme.bodySmall?.copyWith(color: AppTheme.mediumGray),
     );
   }
 }
-

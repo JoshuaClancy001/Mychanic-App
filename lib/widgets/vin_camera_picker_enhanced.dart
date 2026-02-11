@@ -22,10 +22,12 @@ class VinCameraPickerEnhanced extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<VinCameraPickerEnhanced> createState() => _VinCameraPickerEnhancedState();
+  ConsumerState<VinCameraPickerEnhanced> createState() =>
+      _VinCameraPickerEnhancedState();
 }
 
-class _VinCameraPickerEnhancedState extends ConsumerState<VinCameraPickerEnhanced> {
+class _VinCameraPickerEnhancedState
+    extends ConsumerState<VinCameraPickerEnhanced> {
   final TextEditingController _manualInputController = TextEditingController();
   final VinCameraService _cameraService = VinCameraService();
   bool _isProcessing = false;
@@ -68,7 +70,7 @@ class _VinCameraPickerEnhancedState extends ConsumerState<VinCameraPickerEnhance
 
   Future<void> _decodeVIN(String vin) async {
     if (vin.length != 17) return;
-    
+
     final validation = VinValidator.validateFormat(vin);
     if (!validation.isValid) {
       setState(() {
@@ -108,7 +110,7 @@ class _VinCameraPickerEnhancedState extends ConsumerState<VinCameraPickerEnhance
 
   Future<void> _handleManualEntry() async {
     final vin = _manualInputController.text.trim().toUpperCase();
-    
+
     if (vin.isEmpty) {
       _showNativeAlert('Please enter a VIN');
       return;
@@ -131,21 +133,22 @@ class _VinCameraPickerEnhancedState extends ConsumerState<VinCameraPickerEnhance
 
     try {
       final vin = await _cameraService.captureVinFromCamera();
-      
+
       if (vin == null) {
         // User cancelled
         setState(() => _isProcessing = false);
         return;
       }
-      
+
       if (vin.isEmpty) {
         setState(() {
-          _errorMessage = 'No VIN detected in image. Try again or enter manually.';
+          _errorMessage =
+              'No VIN detected in image. Try again or enter manually.';
           _isProcessing = false;
         });
         return;
       }
-      
+
       // Decode VIN first
       final result = await VinDecoderService.decodeVin(vin);
       if (result.isSuccess && result.vehicle != null) {
@@ -169,21 +172,22 @@ class _VinCameraPickerEnhancedState extends ConsumerState<VinCameraPickerEnhance
 
     try {
       final vin = await _cameraService.pickVinFromGallery();
-      
+
       if (vin == null) {
         // User cancelled
         setState(() => _isProcessing = false);
         return;
       }
-      
+
       if (vin.isEmpty) {
         setState(() {
-          _errorMessage = 'No VIN detected in photo. Try a clearer image or enter manually.';
+          _errorMessage =
+              'No VIN detected in photo. Try a clearer image or enter manually.';
           _isProcessing = false;
         });
         return;
       }
-      
+
       // Decode VIN first
       final result = await VinDecoderService.decodeVin(vin);
       if (result.isSuccess && result.vehicle != null) {
@@ -200,15 +204,16 @@ class _VinCameraPickerEnhancedState extends ConsumerState<VinCameraPickerEnhance
   }
 
   void _showNativeAlert(String message) {
+    final l10n = AppLocalizations.of(context)!;
     if (Platform.isIOS) {
       showCupertinoDialog(
         context: context,
         builder: (context) => CupertinoAlertDialog(
-          title: const Text('Invalid VIN'),
+          title: Text(l10n.invalidVinTitle),
           content: Text(message),
           actions: [
             CupertinoDialogAction(
-              child: const Text('OK'),
+              child: Text(l10n.ok),
               onPressed: () => Navigator.pop(context),
             ),
           ],
@@ -218,12 +223,12 @@ class _VinCameraPickerEnhancedState extends ConsumerState<VinCameraPickerEnhance
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Invalid VIN'),
+          title: Text(l10n.invalidVinTitle),
           content: Text(message),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('OK'),
+              child: Text(l10n.ok),
             ),
           ],
         ),
@@ -421,22 +426,32 @@ class _VinCameraPickerEnhancedState extends ConsumerState<VinCameraPickerEnhance
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: AppTheme.mychanicBlue, width: 2),
+                      borderSide: const BorderSide(
+                        color: AppTheme.mychanicBlue,
+                        width: 2,
+                      ),
                     ),
                     suffixIcon: isValidVIN
                         ? Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: TextButton(
-                              onPressed: _decodedVehicle != null ? _handleManualEntry : null,
+                              onPressed: _decodedVehicle != null
+                                  ? _handleManualEntry
+                                  : null,
                               style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
                                 minimumSize: Size.zero,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
                               child: Text(
                                 l10n.confirm,
                                 style: TextStyle(
-                                  color: _decodedVehicle != null ? Colors.black : AppTheme.mediumGray,
+                                  color: _decodedVehicle != null
+                                      ? Colors.black
+                                      : AppTheme.mediumGray,
                                   fontWeight: FontWeight.w600,
                                   fontSize: 14,
                                 ),
@@ -446,7 +461,8 @@ class _VinCameraPickerEnhancedState extends ConsumerState<VinCameraPickerEnhance
                         : null,
                   ),
                   textCapitalization: TextCapitalization.characters,
-                  onSubmitted: (_) => _decodedVehicle != null ? _handleManualEntry() : null,
+                  onSubmitted: (_) =>
+                      _decodedVehicle != null ? _handleManualEntry() : null,
                 ),
                 const SizedBox(height: 16),
                 const Divider(),
@@ -519,7 +535,10 @@ class _VinCameraPickerEnhancedState extends ConsumerState<VinCameraPickerEnhance
                 // Choose from Library button
                 OutlinedButton.icon(
                   onPressed: _pickFromGallery,
-                  icon: const Icon(Icons.photo_library, color: AppTheme.mychanicBlue),
+                  icon: const Icon(
+                    Icons.photo_library,
+                    color: AppTheme.mychanicBlue,
+                  ),
                   label: Text(
                     l10n.chooseFromLibrary,
                     style: const TextStyle(
@@ -530,7 +549,10 @@ class _VinCameraPickerEnhancedState extends ConsumerState<VinCameraPickerEnhance
                   ),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    side: const BorderSide(color: AppTheme.mychanicBlue, width: 2),
+                    side: const BorderSide(
+                      color: AppTheme.mychanicBlue,
+                      width: 2,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -565,18 +587,12 @@ class _VinCameraPickerEnhancedState extends ConsumerState<VinCameraPickerEnhance
         children: [
           const Text(
             '• ',
-            style: TextStyle(
-              fontSize: 14,
-              color: AppTheme.mediumGray,
-            ),
+            style: TextStyle(fontSize: 14, color: AppTheme.mediumGray),
           ),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
-                fontSize: 14,
-                color: AppTheme.mediumGray,
-              ),
+              style: const TextStyle(fontSize: 14, color: AppTheme.mediumGray),
             ),
           ),
         ],
@@ -584,4 +600,3 @@ class _VinCameraPickerEnhancedState extends ConsumerState<VinCameraPickerEnhance
     );
   }
 }
-

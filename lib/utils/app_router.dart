@@ -16,22 +16,23 @@ import '../screens/auth/password_reset_otp_screen.dart';
 
 final goRouterProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authProvider);
-  
+
   return GoRouter(
     initialLocation: '/',
     redirect: (context, state) {
       final isAuthenticated = authState.isAuthenticated;
       final isInitialized = authState.isInitialized;
       final isLoading = authState.isLoading;
-      
+
       // Wait for auth to initialize
       if (!isInitialized && isLoading) {
         return null;
       }
 
       // Allow auth routes without authentication
-      final isPublicRoute = state.matchedLocation.startsWith('/login') || 
-                           state.matchedLocation.startsWith('/password-reset-otp');
+      final isPublicRoute =
+          state.matchedLocation.startsWith('/login') ||
+          state.matchedLocation.startsWith('/password-reset-otp');
 
       // If not authenticated and trying to access protected route, go to login
       if (!isAuthenticated && !isPublicRoute) {
@@ -115,18 +116,12 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
     errorBuilder: (context, state) => Scaffold(
-      appBar: AppBar(
-        title: const Text('Page Not Found'),
-      ),
+      appBar: AppBar(title: Text(l10n.pageNotFoundTitle)),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
-              Icons.error_outline,
-              size: 66,
-              color: Colors.red,
-            ),
+            const Icon(Icons.error_outline, size: 66, color: Colors.red),
             const SizedBox(height: 16),
             Text(
               'Page not found: ${state.uri}',
@@ -135,7 +130,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: () => context.go('/'),
-              child: const Text('Go Home'),
+              child: Text(l10n.goHomeButton),
             ),
           ],
         ),

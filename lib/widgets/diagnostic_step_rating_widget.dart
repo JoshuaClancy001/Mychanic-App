@@ -18,17 +18,21 @@ class DiagnosticStepRatingWidget extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<DiagnosticStepRatingWidget> createState() => _DiagnosticStepRatingWidgetState();
+  ConsumerState<DiagnosticStepRatingWidget> createState() =>
+      _DiagnosticStepRatingWidgetState();
 }
 
-class _DiagnosticStepRatingWidgetState extends ConsumerState<DiagnosticStepRatingWidget> {
+class _DiagnosticStepRatingWidgetState
+    extends ConsumerState<DiagnosticStepRatingWidget> {
   late TextEditingController _notesController;
   bool? _isGoodSuggestion;
 
   @override
   void initState() {
     super.initState();
-    _notesController = TextEditingController(text: widget.initialRating?.notes ?? '');
+    _notesController = TextEditingController(
+      text: widget.initialRating?.notes ?? '',
+    );
     _isGoodSuggestion = widget.initialRating?.isGoodSuggestion;
   }
 
@@ -56,9 +60,7 @@ class _DiagnosticStepRatingWidgetState extends ConsumerState<DiagnosticStepRatin
     return Card(
       elevation: 2,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -135,13 +137,17 @@ class _DiagnosticStepRatingWidgetState extends ConsumerState<DiagnosticStepRatin
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
-            color: statusColor?.withValues(alpha: 0.1) ?? theme.colorScheme.surfaceContainer,
+            color:
+                statusColor?.withValues(alpha: 0.1) ??
+                theme.colorScheme.surfaceContainer,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
             statusText,
             style: theme.textTheme.labelSmall?.copyWith(
-              color: statusColor ?? theme.colorScheme.onSurface.withValues(alpha: 0.7),
+              color:
+                  statusColor ??
+                  theme.colorScheme.onSurface.withValues(alpha: 0.7),
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -215,10 +221,14 @@ class _DiagnosticStepRatingWidgetState extends ConsumerState<DiagnosticStepRatin
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
         decoration: BoxDecoration(
-          color: isSelected ? color.withValues(alpha: 0.1) : theme.colorScheme.surfaceContainer,
+          color: isSelected
+              ? color.withValues(alpha: 0.1)
+              : theme.colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? color : theme.colorScheme.outline.withValues(alpha: 0.3),
+            color: isSelected
+                ? color
+                : theme.colorScheme.outline.withValues(alpha: 0.3),
             width: isSelected ? 2 : 1,
           ),
         ),
@@ -227,14 +237,18 @@ class _DiagnosticStepRatingWidgetState extends ConsumerState<DiagnosticStepRatin
           children: [
             Icon(
               icon,
-              color: isSelected ? color : theme.colorScheme.onSurface.withValues(alpha: 0.7),
+              color: isSelected
+                  ? color
+                  : theme.colorScheme.onSurface.withValues(alpha: 0.7),
               size: 26,
             ),
             const SizedBox(width: 8),
             Text(
               label,
               style: theme.textTheme.labelLarge?.copyWith(
-                color: isSelected ? color : theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                color: isSelected
+                    ? color
+                    : theme.colorScheme.onSurface.withValues(alpha: 0.7),
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
               ),
             ),
@@ -261,18 +275,25 @@ class _DiagnosticStepRatingWidgetState extends ConsumerState<DiagnosticStepRatin
           onChanged: (_) => _updateRating(),
           maxLines: 3,
           decoration: InputDecoration(
-            hintText: 'e.g., Found loose vacuum hose, Need part #VH-2945, Sensor was clean',
+            hintText: l10n.stepFindingsHint,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: theme.colorScheme.outline.withValues(alpha: 0.3)),
+              borderSide: BorderSide(
+                color: theme.colorScheme.outline.withValues(alpha: 0.3),
+              ),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: theme.colorScheme.outline.withValues(alpha: 0.3)),
+              borderSide: BorderSide(
+                color: theme.colorScheme.outline.withValues(alpha: 0.3),
+              ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: theme.colorScheme.primary, width: 2),
+              borderSide: BorderSide(
+                color: theme.colorScheme.primary,
+                width: 2,
+              ),
             ),
             filled: true,
             fillColor: theme.colorScheme.surfaceContainer,

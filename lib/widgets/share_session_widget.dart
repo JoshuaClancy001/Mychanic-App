@@ -21,9 +21,7 @@ class ShareSessionWidget extends StatelessWidget {
     return Card(
       elevation: 1,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -31,11 +29,7 @@ class ShareSessionWidget extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.share,
-                  color: theme.colorScheme.primary,
-                  size: 26,
-                ),
+                Icon(Icons.share, color: theme.colorScheme.primary, size: 26),
                 const SizedBox(width: 8),
                 Text(
                   'SHARE SESSION',
@@ -105,11 +99,7 @@ class ShareSessionWidget extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Icon(
-              icon,
-              color: theme.colorScheme.primary,
-              size: 30,
-            ),
+            Icon(icon, color: theme.colorScheme.primary, size: 30),
             const SizedBox(height: 8),
             Text(
               label,
@@ -137,7 +127,7 @@ class ShareSessionWidget extends StatelessWidget {
     // Placeholder implementation for PDF sharing
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('PDF export functionality coming soon!'),
+        content: Text(l10n.pdfExportComingSoon),
         duration: Duration(seconds: 2),
       ),
     );
@@ -147,7 +137,7 @@ class ShareSessionWidget extends StatelessWidget {
     // Placeholder implementation for text sharing
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Chat transcript export functionality coming soon!'),
+        content: Text(l10n.chatTranscriptExportComingSoon),
         duration: Duration(seconds: 2),
       ),
     );

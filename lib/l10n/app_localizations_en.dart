@@ -1083,4 +1083,151 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get comingSoon => 'Coming soon';
+
+  @override
+  String get vinLabel => 'VIN';
+
+  @override
+  String get vinHintOptional => 'Optional';
+
+  @override
+  String get yearLabel => 'Year';
+
+  @override
+  String get makeLabel => 'Make';
+
+  @override
+  String get modelLabel => 'Model';
+
+  @override
+  String get engineLabel => 'Engine';
+
+  @override
+  String get engineHint => 'e.g., 2.0L 4-Cyl';
+
+  @override
+  String get mileageLabel => 'Mileage';
+
+  @override
+  String get mileageHint => 'e.g., 45000';
+
+  @override
+  String get describeCarProblems => 'Describe any car problems...';
+
+  @override
+  String get vehicleInfoTooltip => 'Vehicle Info';
+
+  @override
+  String get markSessionCompleteTooltip => 'Mark session complete';
+
+  @override
+  String get stopAllActiveTestsTitle => 'Stop All Active Tests?';
+
+  @override
+  String get stopAllButton => 'Stop All';
+
+  @override
+  String addNotesTitle(String stepTitle) {
+    return 'Add Notes: $stepTitle';
+  }
+
+  @override
+  String get addNotesToActiveStepsTitle => 'Add Notes to Active Steps';
+
+  @override
+  String get invalidVinTitle => 'Invalid VIN';
+
+  @override
+  String get explainStep => 'Explain step';
+
+  @override
+  String get showAlternatives => 'Show alternatives';
+
+  @override
+  String get safetyTips => 'Safety tips';
+
+  @override
+  String get askAboutStep => 'Ask about this step';
+
+  @override
+  String get tryThisStep => 'Try This Step';
+
+  @override
+  String get notHelpfulButton => 'Not Helpful';
+
+  @override
+  String get manualEntryLabel => 'Manual Entry';
+
+  @override
+  String get stepActionsHelpTitle => 'Step Actions Help';
+
+  @override
+  String get gotItButton => 'Got it';
+
+  @override
+  String get pdfExportComingSoon => 'PDF export functionality coming soon!';
+
+  @override
+  String get chatTranscriptExportComingSoon =>
+      'Chat transcript export functionality coming soon!';
+
+  @override
+  String get registerPageError =>
+      'Could not open registration page. Please visit https://mychanic-site.vercel.app/register';
+
+  @override
+  String get checkSpamFolder => '• Check your spam/junk folder';
+
+  @override
+  String get correctEmailError => '• Make sure you entered the correct email';
+
+  @override
+  String get codeExpiresError => '• The code expires after 1 hour';
+
+  @override
+  String get stepObservationsHint => 'Add your observations...';
+
+  @override
+  String get stepFindingsHint =>
+      'e.g., Found loose vacuum hose, Need part #VH-2945, Sensor was clean';
+
+  @override
+  String get addObservationsHint =>
+      'Add your observations, measurements, or findings...';
+
+  @override
+  String get searchChatsPlaceholder => 'Search chats, VIN, make, model...';
+
+  @override
+  String get submitButton => 'Submit';
+
+  @override
+  String get markCompletedTooltip => 'Mark step as completed';
+
+  @override
+  String get markNotHelpfulTooltip => 'Mark step as not helpful';
+
+  @override
+  String get year2020Hint => '2020';
+
+  @override
+  String get toyotaHint => 'Toyota';
+
+  @override
+  String get camryHint => 'Camry';
+
+  @override
+  String get mobXxxxxHint => 'MOB-XXXXX';
+
+  @override
+  String get askFollowUpQuestion => 'Ask follow-up question...';
+
+  @override
+  String get pageNotFoundTitle => 'Page Not Found';
+
+  @override
+  String get goHomeButton => 'Go Home';
+
+  @override
+  String get helpButton => 'Help';
 }
