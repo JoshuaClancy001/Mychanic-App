@@ -430,6 +430,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanVin => 'Scan VIN';
 
   @override
+  String get rescanVin => 'Rescan VIN';
+
+  @override
   String get continueToDtcEntry => 'Continue to DTC Entry';
 
   @override
@@ -501,7 +504,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dtcCodesLabel => 'DTC Codes';
 
   @override
-  String get dtcCodesHint => 'e.g., P0301, P0420, ';
+  String get dtcCodesHint => 'e.g., P0301, P0420, B0001';
 
   @override
   String get dtcCodesHelper => 'Format: Letter + 4 digits (P0301, B0001, etc.)';
@@ -592,9 +595,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get confirm => 'Confirm';
-
-  @override
-  String get chooseFromLibrary => 'Choose from Library';
 
   @override
   String get sessionComplete => 'Session Complete?';
@@ -1161,4 +1161,112 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gotItButton => 'Got it';
+
+  @override
+  String get pleaseEnterDtcCode => 'Please enter a DTC code';
+
+  @override
+  String get invalidDtcCode => 'Invalid DTC code';
+
+  @override
+  String get dtcCodeAlreadyAdded => 'This DTC code is already added';
+
+  @override
+  String get pleaseEnterVehicleInformation =>
+      'Please enter vehicle information';
+
+  @override
+  String get pleaseAddAtLeastOneDtcCode => 'Please add at least one DTC code';
+
+  @override
+  String get pleaseDescribeTheSymptoms => 'Please describe the symptoms';
+
+  @override
+  String get setupScreenSubtitle =>
+      'Let\'s identify your vehicle and the issues you\'re experiencing';
+
+  @override
+  String get scanOrEnterVin => 'Scan or Enter VIN';
+
+  @override
+  String get addDtcCodesOneByOne => 'Add DTC Codes One by One';
+
+  @override
+  String get enterEachDtcIndividually =>
+      'Enter each DTC code individually (e.g., P0301, P0420)';
+
+  @override
+  String get dtcCodeLabel => 'DTC Code';
+
+  @override
+  String get addDtcCode => 'Add DTC Code';
+
+  @override
+  String get quickAdd => 'Quick Add:';
+
+  @override
+  String get addedCodes => 'Added Codes';
+
+  @override
+  String get describeSymptomsHeader => 'Describe Symptoms';
+
+  @override
+  String get whatSymptomsExperiencing =>
+      'What symptoms or issues is the vehicle experiencing?';
+
+  @override
+  String get doneEnteringCarInfo => 'Done Entering Car Info';
+
+  @override
+  String get readyToDiagnose => 'Ready to Diagnose';
+
+  @override
+  String get backToVinScan => 'Back to VIN Scan';
+
+  @override
+  String get scanVinWithCamera => 'Scan VIN with camera';
+
+  @override
+  String get characters => 'characters';
+
+  @override
+  String get symptomEngineRoughIdle => 'Engine rough idle';
+
+  @override
+  String get symptomCheckEngineLight => 'Check engine light';
+
+  @override
+  String get symptomPoorAcceleration => 'Poor acceleration';
+
+  @override
+  String get symptomHardStarting => 'Hard starting';
+
+  @override
+  String codesAddedCount(int count) {
+    return '$count code(s) added';
+  }
+
+  @override
+  String get symptoms => 'Symptoms';
+
+  @override
+  String get nextStep => 'Next Step';
+
+  @override
+  String get getAiDiagnosis => 'Get AI diagnosis';
+
+  @override
+  String get notYetDescribed => 'Not yet described';
+
+  @override
+  String get editVehicleInformation => 'Edit Vehicle Information';
+
+  @override
+  String get vehicleIdentifiedSuccessfully => 'Vehicle identified successfully';
+
+  @override
+  String get scanVinWithCameraButton => 'Scan VIN with Camera';
+
+  @override
+  String get processingImage => 'Processing image...';
 }

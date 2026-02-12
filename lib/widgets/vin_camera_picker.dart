@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/vin_camera_service.dart';
 import '../utils/app_theme.dart';
 import '../l10n/app_localizations.dart';
+import 'vin_camera_scanner.dart';
 
 /// Widget that provides camera and gallery options for VIN scanning
 /// Uses native iOS permission dialogs (like Instagram, Snapchat)
@@ -40,66 +41,19 @@ class _VinCameraPickerState extends State<VinCameraPicker> {
   }
 
   Future<void> _handleCameraCapture() async {
-    setState(() {
-      _isProcessing = true;
-      _errorMessage = null;
-    });
+    // Launch the in-app camera scanner
+    final result = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (context) => VinCameraScannerStandalone(
+          onVinCaptured: (vin) => Navigator.of(context).pop(vin),
+          onCancel: () => Navigator.of(context).pop(),
+        ),
+      ),
+    );
 
-    try {
-      // This will trigger native iOS camera permission dialog
-      final vin = await _cameraService.captureVinFromCamera();
-
-      if (vin == null) {
-        // User cancelled, just close the picker
-        widget.onCancel();
-      } else if (vin.isEmpty) {
-        // No VIN found
-        setState(() {
-          _errorMessage =
-              'No VIN found. Try: Get closer to the label, avoid glare, or enter manually.';
-          _isProcessing = false;
-        });
-      } else {
-        // VIN found! Auto-fill the field
-        widget.onVinCaptured(vin);
-      }
-    } catch (e) {
-      setState(() {
-        _errorMessage = 'Camera error: ${e.toString()}';
-        _isProcessing = false;
-      });
-    }
-  }
-
-  Future<void> _handleGalleryPick() async {
-    setState(() {
-      _isProcessing = true;
-      _errorMessage = null;
-    });
-
-    try {
-      // This will trigger native iOS photo library permission dialog
-      final vin = await _cameraService.pickVinFromGallery();
-
-      if (vin == null) {
-        // User cancelled, just close the picker
-        widget.onCancel();
-      } else if (vin.isEmpty) {
-        // No VIN found
-        setState(() {
-          _errorMessage =
-              'No VIN found in photo. Try a clearer image or enter manually.';
-          _isProcessing = false;
-        });
-      } else {
-        // VIN found! Auto-fill the field
-        widget.onVinCaptured(vin);
-      }
-    } catch (e) {
-      setState(() {
-        _errorMessage = 'Gallery error: ${e.toString()}';
-        _isProcessing = false;
-      });
+    if (result != null) {
+      // VIN was captured by the scanner
+      widget.onVinCaptured(result);
     }
   }
 
@@ -134,15 +88,18 @@ class _VinCameraPickerState extends State<VinCameraPicker> {
               const SizedBox(height: 24),
 
               // Title
-              const Text(
-                'Scan VIN',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              Text(
+                l10n.scanVinTitle,
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 8),
 
               // Description
               Text(
-                'Take a photo or select from your library',
+                l10n.takePhotoOrSelect,
                 style: TextStyle(fontSize: 16, color: Colors.grey[600]),
                 textAlign: TextAlign.center,
               ),
@@ -168,7 +125,7 @@ class _VinCameraPickerState extends State<VinCameraPicker> {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          'Tips for Best Results:',
+                          l10n.tipsForBestResults,
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -178,9 +135,9 @@ class _VinCameraPickerState extends State<VinCameraPicker> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    _buildTip('Fill frame with VIN label/sticker'),
-                    _buildTip('Works in bright or dim lighting'),
-                    _buildTip('OK if slightly angled or dirty'),
+                    _buildTip(l10n.tipFillFrame),
+                    _buildTip(l10n.tipWorksInLighting),
+                    _buildTip(l10n.tipOkIfAngled),
                   ],
                 ),
               ),
@@ -222,9 +179,9 @@ class _VinCameraPickerState extends State<VinCameraPicker> {
               if (_isProcessing) ...[
                 const CircularProgressIndicator(),
                 const SizedBox(height: 16),
-                const Text(
-                  'Processing image...',
-                  style: TextStyle(fontSize: 14, color: Colors.grey),
+                Text(
+                  l10n.processingImage,
+                  style: const TextStyle(fontSize: 14, color: Colors.grey),
                 ),
                 const SizedBox(height: 32),
               ],
@@ -283,9 +240,9 @@ class _VinCameraPickerState extends State<VinCameraPicker> {
                   child: ElevatedButton.icon(
                     onPressed: _handleCameraCapture,
                     icon: const Icon(Icons.camera_alt, size: 26),
-                    label: const Text(
-                      'Take Photo',
-                      style: TextStyle(
+                    label: Text(
+                      l10n.scanVinWithCameraButton,
+                      style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
                       ),
@@ -303,43 +260,13 @@ class _VinCameraPickerState extends State<VinCameraPicker> {
 
               if (!_isProcessing) const SizedBox(height: 12),
 
-              // Gallery button
-              if (!_isProcessing)
-                SizedBox(
-                  width: double.infinity,
-                  height: 56,
-                  child: OutlinedButton.icon(
-                    onPressed: _handleGalleryPick,
-                    icon: const Icon(Icons.photo_library, size: 26),
-                    label: const Text(
-                      'Choose from Library',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.mychanicBlue,
-                      side: const BorderSide(
-                        color: AppTheme.mychanicBlue,
-                        width: 2,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
-
-              if (!_isProcessing) const SizedBox(height: 12),
-
               // Cancel button
               if (!_isProcessing)
                 TextButton(
                   onPressed: widget.onCancel,
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(fontSize: 16, color: Colors.grey),
+                  child: Text(
+                    l10n.cancel,
+                    style: const TextStyle(fontSize: 16, color: Colors.grey),
                   ),
                 ),
 

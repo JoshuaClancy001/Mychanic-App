@@ -374,7 +374,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
-              onPressed: () => context.go('/dtc-entry'),
+              onPressed: () => context.go('/diagnosis-setup'),
               icon: const Icon(Icons.add),
               label: Text(AppLocalizations.of(context)!.startDiagnosis),
             ),

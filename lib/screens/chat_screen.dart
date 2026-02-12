@@ -16,6 +16,8 @@ import '../utils/environment_config.dart';
 import '../providers/auth_provider.dart';
 import '../providers/session_history_provider.dart';
 import '../providers/language_provider.dart';
+import '../providers/vin_provider.dart';
+import '../providers/dtc_provider.dart';
 import '../widgets/vin_camera_picker_enhanced.dart';
 import '../widgets/typing_text_animation.dart';
 import '../models/vehicle.dart';
@@ -101,7 +103,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     // Industry standard: Only load if resuming a session (don't reload on every navigation)
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (mounted && widget.sessionId != null) {
+      if (!mounted) return;
+
+      // Check if we have vehicle info from VIN/DTC entry screens
+      if (widget.sessionId == null) {
+        _loadVehicleInfoFromProviders();
+      }
+
+      if (widget.sessionId != null) {
         // Resuming existing session: load it
         await _loadPreviousSession(widget.sessionId!);
         if (mounted) {
@@ -235,6 +244,64 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       setState(() {
         _isLoadingMoreMessages = false;
       });
+    }
+  }
+
+  /// Load vehicle information and DTC codes from Riverpod providers (VIN/DTC entry screens)
+  void _loadVehicleInfoFromProviders() {
+    try {
+      // Read vehicle info from VIN provider
+      final vinState = ref.read(vinStateProvider);
+      final dtcState = ref.read(dtcStateProvider);
+
+      // Extract vehicle info
+      final vehicle = vinState.currentVehicle;
+      final dtcCodes = dtcState.dtcInput;
+      final symptoms = dtcState.symptoms;
+
+      // Only populate if we have any data
+      if (vehicle != null || dtcCodes.isNotEmpty || symptoms.isNotEmpty) {
+        setState(() {
+          // Set vehicle information
+          if (vehicle != null) {
+            _capturedVIN = vehicle.vin;
+            _decodedVehicle = vehicle;
+            _manualVin = vehicle.vin;
+            _manualYear = vehicle.year?.toString();
+            _manualMake = vehicle.make;
+            _manualModel = vehicle.model;
+            _manualEngine = vehicle.engine;
+            _manualMileage = vehicle.mileage?.toString();
+          }
+
+          // Set DTC codes and symptoms
+          if (dtcCodes.isNotEmpty) {
+            _manualDtcCodes = dtcCodes;
+          }
+          if (symptoms.isNotEmpty) {
+            _manualSymptoms = symptoms;
+          }
+        });
+
+        // Save the vehicle info to Supabase
+        _saveVehicleInfo(
+          vehicle?.vin ?? '',
+          vehicle?.year?.toString() ?? '',
+          vehicle?.make ?? '',
+          vehicle?.model ?? '',
+          vehicle?.engine ?? '',
+          vehicle?.mileage?.toString() ?? '',
+          dtcCodes,
+          symptoms,
+        );
+
+        // Clear the providers now that we've loaded the data
+        ref.read(vinStateProvider.notifier).reset();
+        ref.read(dtcStateProvider.notifier).clearAll();
+      }
+    } catch (e) {
+      // Silently fail if providers can't be accessed
+      // This might happen if navigating directly to chat without going through VIN/DTC screens
     }
   }
 
@@ -996,8 +1063,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   Expanded(
                     child: SingleChildScrollView(
                       keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                          ScrollViewKeyboardDismissBehavior.manual,
+                      padding: EdgeInsets.fromLTRB(
+                        20,
+                        20,
+                        20,
+                        MediaQuery.of(context).viewInsets.bottom + 20,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1010,20 +1082,48 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          CupertinoTextField(
-                            controller: vinController,
-                            placeholder: l10n.vinOptional,
-                            padding: const EdgeInsets.all(14),
-                            onChanged: (_) => _saveVehicleInfo(
-                              vinController.text,
-                              yearController.text,
-                              makeController.text,
-                              modelController.text,
-                              engineController.text,
-                              mileageController.text,
-                              dtcCodesController.text,
-                              symptomsController.text,
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: CupertinoTextField(
+                                  controller: vinController,
+                                  placeholder: l10n.vinOptional,
+                                  padding: const EdgeInsets.all(14),
+                                  onChanged: (_) => _saveVehicleInfo(
+                                    vinController.text,
+                                    yearController.text,
+                                    makeController.text,
+                                    modelController.text,
+                                    engineController.text,
+                                    mileageController.text,
+                                    dtcCodesController.text,
+                                    symptomsController.text,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              CupertinoButton(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                onPressed: () => _handleRescanVinFromDialog(
+                                  context,
+                                  vinController,
+                                  yearController,
+                                  makeController,
+                                  modelController,
+                                  engineController,
+                                  mileageController,
+                                  dtcCodesController,
+                                  symptomsController,
+                                ),
+                                child: Icon(
+                                  Icons.camera_alt,
+                                  color: AppTheme.primaryColor,
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 12),
                           CupertinoTextField(
@@ -1234,8 +1334,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 Expanded(
                   child: SingleChildScrollView(
                     keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                        ScrollViewKeyboardDismissBehavior.manual,
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      20,
+                      20,
+                      MediaQuery.of(context).viewInsets.bottom + 20,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1248,23 +1353,50 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        TextField(
-                          controller: vinController,
-                          decoration: InputDecoration(
-                            labelText: l10n.vinLabel,
-                            hintText: l10n.vinHintOptional,
-                            border: const OutlineInputBorder(),
-                          ),
-                          onChanged: (_) => _saveVehicleInfo(
-                            vinController.text,
-                            yearController.text,
-                            makeController.text,
-                            modelController.text,
-                            engineController.text,
-                            mileageController.text,
-                            dtcCodesController.text,
-                            symptomsController.text,
-                          ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: vinController,
+                                decoration: InputDecoration(
+                                  labelText: l10n.vinLabel,
+                                  hintText: l10n.vinHintOptional,
+                                  border: const OutlineInputBorder(),
+                                ),
+                                onChanged: (_) => _saveVehicleInfo(
+                                  vinController.text,
+                                  yearController.text,
+                                  makeController.text,
+                                  modelController.text,
+                                  engineController.text,
+                                  mileageController.text,
+                                  dtcCodesController.text,
+                                  symptomsController.text,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8.0),
+                              child: IconButton(
+                                icon: Icon(
+                                  Icons.camera_alt,
+                                  color: AppTheme.primaryColor,
+                                ),
+                                onPressed: () => _handleRescanVinFromDialog(
+                                  context,
+                                  vinController,
+                                  yearController,
+                                  makeController,
+                                  modelController,
+                                  engineController,
+                                  mileageController,
+                                  dtcCodesController,
+                                  symptomsController,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 12),
                         TextField(
@@ -2003,6 +2135,72 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           currentVIN: _capturedVIN,
           onVinCaptured: (code, vehicle) {
             Navigator.pop(context);
+            setState(() {
+              _capturedVIN = code;
+              _decodedVehicle = vehicle;
+            });
+            // Update session with vehicle info
+            _createOrUpdateSession();
+          },
+          onCancel: () => Navigator.pop(context),
+        ),
+      );
+    });
+  }
+
+  /// Handle rescanning VIN from within the vehicle info dialog
+  void _handleRescanVinFromDialog(
+    BuildContext dialogContext,
+    TextEditingController vinController,
+    TextEditingController yearController,
+    TextEditingController makeController,
+    TextEditingController modelController,
+    TextEditingController engineController,
+    TextEditingController mileageController,
+    TextEditingController dtcCodesController,
+    TextEditingController symptomsController,
+  ) {
+    // Dismiss any keyboard in the dialog
+    FocusScope.of(dialogContext).unfocus();
+
+    // Small delay to let keyboard dismiss smoothly before modal appears
+    Future.delayed(const Duration(milliseconds: 200), () {
+      if (!mounted) return;
+
+      showModalBottomSheet(
+        context: context,
+        backgroundColor: Colors.transparent,
+        isScrollControlled: true,
+        builder: (context) => VinCameraPickerEnhanced(
+          currentVIN: vinController.text,
+          onVinCaptured: (code, vehicle) {
+            Navigator.pop(context);
+            // Update the controllers with the scanned VIN and vehicle data
+            vinController.text = code;
+            if (vehicle?.year != null) {
+              yearController.text = vehicle!.year!.toString();
+            }
+            if (vehicle?.make != null && vehicle!.make != 'Unknown') {
+              makeController.text = vehicle!.make!;
+            }
+            if (vehicle?.model != null && vehicle!.model != 'Unknown') {
+              modelController.text = vehicle!.model!;
+            }
+            if (vehicle?.engine != null && vehicle!.engine != 'Unknown') {
+              engineController.text = vehicle!.engine!;
+            }
+            // Save the updated vehicle info
+            _saveVehicleInfo(
+              vinController.text,
+              yearController.text,
+              makeController.text,
+              modelController.text,
+              engineController.text,
+              mileageController.text,
+              dtcCodesController.text,
+              symptomsController.text,
+            );
+            // Update main vehicle state
             setState(() {
               _capturedVIN = code;
               _decodedVehicle = vehicle;

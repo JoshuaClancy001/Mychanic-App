@@ -164,23 +164,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Checkbox(
-                          value: _rememberMe,
-                          onChanged: (value) {
-                            setState(() {
-                              _rememberMe = value ?? false;
-                            });
-                          },
-                          activeColor: AppTheme.primaryColor,
-                        ),
-                        Text(l10n.rememberMe),
-                      ],
+                    Flexible(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Checkbox(
+                            value: _rememberMe,
+                            onChanged: (value) {
+                              setState(() {
+                                _rememberMe = value ?? false;
+                              });
+                            },
+                            activeColor: AppTheme.primaryColor,
+                          ),
+                          Flexible(
+                            child: Text(
+                              l10n.rememberMe,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    TextButton(
-                      onPressed: () => _navigateToPasswordReset(),
-                      child: Text(l10n.forgotPassword),
+                    Flexible(
+                      child: TextButton(
+                        onPressed: () => _navigateToPasswordReset(),
+                        child: Text(l10n.forgotPassword),
+                      ),
                     ),
                   ],
                 ),
@@ -238,10 +248,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 Center(
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        l10n.dontHaveAccount,
-                        style: Theme.of(context).textTheme.bodyMedium,
+                      Flexible(
+                        child: Text(
+                          l10n.dontHaveAccount,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                       TextButton(
                         onPressed: () => _openWebsiteRegistration(),

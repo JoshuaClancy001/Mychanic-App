@@ -8,6 +8,7 @@ import '../services/vin_decoder_service.dart';
 import '../models/vehicle.dart';
 import '../utils/vin_validator.dart';
 import '../l10n/app_localizations.dart';
+import 'vin_camera_scanner.dart';
 
 class VinCameraPickerEnhanced extends ConsumerStatefulWidget {
   final String? currentVIN;
@@ -126,80 +127,37 @@ class _VinCameraPickerEnhancedState
   }
 
   Future<void> _pickFromCamera() async {
-    setState(() {
-      _isProcessing = true;
-      _errorMessage = null;
-    });
+    // Launch the in-app camera scanner
+    final result = await Navigator.of(context).push<String?>(
+      MaterialPageRoute(
+        builder: (context) => VinCameraScannerStandalone(
+          onVinCaptured: (vin) => Navigator.of(context).pop(vin),
+          onCancel: () => Navigator.of(context).pop(),
+        ),
+      ),
+    );
 
-    try {
-      final vin = await _cameraService.captureVinFromCamera();
+    if (result != null && result.isNotEmpty) {
+      // VIN was captured by the scanner, now decode it
+      setState(() {
+        _isProcessing = true;
+        _errorMessage = null;
+      });
 
-      if (vin == null) {
-        // User cancelled
-        setState(() => _isProcessing = false);
-        return;
-      }
-
-      if (vin.isEmpty) {
+      try {
+        // Decode VIN
+        final decodeResult = await VinDecoderService.decodeVin(result);
+        if (decodeResult.isSuccess && decodeResult.vehicle != null) {
+          widget.onVinCaptured(result, decodeResult.vehicle);
+        } else {
+          widget.onVinCaptured(result, null);
+        }
+      } catch (e) {
         setState(() {
-          _errorMessage =
-              'No VIN detected in image. Try again or enter manually.';
+          _errorMessage = 'Error processing VIN: ${e.toString()}';
           _isProcessing = false;
         });
-        return;
       }
-
-      // Decode VIN first
-      final result = await VinDecoderService.decodeVin(vin);
-      if (result.isSuccess && result.vehicle != null) {
-        widget.onVinCaptured(vin, result.vehicle);
-      } else {
-        widget.onVinCaptured(vin, null);
-      }
-    } catch (e) {
-      setState(() {
-        _errorMessage = 'Error processing image: ${e.toString()}';
-        _isProcessing = false;
-      });
-    }
-  }
-
-  Future<void> _pickFromGallery() async {
-    setState(() {
-      _isProcessing = true;
-      _errorMessage = null;
-    });
-
-    try {
-      final vin = await _cameraService.pickVinFromGallery();
-
-      if (vin == null) {
-        // User cancelled
-        setState(() => _isProcessing = false);
-        return;
-      }
-
-      if (vin.isEmpty) {
-        setState(() {
-          _errorMessage =
-              'No VIN detected in photo. Try a clearer image or enter manually.';
-          _isProcessing = false;
-        });
-        return;
-      }
-
-      // Decode VIN first
-      final result = await VinDecoderService.decodeVin(vin);
-      if (result.isSuccess && result.vehicle != null) {
-        widget.onVinCaptured(vin, result.vehicle);
-      } else {
-        widget.onVinCaptured(vin, null);
-      }
-    } catch (e) {
-      setState(() {
-        _errorMessage = 'Error processing image: ${e.toString()}';
-        _isProcessing = false;
-      });
     }
   }
 
@@ -509,12 +467,12 @@ class _VinCameraPickerEnhancedState
                   ),
                 )
               else ...[
-                // Take Photo button
+                // Scan VIN with Camera button
                 ElevatedButton.icon(
                   onPressed: _pickFromCamera,
                   icon: const Icon(Icons.camera_alt, color: AppTheme.pureWhite),
                   label: Text(
-                    l10n.takePhoto,
+                    'Scan VIN with Camera',
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
@@ -531,34 +489,6 @@ class _VinCameraPickerEnhancedState
                   ),
                 ),
                 const SizedBox(height: 12),
-
-                // Choose from Library button
-                OutlinedButton.icon(
-                  onPressed: _pickFromGallery,
-                  icon: const Icon(
-                    Icons.photo_library,
-                    color: AppTheme.mychanicBlue,
-                  ),
-                  label: Text(
-                    l10n.chooseFromLibrary,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.mychanicBlue,
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    side: const BorderSide(
-                      color: AppTheme.mychanicBlue,
-                      width: 2,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
 
                 // Cancel button
                 TextButton(
