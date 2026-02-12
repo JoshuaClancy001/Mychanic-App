@@ -9,6 +9,7 @@ import '../screens/dtc_entry_screen.dart';
 import '../screens/diagnostic_stepper_screen.dart';
 import '../screens/diagnostic_summary_screen.dart';
 import '../screens/session_history_screen.dart';
+import '../screens/comprehensive_diagnosis_setup_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../l10n/app_localizations.dart';
 // import '../screens/auth/signup_screen.dart'; // Disabled - registration now handled via website
@@ -19,7 +20,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authProvider);
 
   return GoRouter(
-    initialLocation: '/',
+    initialLocation: '/home',
     redirect: (context, state) {
       final isAuthenticated = authState.isAuthenticated;
       final isInitialized = authState.isInitialized;
@@ -101,6 +102,11 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const DtcEntryScreen(),
       ),
       GoRoute(
+        path: '/diagnosis-setup',
+        name: 'diagnosis-setup',
+        builder: (context, state) => const ComprehensiveDiagnosisSetupScreen(),
+      ),
+      GoRoute(
         path: '/diagnostic-stepper',
         name: 'diagnostic-stepper',
         builder: (context, state) => const DiagnosticStepperScreen(),
@@ -152,6 +158,7 @@ class AppRouter {
   // static const String verifyEmail = '/verify-email'; // Disabled
   static const String vinEntry = '/vin-entry';
   static const String dtcEntry = '/dtc-entry';
+  static const String diagnosisSetup = '/diagnosis-setup';
   static const String diagnosticStepper = '/diagnostic-stepper';
   static const String diagnosticSummary = '/diagnostic-summary';
   static const String sessionHistory = '/session-history';
