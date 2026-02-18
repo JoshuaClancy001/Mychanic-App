@@ -64,6 +64,7 @@ abstract class DecisionNode {
       case NodeType.diagnosis:
         return DiagnosisNode.fromJson(json);  
   }
+  }
 
 
 
