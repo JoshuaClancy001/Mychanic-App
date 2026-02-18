@@ -676,7 +676,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
                   child: ElevatedButton(
-                    onPressed: () => context.push(AppRouter.diagnosisSetup),
+                    onPressed: () =>
+                        context.push(AppRouter.startDiagnosticSession),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.primaryColor,
                       foregroundColor: Colors.white,

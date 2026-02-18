@@ -11,6 +11,9 @@ import '../screens/diagnostic_summary_screen.dart';
 import '../screens/session_history_screen.dart';
 import '../screens/comprehensive_diagnosis_setup_screen.dart';
 import '../screens/auth/login_screen.dart';
+import '../screens/interactive_diagnostic_sessions/start_diagnostic_session_screen.dart';
+import '../screens/interactive_diagnostic_sessions/diagnostic_session_flow_screen.dart';
+import '../screens/interactive_diagnostic_sessions/diagnostic_tree_view_screen.dart';
 import '../l10n/app_localizations.dart';
 // import '../screens/auth/signup_screen.dart'; // Disabled - registration now handled via website
 // import '../screens/auth/email_verification_screen.dart'; // Disabled - keeping for potential future use
@@ -121,6 +124,21 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         name: 'session-history',
         builder: (context, state) => const SessionHistoryScreen(),
       ),
+      GoRoute(
+        path: '/start-diagnostic-session',
+        name: 'start-diagnostic-session',
+        builder: (context, state) => const StartDiagnosticSessionScreen(),
+      ),
+      GoRoute(
+        path: '/interactive-diagnostic-flow',
+        name: 'interactive-diagnostic-flow',
+        builder: (context, state) => const DiagnosticSessionFlowScreen(),
+      ),
+      GoRoute(
+        path: '/diagnostic-tree-view',
+        name: 'diagnostic-tree-view',
+        builder: (context, state) => const DiagnosticTreeViewScreen(),
+      ),
     ],
     errorBuilder: (context, state) {
       final l10n = AppLocalizations.of(context)!;
@@ -162,4 +180,8 @@ class AppRouter {
   static const String diagnosticStepper = '/diagnostic-stepper';
   static const String diagnosticSummary = '/diagnostic-summary';
   static const String sessionHistory = '/session-history';
+  static const String startDiagnosticSession = '/start-diagnostic-session';
+  static const String interactiveDiagnosticFlow =
+      '/interactive-diagnostic-flow';
+  static const String diagnosticTreeView = '/diagnostic-tree-view';
 }
