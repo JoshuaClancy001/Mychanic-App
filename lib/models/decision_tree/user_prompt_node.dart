@@ -1,30 +1,39 @@
 import 'package:mychanic/models/decision_tree/decision_node.dart';
 import 'package:mychanic/models/enums.dart';
 
+enum PromptSource { hypothesis, test, general }
+
 class PromptContext {
   final String? currentHypothesis;
   final int testsCompleted;
   final List<String>? mechanicObservations;
+  final PromptSource source;
 
   PromptContext({
     this.currentHypothesis,
     required this.testsCompleted,
     this.mechanicObservations,
+    this.source = PromptSource.general,
   });
 
   Map<String, dynamic> toJson() => {
-        'currentHypothesis': currentHypothesis,
-        'testsCompleted': testsCompleted,
-        'mechanicObservations': mechanicObservations,
-      };
+    'currentHypothesis': currentHypothesis,
+    'testsCompleted': testsCompleted,
+    'mechanicObservations': mechanicObservations,
+    'source': source.name,
+  };
 
   factory PromptContext.fromJson(Map<String, dynamic> json) => PromptContext(
-        currentHypothesis: json['currentHypothesis'],
-        testsCompleted: json['testsCompleted'],
-        mechanicObservations: json['mechanicObservations'] != null
-            ? List<String>.from(json['mechanicObservations'])
-            : null,
-      );
+    currentHypothesis: json['currentHypothesis'],
+    testsCompleted: json['testsCompleted'],
+    mechanicObservations: json['mechanicObservations'] != null
+        ? List<String>.from(json['mechanicObservations'])
+        : null,
+    source: PromptSource.values.firstWhere(
+      (e) => e.name == json['source'],
+      orElse: () => PromptSource.general,
+    ),
+  );
 }
 
 class UserPromptNode extends DecisionNode {
@@ -39,10 +48,8 @@ class UserPromptNode extends DecisionNode {
     PromptContext? context,
     required super.createdAt,
     super.children,
-  })  : context = context ?? PromptContext(testsCompleted: 0),
-        super(
-          type: NodeType.userPrompt,
-        );
+  }) : context = context ?? PromptContext(testsCompleted: 0),
+       super(type: NodeType.userPrompt);
 
   @override
   String getLabel() {
@@ -57,24 +64,23 @@ class UserPromptNode extends DecisionNode {
 
   @override
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'sessionId': sessionId,
-        'parentId': parentId,
-        'type': type.toJsonString(),
-        'promptText': promptText,
-        'context': context.toJson(),
-        'children': children,
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'sessionId': sessionId,
+    'parentId': parentId,
+    'type': type.toJsonString(),
+    'promptText': promptText,
+    'context': context.toJson(),
+    'children': children,
+    'createdAt': createdAt.toIso8601String(),
+  };
 
-  factory UserPromptNode.fromJson(Map<String, dynamic> json) =>
-      UserPromptNode(
-        id: json['id'],
-        sessionId: json['sessionId'],
-        parentId: json['parentId'],
-        promptText: json['promptText'],
-        context: PromptContext.fromJson(json['context']),
-        createdAt: DateTime.parse(json['createdAt']),
-        children: List<DecisionNode>.from(json['children'] ?? []),
-      );
+  factory UserPromptNode.fromJson(Map<String, dynamic> json) => UserPromptNode(
+    id: json['id'],
+    sessionId: json['sessionId'],
+    parentId: json['parentId'],
+    promptText: json['promptText'],
+    context: PromptContext.fromJson(json['context']),
+    createdAt: DateTime.parse(json['createdAt']),
+    children: List<DecisionNode>.from(json['children'] ?? []),
+  );
 }

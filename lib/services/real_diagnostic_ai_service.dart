@@ -198,4 +198,19 @@ class RealDiagnosticAIService implements DiagnosticAIService {
 
     throw UnimplementedError('Real AI service not yet implemented');
   }
+
+  @override
+  Future<String> getGeneralResponse({
+    required String sessionId,
+    required String userQuestion,
+    required String context,
+  }) async {
+    // TODO: Implement real AI call
+    // 1. Format prompt with user question and diagnostic context
+    // 2. Call AI API to generate informational response
+    // 3. Parse response as plain text
+    // 4. Return response string
+
+    throw UnimplementedError('Real AI service not yet implemented');
+  }
 }

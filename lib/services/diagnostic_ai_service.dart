@@ -122,4 +122,11 @@ abstract class DiagnosticAIService {
     required String userRequest,
     required List<String> priorTests,
   });
+
+  /// Get a general AI response to a user question without generating options
+  Future<String> getGeneralResponse({
+    required String sessionId,
+    required String userQuestion,
+    required String context,
+  });
 }

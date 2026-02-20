@@ -354,8 +354,22 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      // Check if this prompt is for generating more hypotheses
+      // Check if this prompt is for generating a new test
       final parent = _findParent(promptNode);
+      if (promptNode.context.source == PromptSource.test ||
+          parent is TestNode) {
+        // Generate a new test based on the user's context
+        state = state.copyWith(isLoading: false);
+        await generateAlternativeTest(
+          currentTestNode: parent is TestNode
+              ? parent
+              : (state.currentNode as TestNode),
+          userRequest: userResponse,
+        );
+        return;
+      }
+
+      // Check if this prompt is for generating more hypotheses
       if (parent is HypothesisOptionsNode) {
         // This is a request for more hypotheses - create a NEW hypothesis node
         // TODO: Replace with actual AI generation later
@@ -596,12 +610,36 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       context: PromptContext(
         testsCompleted: 0,
         currentHypothesis: 'Generating additional hypotheses',
+        source: PromptSource.hypothesis,
       ),
       createdAt: DateTime.now(),
     );
 
     // Add prompt as child of hypothesis node
     hypothesisNode.addChild(promptNode);
+
+    // Navigate to the prompt with pushToHistory so user can go back
+    navigateToNode(promptNode, pushToHistory: true);
+  }
+
+  /// Navigate to a prompt screen to collect context for generating a new test
+  void requestNewTest(TestNode testNode) {
+    final promptNode = UserPromptNode(
+      id: _uuid.v4(),
+      sessionId: state.sessionId!,
+      parentId: testNode.id,
+      promptText:
+          'What additional context can you provide to help generate a new test?\n\nFor example: what you have already tried, specific symptoms you are noticing, tools or equipment available, etc.',
+      context: PromptContext(
+        testsCompleted: 0,
+        currentHypothesis: testNode.instruction,
+        source: PromptSource.test,
+      ),
+      createdAt: DateTime.now(),
+    );
+
+    // Add prompt as child of test node
+    testNode.addChild(promptNode);
 
     // Navigate to the prompt with pushToHistory so user can go back
     navigateToNode(promptNode, pushToHistory: true);
@@ -645,6 +683,22 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         error: 'Failed to generate alternative test: $e',
       );
       rethrow;
+    }
+  }
+
+  /// Get AI response to a user question without creating tree nodes
+  Future<String> getAIResponse(String userQuestion) async {
+    try {
+      final aiService = DiagnosticAIProvider.getService();
+      final response = await aiService.getGeneralResponse(
+        sessionId: state.sessionId!,
+        userQuestion: userQuestion,
+        context:
+            'Current hypothesis: ${_getCurrentHypothesisName()}, Tests completed: ${_getTestHistory().length}',
+      );
+      return response;
+    } catch (e) {
+      throw Exception('Failed to get AI response: $e');
     }
   }
 

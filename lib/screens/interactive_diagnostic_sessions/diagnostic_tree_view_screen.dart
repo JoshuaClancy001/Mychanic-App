@@ -89,49 +89,77 @@ class _DiagnosticTreeViewScreenState
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                 ),
                 const SizedBox(height: 12),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
+                Column(
                   children: [
-                    _buildLegendItem(
-                      Icons.source,
-                      'Root',
-                      AppTheme.primaryColor,
+                    // Row 1
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildLegendItem(
+                            Icons.source,
+                            'Session Start',
+                            AppTheme.mychanicBlue,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildLegendItem(
+                            Icons.hub,
+                            'Hypotheses',
+                            AppTheme.techBlue,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildLegendItem(
+                            Icons.check_circle,
+                            'Selected Hyp.',
+                            AppTheme.dtcCode,
+                          ),
+                        ),
+                      ],
                     ),
-                    _buildLegendItem(
-                      Icons.hub,
-                      'Hypotheses',
-                      AppTheme.primaryColor,
+                    const SizedBox(height: 12),
+                    // Row 2
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildLegendItem(
+                            Icons.science,
+                            'Test',
+                            AppTheme.warningOrange,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildLegendItem(
+                            Icons.assessment,
+                            'Test Result',
+                            AppTheme.errorRed,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildLegendItem(
+                            Icons.question_answer,
+                            'User Pivot',
+                            AppTheme.vehicleInfo,
+                          ),
+                        ),
+                      ],
                     ),
-                    _buildLegendItem(
-                      Icons.check_circle,
-                      'Selected',
-                      AppTheme.successGreen,
-                    ),
-                    _buildLegendItem(
-                      Icons.science,
-                      'Test',
-                      AppTheme.warningOrange,
-                    ),
-                    _buildLegendItem(
-                      Icons.assessment,
-                      'Result',
-                      AppTheme.primaryColor,
-                    ),
-                    _buildLegendItem(
-                      Icons.question_answer,
-                      'Prompt',
-                      AppTheme.warningOrange,
-                    ),
-                    _buildLegendItem(
-                      Icons.auto_awesome,
-                      'AI Options',
-                      AppTheme.primaryColor,
-                    ),
-                    _buildLegendItem(
-                      Icons.medical_services,
-                      'Diagnosis',
-                      AppTheme.successGreen,
+                    const SizedBox(height: 12),
+                    // Row 3
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildLegendItem(
+                            Icons.medical_services,
+                            'Diagnosis',
+                            AppTheme.successGreen,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -371,19 +399,17 @@ class _DiagnosticTreeViewScreenState
 
   (IconData, Color, String) _getNodeDisplay(DecisionNode node) {
     if (node is RootNode) {
-      return (Icons.source, AppTheme.primaryColor, 'Root');
+      return (Icons.source, AppTheme.mychanicBlue, 'Session Start');
     } else if (node is HypothesisOptionsNode) {
-      return (Icons.hub, AppTheme.primaryColor, 'Hypothesis Options');
+      return (Icons.hub, AppTheme.techBlue, 'Hypothesis Options');
     } else if (node is HypothesisSelectedNode) {
-      return (Icons.check_circle, AppTheme.successGreen, 'Selected Hypothesis');
+      return (Icons.check_circle, AppTheme.dtcCode, 'Selected Hypothesis');
     } else if (node is TestNode) {
       return (Icons.science, AppTheme.warningOrange, 'Test');
     } else if (node is TestResultNode) {
-      return (Icons.assessment, AppTheme.primaryColor, 'Test Result');
+      return (Icons.assessment, AppTheme.errorRed, 'Test Result');
     } else if (node is UserPromptNode) {
-      return (Icons.question_answer, AppTheme.warningOrange, 'User Prompt');
-    } else if (node is AIGeneratedOptionsNode) {
-      return (Icons.auto_awesome, AppTheme.primaryColor, 'AI Options');
+      return (Icons.question_answer, AppTheme.vehicleInfo, 'User Pivot');
     } else if (node is DiagnosisNode) {
       return (Icons.medical_services, AppTheme.successGreen, 'Diagnosis');
     }

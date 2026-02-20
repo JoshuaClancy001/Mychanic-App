@@ -39,36 +39,45 @@ class _UserPromptScreenState extends ConsumerState<UserPromptScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isFromTest = widget.node.context.source == PromptSource.test;
+
     return Column(
       children: [
         // Header
         Container(
           padding: const EdgeInsets.all(20),
-          decoration: const BoxDecoration(color: AppTheme.primaryColor),
-          child: const Row(
+          decoration: BoxDecoration(
+            color: isFromTest ? AppTheme.warningOrange : AppTheme.primaryColor,
+          ),
+          child: Row(
             children: [
               Icon(
-                Icons.question_answer,
-                color: AppTheme.primaryColor,
+                isFromTest ? Icons.build : Icons.question_answer,
+                color: Colors.white,
                 size: 32,
               ),
-              SizedBox(width: 12),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Additional Information Needed',
-                      style: TextStyle(
+                      isFromTest
+                          ? 'Generate New Test'
+                          : 'Additional Information Needed',
+                      style: const TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
+                        color: Colors.white,
                       ),
                     ),
                     Text(
-                      'Please provide more details',
-                      style: TextStyle(
+                      isFromTest
+                          ? 'Provide context for a new diagnostic test'
+                          : 'Please provide more details',
+                      style: const TextStyle(
                         fontSize: 14,
-                        color: AppTheme.mediumGray,
+                        color: Colors.white70,
                       ),
                     ),
                   ],
@@ -223,7 +232,9 @@ class _UserPromptScreenState extends ConsumerState<UserPromptScreen> {
                 ElevatedButton(
                   onPressed: _submitResponse,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primaryColor,
+                    backgroundColor: isFromTest
+                        ? AppTheme.warningOrange
+                        : AppTheme.primaryColor,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 18),
                     shape: RoundedRectangleBorder(
@@ -231,14 +242,16 @@ class _UserPromptScreenState extends ConsumerState<UserPromptScreen> {
                     ),
                     elevation: 0,
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.send),
-                      SizedBox(width: 8),
+                      Icon(isFromTest ? Icons.build : Icons.send),
+                      const SizedBox(width: 8),
                       Text(
-                        'Submit Response',
-                        style: TextStyle(
+                        isFromTest
+                            ? 'Submit & Generate Test'
+                            : 'Submit Response',
+                        style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
