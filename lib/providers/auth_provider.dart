@@ -5,6 +5,7 @@ import '../models/user.dart';
 import '../models/shop.dart';
 import '../models/enums.dart';
 import '../services/auth_service.dart';
+import '../services/shop_service.dart';
 import 'session_history_provider.dart';
 
 // Main auth state provider
@@ -34,7 +35,7 @@ final isAuthenticatedProvider = Provider<bool>((ref) {
 final shopUsersProvider = FutureProvider<List<User>>((ref) async {
   final shop = ref.watch(currentShopProvider);
   if (shop == null) return [];
-  
+
   return await AuthService.getShopUsers(shop.id);
 });
 
@@ -54,27 +55,37 @@ final isTechnicianProvider = Provider<bool>((ref) {
   return user?.isTechnician ?? false;
 });
 
+/// All shops in the system — only meaningful for admin users.
+/// Automatically refreshed when the auth state changes (e.g. after creating a shop).
+final allShopsProvider = FutureProvider<List<Shop>>((ref) async {
+  final user = ref.watch(currentUserProvider);
+  if (user == null || !user.isAdmin) return [];
+  return ShopService.getAllShops();
+});
+
 class AuthNotifier extends StateNotifier<AuthState> {
   final Ref _ref;
   // String? _pendingVerificationEmail; // Disabled - email verification not required
-  
+
   AuthNotifier(this._ref) : super(const AuthState()) {
     _initializeAuth();
   }
 
   Future<void> _initializeAuth() async {
     state = state.copyWith(status: AuthStatus.loading);
-    
+
     try {
       final authState = await AuthService.getCurrentSession();
       state = authState;
-      
+
       // Industry standard: Refresh session data from Supabase after app initialization
       // This ensures the user sees their latest data when app starts
       if (authState.isAuthenticated) {
-        _ref.read(sessionHistoryProvider.notifier).refreshSessions().catchError((e) {
-          // Silently handle error - user will see local data
-        });
+        _ref.read(sessionHistoryProvider.notifier).refreshSessions().catchError(
+          (e) {
+            // Silently handle error - user will see local data
+          },
+        );
       }
     } catch (e) {
       state = AuthState(
@@ -101,11 +112,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
     String? inviteCode,
     String? shopCode,
   }) async {
-    state = state.copyWith(
-      status: AuthStatus.loading,
-      clearError: true,
-    );
-    
+    state = state.copyWith(status: AuthStatus.loading, clearError: true);
+
     final authState = await AuthService.signUpShop(
       email: email,
       password: password,
@@ -124,40 +132,36 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
 
     state = authState;
-    
+
     // Email verification disabled - users are signed up immediately
     // if (!authState.hasError) {
     //   _pendingVerificationEmail = email;
     // }
-    
+
     // Return true if signup was successful (no error), false if there was an error
     return !authState.hasError;
   }
 
-  Future<bool> signIn({
-    required String email,
-    required String password,
-  }) async {
-    state = state.copyWith(
-      status: AuthStatus.loading,
-      clearError: true,
-    );
-    
+  Future<bool> signIn({required String email, required String password}) async {
+    state = state.copyWith(status: AuthStatus.loading, clearError: true);
+
     final authState = await AuthService.signIn(
       email: email,
       password: password,
     );
 
     state = authState;
-    
+
     // Industry standard: Refresh session data from Supabase after successful login
     // This ensures the user sees their latest data from the cloud
     if (authState.isAuthenticated) {
-      _ref.read(sessionHistoryProvider.notifier).refreshSessions().catchError((e) {
+      _ref.read(sessionHistoryProvider.notifier).refreshSessions().catchError((
+        e,
+      ) {
         // Silently handle error - user will see local data
       });
     }
-    
+
     return authState.isAuthenticated;
   }
 
@@ -242,7 +246,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   //     status: AuthStatus.loading,
   //     clearError: true,
   //   );
-  //   
+  //
   //   final authState = await AuthService.verifyEmailOtp(
   //     email: email,
   //     token: otp,
@@ -280,4 +284,3 @@ class AuthNotifier extends StateNotifier<AuthState> {
     return await AuthService.getCurrentSession();
   }
 }
-

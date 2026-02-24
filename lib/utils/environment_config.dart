@@ -8,7 +8,7 @@ class EnvironmentConfig {
     if (dartDefineKey.isNotEmpty) {
       return dartDefineKey;
     }
-    
+
     final key = dotenv.env['OPENAI_API_KEY'];
     if (key == null || key.isEmpty) {
       throw Exception('OPENAI_API_KEY not found in environment variables');
@@ -22,7 +22,7 @@ class EnvironmentConfig {
     if (dartDefineUrl.isNotEmpty) {
       return dartDefineUrl;
     }
-    
+
     final url = dotenv.env['SUPABASE_URL'];
     if (url == null || url.isEmpty) {
       throw Exception('SUPABASE_URL not found in environment variables');
@@ -36,12 +36,24 @@ class EnvironmentConfig {
     if (dartDefineKey.isNotEmpty) {
       return dartDefineKey;
     }
-    
+
     final key = dotenv.env['SUPABASE_ANON_KEY'];
     if (key == null || key.isEmpty) {
       throw Exception('SUPABASE_ANON_KEY not found in environment variables');
     }
     return key;
+  }
+
+  static String get apiBaseUrl {
+    const dartDefineUrl = String.fromEnvironment('API_BASE_URL');
+    if (dartDefineUrl.isNotEmpty) {
+      return dartDefineUrl;
+    }
+    final url = dotenv.env['API_BASE_URL'];
+    if (url != null && url.isNotEmpty) {
+      return url;
+    }
+    return 'https://api.mychanic.com';
   }
 
   static bool get isOpenAIConfigured {

@@ -11,6 +11,9 @@ import '../screens/diagnostic_summary_screen.dart';
 import '../screens/session_history_screen.dart';
 import '../screens/comprehensive_diagnosis_setup_screen.dart';
 import '../screens/auth/login_screen.dart';
+import '../screens/invite/invite_user_screen.dart';
+import '../screens/invite/invite_setup_screen.dart';
+import '../screens/shops/create_shop_screen.dart';
 import '../l10n/app_localizations.dart';
 // import '../screens/auth/signup_screen.dart'; // Disabled - registration now handled via website
 // import '../screens/auth/email_verification_screen.dart'; // Disabled - keeping for potential future use
@@ -34,7 +37,8 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       // Allow auth routes without authentication
       final isPublicRoute =
           state.matchedLocation.startsWith('/login') ||
-          state.matchedLocation.startsWith('/password-reset-otp');
+          state.matchedLocation.startsWith('/password-reset-otp') ||
+          state.matchedLocation.startsWith('/invite/setup');
 
       // If not authenticated and trying to access protected route, go to login
       if (!isAuthenticated && !isPublicRoute) {
@@ -121,6 +125,26 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         name: 'session-history',
         builder: (context, state) => const SessionHistoryScreen(),
       ),
+      // Shop routes
+      GoRoute(
+        path: '/shops/create',
+        name: 'shops-create',
+        builder: (context, state) => const CreateShopScreen(),
+      ),
+      // Invite routes
+      GoRoute(
+        path: '/invite/send',
+        name: 'invite-send',
+        builder: (context, state) => const InviteUserScreen(),
+      ),
+      GoRoute(
+        path: '/invite/setup',
+        name: 'invite-setup',
+        builder: (context, state) {
+          final token = state.uri.queryParameters['token'] ?? '';
+          return InviteSetupScreen(token: token);
+        },
+      ),
     ],
     errorBuilder: (context, state) {
       final l10n = AppLocalizations.of(context)!;
@@ -162,4 +186,7 @@ class AppRouter {
   static const String diagnosticStepper = '/diagnostic-stepper';
   static const String diagnosticSummary = '/diagnostic-summary';
   static const String sessionHistory = '/session-history';
+  static const String inviteSend = '/invite/send';
+  static const String inviteSetup = '/invite/setup';
+  static const String createShop = '/shops/create';
 }

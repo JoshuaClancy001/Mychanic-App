@@ -81,6 +81,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   void _showSettingsMenu(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final currentUser = ref.read(currentUserProvider);
+    final canInvite =
+        currentUser?.isAdmin == true || currentUser?.isManager == true;
+    final canCreateShop = currentUser?.isAdmin == true;
 
     showModalBottomSheet(
       context: context,
@@ -122,6 +126,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               const Divider(height: 24, thickness: 0.5),
 
               // Menu items
+              // Invite User — visible only to admins and managers
+              if (canInvite) ...[
+                _IOSMenuTile(
+                  icon: Icons.person_add_outlined,
+                  title: 'Invite User',
+                  onTap: () {
+                    Navigator.pop(context);
+                    context.push(AppRouter.inviteSend);
+                  },
+                ),
+                const Divider(height: 1, thickness: 0.5),
+              ],
+              // Create Shop — visible only to admins
+              if (canCreateShop) ...[
+                _IOSMenuTile(
+                  icon: Icons.store_outlined,
+                  title: 'Create Shop',
+                  onTap: () {
+                    Navigator.pop(context);
+                    context.push(AppRouter.createShop);
+                  },
+                ),
+                const Divider(height: 1, thickness: 0.5),
+              ],
               _IOSMenuTile(
                 icon: Icons.language,
                 title: l10n.language,
@@ -375,7 +403,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final currentUser = ref.watch(currentUserProvider);
-    final currentShop = ref.watch(currentShopProvider);
     final historyState = ref.watch(sessionHistoryProvider);
 
     final recentSessions = historyState.sessions
@@ -743,41 +770,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           Text(
             label,
             style: const TextStyle(fontSize: 11, color: AppTheme.mediumGray),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatCard({
-    required IconData icon,
-    required String label,
-    required String value,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.lightGray),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 30),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 12, color: AppTheme.mediumGray),
           ),
         ],
       ),
