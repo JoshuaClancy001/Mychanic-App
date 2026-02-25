@@ -82,12 +82,18 @@ class AuthService {
         'first_name': firstName,
         'last_name': lastName,
         'shop_id': shopId,
-        'role': UserRole.admin.toJson(),
         'phone_number': phoneNumber,
         'is_active': true,
       });
 
-      // Step 5: Return authenticated status - user is signed in immediately
+      // Step 5: Add user to shop with admin role in user_shop_access
+      await _client.from('user_shop_access').insert({
+        'user_id': userId,
+        'shop_id': shopId,
+        'role': UserRole.admin.toJson(),
+      });
+
+      // Step 6: Return authenticated status - user is signed in immediately
       return models.AuthState(
         status: AuthStatus.authenticated,
         user: models.User.fromJson({
@@ -374,19 +380,28 @@ class AuthService {
         throw Exception('Failed to create user account');
       }
 
+      final userId = authResponse.user!.id;
+
+      // Create user profile
       await _client.from('users').insert({
-        'id': authResponse.user!.id,
+        'id': userId,
         'email': email,
         'first_name': firstName,
         'last_name': lastName,
         'shop_id': shopId,
-        'role': role.toJson(),
         'phone_number': phoneNumber,
         'department': department,
         'is_active': true,
       });
 
-      return await _getUserProfile(authResponse.user!.id);
+      // Add user to shop with their role in user_shop_access
+      await _client.from('user_shop_access').insert({
+        'user_id': userId,
+        'shop_id': shopId,
+        'role': role.toJson(),
+      });
+
+      return await _getUserProfile(userId);
     } catch (e) {
       return null;
     }
@@ -396,15 +411,20 @@ class AuthService {
   static Future<List<models.User>> getShopUsers(String shopId) async {
     try {
       final response = await _client
-          .from('users')
-          .select('*')
+          .from('user_shop_access')
+          .select('users(*), role')
           .eq('shop_id', shopId)
-          .eq('is_active', true)
           .order('created_at');
 
-      return (response as List)
-          .map((userData) => models.User.fromJson(userData))
-          .toList();
+      return (response as List).map((accessData) {
+        final userData = accessData['users'] as Map<String, dynamic>;
+        final shopAccessRole = accessData['role'] as String;
+        
+        // Override role with shop-specific role from user_shop_access
+        userData['role'] = shopAccessRole;
+        
+        return models.User.fromJson(userData);
+      }).toList();
     } catch (e) {
       return [];
     }
@@ -463,7 +483,34 @@ class AuthService {
       throw Exception('User profile not found');
     }
 
-    return models.User.fromJson(response);
+    // Get the user's shop and role from user_shop_access
+    final accessResponse = await _client
+        .from('user_shop_access')
+        .select('*')
+        .eq('user_id', userId)
+        .single();
+
+    if (accessResponse == null) {
+      throw Exception('User does not have access to any shop');
+    }
+
+    final shopId = accessResponse['shop_id'] as String?;
+    final shopAccessRole = accessResponse['role'] as String?;
+    
+    if (shopId == null || shopId.isEmpty) {
+      throw Exception('User shop_id is missing in user_shop_access');
+    }
+    
+    if (shopAccessRole == null || shopAccessRole.isEmpty) {
+      throw Exception('User does not have a valid role in user_shop_access');
+    }
+
+    // Build user object with role and shop_id from user_shop_access
+    final userData = Map<String, dynamic>.from(response);
+    userData['role'] = shopAccessRole;
+    userData['shop_id'] = shopId;
+
+    return models.User.fromJson(userData);
   }
 
   static Future<Shop> _getShopProfile(String shopId) async {

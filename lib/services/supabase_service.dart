@@ -75,7 +75,7 @@ class SupabaseService {
           .eq('id', currentUser.id)
           .single();
       
-      final shopId = userResponse['shop_id'] as String?;
+      final shopId = (userResponse as Map<String, dynamic>?)?['shop_id'] as String?;
       
       // Use upsert to insert or update if exists
       final response = await client
@@ -109,7 +109,7 @@ class SupabaseService {
           .eq('id', currentUser.id)
           .single();
       
-      final shopId = userResponse['shop_id'] as String?;
+      final shopId = (userResponse as Map<String, dynamic>?)?['shop_id'] as String?;
       
       await client
           .from('diagnostic_sessions')
