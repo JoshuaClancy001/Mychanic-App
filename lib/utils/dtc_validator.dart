@@ -175,7 +175,8 @@ class DtcValidator {
 
     if (validCodes.isEmpty && invalidCodes.isNotEmpty) {
       return DtcValidationResult.invalid(
-        'All DTC codes are invalid',
+        'Invalid DTC format. Use format: P/C/B/U followed by 4 digits (e.g., P0301). '
+        'Received: ${invalidCodes.join(", ")}',
         invalidCodes: invalidCodes,
       );
     }

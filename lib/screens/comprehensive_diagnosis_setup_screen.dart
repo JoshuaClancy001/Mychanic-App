@@ -37,6 +37,11 @@ class _ComprehensiveDiagnosisSetupScreenState
   void initState() {
     super.initState();
     _vinController.addListener(_onVinChanged);
+
+    // Open VIN scanner automatically on first load
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _showVinScanner();
+    });
   }
 
   @override
@@ -695,10 +700,11 @@ class _ComprehensiveDiagnosisSetupScreenState
                       labelText: l10n.dtcCodeLabel,
                       hintText: 'P0301',
                       prefixIcon: const Icon(Icons.code),
+                      counterText: '${_dtcInputController.text.length}/5',
                     ),
                     inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
-                      LengthLimitingTextInputFormatter(6),
+                      FilteringTextInputFormatter.allow(RegExp(r'[PCBUpcbu0-9]')),
+                      LengthLimitingTextInputFormatter(5),
                       UpperCaseTextFormatter(),
                     ],
                     onFieldSubmitted: (_) => _addDtcCode(),

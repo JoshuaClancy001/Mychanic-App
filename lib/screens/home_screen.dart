@@ -239,7 +239,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   void _showFeedbackDialog(BuildContext context) async {
     final l10n = AppLocalizations.of(context)!;
-    const String googleFormUrl = 'https://forms.gle/CMx4sDRz2v4qxgg48';
+    const String googleFormUrl = 'https://forms.gle/xmehKgtPiQBWwKCU8';
 
     try {
       final Uri url = Uri.parse(googleFormUrl);
