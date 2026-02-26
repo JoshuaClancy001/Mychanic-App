@@ -141,9 +141,24 @@ class SupabaseService {
           .eq('user_id', currentUser.id) // Only load current user's sessions
           .order('created_at', ascending: false);
       
-      return (response as List)
-          .map((sessionMap) => DiagnosticSession.fromSupabaseMap(sessionMap))
-          .toList();
+      
+      if ((response as List).isEmpty) {
+        return [];
+      }
+      
+      final sessions = <DiagnosticSession>[];
+      
+      for (int i = 0; i < response.length; i++) {
+        try {
+          final sessionMap = response[i];
+          final session = DiagnosticSession.fromSupabaseMap(sessionMap);
+          sessions.add(session);
+        } catch (e) {
+          rethrow;
+        }
+      }
+      
+      return sessions;
     } catch (e) {
       // Failed to download sessions
       rethrow;

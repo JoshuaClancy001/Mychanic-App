@@ -152,33 +152,73 @@ class DiagnosticSession {
 
   // From Supabase response
   factory DiagnosticSession.fromSupabaseMap(Map<String, dynamic> map, {String? localId}) {
-    return DiagnosticSession(
-      id: localId ?? map['id'] ?? '',
-      supabaseId: map['id'],
-      title: map['title'],
-      vehicle: Vehicle(
-        vin: map['vin'],
-        year: map['vehicle_year'],
-        make: map['vehicle_make'],
-        model: map['vehicle_model'],
-      ),
-      dtcCodes: List<String>.from(map['dtc_codes'] ?? []),
-      symptoms: map['symptoms'] ?? '',
-      steps: map['steps_data'] != null
-          ? (map['steps_data'] as List)
+    try {
+      // Parse steps_data - could be JSON string or already decoded
+      List<DiagnosticStep> parsedSteps = [];
+      if (map['steps_data'] != null) {
+        final stepsData = map['steps_data'];
+        if (stepsData is String) {
+          // If it's a JSON string, decode it
+          final decodedSteps = json.decode(stepsData) as List;
+          parsedSteps = decodedSteps
               .map((stepMap) => DiagnosticStep.fromMap(Map<String, dynamic>.from(stepMap)))
-              .toList()
-          : [],
-      finalNotes: map['final_notes'],
-      status: map['status'] != null 
-          ? SessionStatus.fromJson(map['status'])
-          : SessionStatus.inProgress,
-      syncStatus: SyncStatus.synced,
-      createdAt: DateTime.parse(map['created_at']),
-      updatedAt: map['updated_at'] != null 
-          ? DateTime.parse(map['updated_at'])
-          : null,
-    );
+              .toList();
+        } else if (stepsData is List) {
+          // If it's already a list
+          parsedSteps = stepsData
+              .map((stepMap) => DiagnosticStep.fromMap(Map<String, dynamic>.from(stepMap)))
+              .toList();
+        }
+      }
+
+      // Parse created_at - Supabase returns it as integer (milliseconds)
+      DateTime createdAt;
+      final createdAtValue = map['created_at'];
+      if (createdAtValue is int) {
+        createdAt = DateTime.fromMillisecondsSinceEpoch(createdAtValue);
+      } else if (createdAtValue is String) {
+        createdAt = DateTime.parse(createdAtValue);
+      } else {
+        createdAt = DateTime.now();
+      }
+
+      // Parse updated_at
+      DateTime? updatedAt;
+      if (map['updated_at'] != null) {
+        final updatedAtValue = map['updated_at'];
+        if (updatedAtValue is int) {
+          updatedAt = DateTime.fromMillisecondsSinceEpoch(updatedAtValue);
+        } else if (updatedAtValue is String) {
+          updatedAt = DateTime.parse(updatedAtValue);
+        }
+      }
+
+      return DiagnosticSession(
+        id: localId ?? map['id'] ?? '',
+        supabaseId: map['id'],
+        title: map['title'],
+        vehicle: Vehicle(
+          vin: map['vin'],
+          year: map['vehicle_year'],
+          make: map['vehicle_make'],
+          model: map['vehicle_model'],
+        ),
+        dtcCodes: List<String>.from(map['dtc_codes'] ?? []),
+        symptoms: map['symptoms'] ?? '',
+        steps: parsedSteps,
+        finalNotes: map['final_notes'],
+        status: map['status'] != null 
+            ? SessionStatus.fromJson(map['status'])
+            : SessionStatus.inProgress,
+        syncStatus: SyncStatus.synced,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+      );
+    } catch (e) {
+      print('❌ Error parsing Supabase session: $e');
+      print('📋 Map data: $map');
+      rethrow;
+    }
   }
 
   String toJson() => json.encode(toMap());

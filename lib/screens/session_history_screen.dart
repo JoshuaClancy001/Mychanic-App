@@ -106,6 +106,37 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
     }
   }
 
+  /// Helper: Generate session title based on status and dates
+  String _generateSessionTitle(DiagnosticSession session) {
+    final dateTime = session.status == SessionStatus.completed
+        ? (session.completedAt ?? session.createdAt)
+        : session.createdAt;
+    final dateString =
+        '${_monthName(dateTime.month)} ${dateTime.day}, ${dateTime.year} • ${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
+    final action = session.status == SessionStatus.completed
+        ? 'Finished'
+        : 'Created';
+    return 'Session: $dateString';
+  }
+
+  String _monthName(int month) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return months[month - 1];
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -164,15 +195,36 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
                 // Refresh button
                 IconButton(
                   icon: const Icon(Icons.refresh),
-                  onPressed: () {
-                    ref.read(sessionHistoryProvider.notifier).refreshSessions();
+                  onPressed: () async {
+                    try {
+                      await ref.read(sessionHistoryProvider.notifier).refreshSessions();
+                      if (mounted) {
+                        Fluttertoast.showToast(msg: 'Sessions refreshed');
+                      }
+                    } catch (e) {
+                      if (mounted) {
+                        Fluttertoast.showToast(
+                          msg: 'Refresh failed: $e',
+                          toastLength: Toast.LENGTH_LONG,
+                        );
+                      }
+                    }
                   },
                 ),
               ],
       ),
       body: RefreshIndicator(
         onRefresh: () async {
-          await ref.read(sessionHistoryProvider.notifier).refreshSessions();
+          try {
+            await ref.read(sessionHistoryProvider.notifier).refreshSessions();
+          } catch (e) {
+            if (mounted) {
+              Fluttertoast.showToast(
+                msg: 'Refresh failed: $e',
+                toastLength: Toast.LENGTH_LONG,
+              );
+            }
+          }
         },
         child: Column(
           children: [
@@ -197,7 +249,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
         controller: _searchController,
         autofocus: true,
         placeholder: l10n.searchChatsPlaceholder,
-        style: const TextStyle(color: Colors.black),
+        style: const TextStyle(color: Colors.black, fontSize: 16),
         placeholderStyle: TextStyle(color: Colors.grey.withValues(alpha: 0.6)),
         backgroundColor: Colors.white,
         onChanged: (query) {
@@ -206,19 +258,30 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
       );
     } else {
       // Material design search for Android
-      return TextField(
-        controller: _searchController,
-        autofocus: true,
-        decoration: InputDecoration(
-          hintText: l10n.searchChatsPlaceholder,
-          border: InputBorder.none,
-          hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.7)),
-          prefixIcon: const Icon(Icons.search, color: Colors.white),
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8),
         ),
-        style: const TextStyle(color: Colors.white),
-        onChanged: (query) {
-          ref.read(sessionHistoryProvider.notifier).searchSessions(query);
-        },
+        child: TextField(
+          controller: _searchController,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: l10n.searchChatsPlaceholder,
+            border: InputBorder.none,
+            hintStyle: TextStyle(color: Colors.grey.withValues(alpha: 0.5)),
+            prefixIcon: const Icon(Icons.search, color: Colors.grey),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 8,
+            ),
+          ),
+          style: const TextStyle(color: Colors.black, fontSize: 16),
+          onChanged: (query) {
+            ref.read(sessionHistoryProvider.notifier).searchSessions(query);
+          },
+        ),
       );
     }
   }
@@ -451,9 +514,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
                     _toggleSessionSelection(session.id);
                   },
                   title: Text(
-                    session.title?.isNotEmpty == true
-                        ? session.title!
-                        : session.vehicle.toString(),
+                    _generateSessionTitle(session),
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 15,
@@ -745,9 +806,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
                   _toggleSessionSelection(session.id);
                 },
                 title: Text(
-                  session.title?.isNotEmpty == true
-                      ? session.title!
-                      : session.vehicle.toString(),
+                  _generateSessionTitle(session),
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 15,
@@ -815,46 +874,25 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Show session title prominently (like home screen)
-                        if (session.title != null &&
-                            session.title!.isNotEmpty) ...[
-                          Text(
-                            session.title!,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.onSurface,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        Text(
+                          _generateSessionTitle(session),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurface,
                           ),
-                          const SizedBox(height: 2),
-                          // Show vehicle info as secondary text
-                          Text(
-                            _getVehicleDisplay(session),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurface.withValues(
-                                alpha: 0.6,
-                              ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        // Show vehicle info as secondary text
+                        Text(
+                          _getVehicleDisplay(session),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurface.withValues(
+                              alpha: 0.6,
                             ),
                           ),
-                        ] else ...[
-                          // Fallback if no title: show vehicle info
-                          Text(
-                            _getVehicleDisplay(session),
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.onSurface,
-                            ),
-                          ),
-                          if (session.dtcCodesString.isNotEmpty)
-                            Text(
-                              'Codes: ${session.dtcCodesString}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurface.withValues(
-                                  alpha: 0.7,
-                                ),
-                              ),
-                            ),
-                        ],
+                        ),
                       ],
                     ),
                   ),

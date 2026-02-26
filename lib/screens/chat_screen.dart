@@ -41,6 +41,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final TextEditingController _inputController = TextEditingController();
   final FocusNode _inputFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
+  final ScrollController _inputScrollController = ScrollController();
   final List<ChatMessage> _messages = [];
   bool _hasText = false;
   bool _isLoading = false;
@@ -156,6 +157,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 );
               }
             }
+          }
+
+          // Also scroll the input area to show the input field
+          if (mounted && _inputScrollController.hasClients) {
+            _inputScrollController.animateTo(
+              _inputScrollController.position.maxScrollExtent,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOut,
+            );
           }
         });
       }
@@ -473,6 +483,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _inputController.dispose();
     _inputFocusNode.dispose();
     _scrollController.dispose();
+    _inputScrollController.dispose();
     super.dispose();
   }
 
@@ -2867,32 +2878,38 @@ Example inputs/outputs:
     return null;
   }
 
-  /// Helper: Generate session title from VIN and symptoms
-  /// Format: "VIN: Summary (symptoms)" if VIN exists, otherwise "Summary (symptoms)"
-  String _generateSessionTitle({String? vin, String? symptoms}) {
-    if (symptoms == null || symptoms.isEmpty) {
-      return 'New Diagnostic Session';
-    }
+  /// Helper: Generate session title based on status
+  /// Format: "Diagnostic Session: Created [Date]" for in-progress
+  ///         "Diagnostic Session: Finished [Date]" for completed
+  String _generateSessionTitle({
+    String? vin,
+    String? symptoms,
+    SessionStatus status = SessionStatus.inProgress,
+  }) {
+    final dateTime = status == SessionStatus.completed
+        ? DateTime.now()
+        : (_sessionStartTime ?? DateTime.now());
+    final dateString =
+        '${_monthName(dateTime.month)} ${dateTime.day}, ${dateTime.year} • ${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
+    return 'Diagnostic Session: $dateString';
+  }
 
-    // Create a summary from first few words of symptoms (industry standard: concise titles)
-    final words = symptoms.trim().split(RegExp(r'\s+'));
-    final maxWords = 6; // Keep title short like ChatGPT
-    final summary = words.take(maxWords).join(' ');
-    final summaryWithEllipsis = words.length > maxWords
-        ? '$summary...'
-        : summary;
-
-    // Format: "YEAR MAKE MODEL: Summary" or just "Summary"
-    if (_decodedVehicle != null &&
-        _decodedVehicle!.make != null &&
-        _decodedVehicle!.model != null) {
-      final vehicleString =
-          '${_decodedVehicle!.year ?? ''} ${_decodedVehicle!.make} ${_decodedVehicle!.model}'
-              .trim();
-      return '$vehicleString: $summaryWithEllipsis';
-    } else {
-      return summaryWithEllipsis;
-    }
+  String _monthName(int month) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return months[month - 1];
   }
 
   /// Helper: Create or update session in Supabase
@@ -2938,6 +2955,7 @@ Example inputs/outputs:
         title = _generateSessionTitle(
           vin: _capturedVIN ?? _decodedVehicle?.vin,
           symptoms: symptomText,
+          status: SessionStatus.inProgress,
         );
 
         // Update UI title with animation (only on first creation)
@@ -3161,6 +3179,7 @@ Example inputs/outputs:
       final title = _generateSessionTitle(
         vin: _capturedVIN ?? _decodedVehicle?.vin,
         symptoms: symptomText,
+        status: SessionStatus.completed,
       );
 
       // 1. Create or update the diagnostic session
@@ -3335,6 +3354,16 @@ Example inputs/outputs:
           '[Vehicle: ${_decodedVehicle!.year} ${_decodedVehicle!.make} ${_decodedVehicle!.model}${_decodedVehicle!.engine != null ? ' (${_decodedVehicle!.engine})' : ''}]\n';
     } else if (_capturedVIN != null) {
       messageToSend = '[VIN: $_capturedVIN]\n';
+    }
+
+    // Add DTC codes context
+    if (_manualDtcCodes != null && _manualDtcCodes!.isNotEmpty) {
+      messageToSend += '[DTC Codes: $_manualDtcCodes]\n';
+    }
+
+    // Add symptoms context
+    if (_manualSymptoms != null && _manualSymptoms!.isNotEmpty) {
+      messageToSend += '[Symptoms: $_manualSymptoms]\n';
     }
 
     // Add active step context to the message itself for stronger emphasis
@@ -4109,6 +4138,7 @@ Then stop - do not provide the requested off-topic information.''';
         symptoms: _messages.isNotEmpty && _messages.first.isUser
             ? _messages.first.text
             : null,
+        status: SessionStatus.inProgress,
       );
       if (mounted) {
         setState(() {
@@ -4145,145 +4175,156 @@ Then stop - do not provide the requested off-topic information.''';
   /// Builds the welcome view for empty chat (ChatGPT-style)
   Widget _buildWelcomeView(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // Welcome heading
-          Text(
-            l10n.whatAreWeWorkingOn,
-            style: const TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w500,
-              color: AppTheme.charcoal,
+    return SingleChildScrollView(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        constraints: BoxConstraints(
+          minHeight:
+              MediaQuery.of(context).size.height -
+              MediaQuery.of(context).padding.top -
+              kToolbarHeight,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // Welcome heading
+            Text(
+              l10n.whatAreWeWorkingOn,
+              style: const TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.charcoal,
+              ),
+              textAlign: TextAlign.center,
             ),
-            textAlign: TextAlign.center,
-          ),
 
-          const SizedBox(height: 48),
+            const SizedBox(height: 48),
 
-          // VIN scan button - centered above input field
-          if (_capturedVIN == null)
-            Column(
-              children: [
-                ElevatedButton.icon(
-                  onPressed: _handleScanCode,
-                  icon: const Icon(Icons.camera_alt, size: 24),
-                  label: Text(
-                    AppLocalizations.of(context)!.scanVin,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+            // VIN scan button - centered above input field
+            if (_capturedVIN == null)
+              Column(
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: _handleScanCode,
+                    icon: const Icon(Icons.camera_alt, size: 24),
+                    label: Text(
+                      AppLocalizations.of(context)!.scanVin,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.mychanicBlue,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 14,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      elevation: 0,
                     ),
                   ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.mychanicBlue,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 14,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    elevation: 0,
+                  const SizedBox(height: 24),
+                ],
+              ),
+
+            // Centered input field with rounded edges
+            TextField(
+              controller: _inputController,
+              focusNode: _inputFocusNode,
+              maxLines: 5,
+              minLines: 1,
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => _handleStart(),
+              decoration: InputDecoration(
+                hintText: l10n.describeYourCarProblem,
+                hintStyle: const TextStyle(
+                  color: AppTheme.mediumGray,
+                  fontSize: 15,
+                ),
+                filled: true,
+                fillColor: AppTheme.pureWhite,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(color: AppTheme.lightGray),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(color: AppTheme.lightGray),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(
+                    color: AppTheme.mychanicBlue,
+                    width: 2,
                   ),
                 ),
-                const SizedBox(height: 24),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
+                // Send button
+                suffixIcon: _hasText
+                    ? Padding(
+                        padding: const EdgeInsets.all(8.0),
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: const BoxDecoration(
+                            color: AppTheme.mychanicBlue,
+                            shape: BoxShape.circle,
+                          ),
+                          child: IconButton(
+                            onPressed: _handleStart,
+                            icon: const Icon(
+                              Icons.arrow_upward,
+                              color: AppTheme.pureWhite,
+                              size: 20,
+                            ),
+                            padding: EdgeInsets.zero,
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
+            ),
+
+            const SizedBox(height: 32),
+
+            // Example prompts
+            Text(
+              l10n.examples,
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppTheme.mediumGray,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // Example prompt cards
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              alignment: WrapAlignment.center,
+              children: [
+                _buildExamplePromptCard(l10n.carWontStart),
+                _buildExamplePromptCard(l10n.checkEngineLightIsOn),
+                _buildExamplePromptCard(l10n.strangeNoiseWhenBraking),
+                _buildExamplePromptCard(l10n.airConditioningNotWorking),
               ],
             ),
 
-          // Centered input field with rounded edges
-          TextField(
-            controller: _inputController,
-            focusNode: _inputFocusNode,
-            maxLines: 5,
-            minLines: 1,
-            textInputAction: TextInputAction.send,
-            onSubmitted: (_) => _handleStart(),
-            decoration: InputDecoration(
-              hintText: l10n.describeYourCarProblem,
-              hintStyle: const TextStyle(
-                color: AppTheme.mediumGray,
-                fontSize: 15,
-              ),
-              filled: true,
-              fillColor: AppTheme.pureWhite,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: AppTheme.lightGray),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: AppTheme.lightGray),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(
-                  color: AppTheme.mychanicBlue,
-                  width: 2,
-                ),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 16,
-              ),
-              // Send button
-              suffixIcon: _hasText
-                  ? Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        decoration: const BoxDecoration(
-                          color: AppTheme.mychanicBlue,
-                          shape: BoxShape.circle,
-                        ),
-                        child: IconButton(
-                          onPressed: _handleStart,
-                          icon: const Icon(
-                            Icons.arrow_upward,
-                            color: AppTheme.pureWhite,
-                            size: 20,
-                          ),
-                          padding: EdgeInsets.zero,
-                        ),
-                      ),
-                    )
-                  : null,
-            ),
-          ),
-
-          const SizedBox(height: 32),
-
-          // Example prompts
-          Text(
-            l10n.examples,
-            style: const TextStyle(
-              fontSize: 14,
-              color: AppTheme.mediumGray,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Example prompt cards
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            alignment: WrapAlignment.center,
-            children: [
-              _buildExamplePromptCard(l10n.carWontStart),
-              _buildExamplePromptCard(l10n.checkEngineLightIsOn),
-              _buildExamplePromptCard(l10n.strangeNoiseWhenBraking),
-              _buildExamplePromptCard(l10n.airConditioningNotWorking),
-            ],
-          ),
-
-          const SizedBox(height: 60), // Extra bottom padding
-        ],
+            const SizedBox(height: 60), // Extra bottom padding
+          ],
+        ),
       ),
     );
   }
@@ -4327,7 +4368,6 @@ Then stop - do not provide the requested off-topic information.''';
     final currentShop = ref.watch(currentShopProvider);
 
     return Scaffold(
-      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         leading: Padding(
           padding: const EdgeInsets.only(left: 4),
@@ -4457,6 +4497,7 @@ Then stop - do not provide the requested off-topic information.''';
                     ),
                   ),
                   child: SingleChildScrollView(
+                    controller: _inputScrollController,
                     physics: const ClampingScrollPhysics(),
                     padding: EdgeInsets.only(
                       bottom: MediaQuery.of(context).viewInsets.bottom,
