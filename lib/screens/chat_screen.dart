@@ -4327,6 +4327,7 @@ Then stop - do not provide the requested off-topic information.''';
     final currentShop = ref.watch(currentShopProvider);
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         leading: Padding(
           padding: const EdgeInsets.only(left: 4),
@@ -4440,658 +4441,700 @@ Then stop - do not provide the requested off-topic information.''';
                     ),
             ),
 
-            // Bottom section - Input and buttons (fixed at bottom)
+            // Bottom section - Input and buttons (scrollable when keyboard appears)
             // Hide when showing welcome view (messages are empty)
             if (_messages.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.all(16.0),
-                decoration: BoxDecoration(
-                  color: AppTheme.backgroundGray,
-                  border: Border(
-                    top: BorderSide(
-                      color: AppTheme.lightGray.withOpacity(0.5),
-                      width: 1,
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.all(16.0),
+                  decoration: BoxDecoration(
+                    color: AppTheme.backgroundGray,
+                    border: Border(
+                      top: BorderSide(
+                        color: AppTheme.lightGray.withOpacity(0.5),
+                        width: 1,
+                      ),
                     ),
                   ),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Active steps dropdown (if any)
-                    if (_activeSteps.isNotEmpty) ...[
-                      Column(
-                        children: [
-                          // Show all steps when expanded, sorted by step number
-                          if (_isStepsDropdownExpanded)
-                            ...(() {
-                              // Sort steps by extracting step number (supports substeps like 3.1, 3.2)
-                              final sortedSteps = List<String>.from(
-                                _activeSteps,
-                              );
-                              sortedSteps.sort((a, b) {
-                                // Match patterns like "3." or "3.1"
-                                final aMatch = RegExp(
-                                  r'^(\d+)(?:\.(\d+))?',
-                                ).firstMatch(a);
-                                final bMatch = RegExp(
-                                  r'^(\d+)(?:\.(\d+))?',
-                                ).firstMatch(b);
+                  child: SingleChildScrollView(
+                    physics: const ClampingScrollPhysics(),
+                    padding: EdgeInsets.only(
+                      bottom: MediaQuery.of(context).viewInsets.bottom,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Active steps dropdown (if any)
+                        if (_activeSteps.isNotEmpty) ...[
+                          Column(
+                            children: [
+                              // Show all steps when expanded, sorted by step number
+                              if (_isStepsDropdownExpanded)
+                                ...(() {
+                                  // Sort steps by extracting step number (supports substeps like 3.1, 3.2)
+                                  final sortedSteps = List<String>.from(
+                                    _activeSteps,
+                                  );
+                                  sortedSteps.sort((a, b) {
+                                    // Match patterns like "3." or "3.1"
+                                    final aMatch = RegExp(
+                                      r'^(\d+)(?:\.(\d+))?',
+                                    ).firstMatch(a);
+                                    final bMatch = RegExp(
+                                      r'^(\d+)(?:\.(\d+))?',
+                                    ).firstMatch(b);
 
-                                if (aMatch != null && bMatch != null) {
-                                  final aMain = int.parse(aMatch.group(1)!);
-                                  final bMain = int.parse(bMatch.group(1)!);
+                                    if (aMatch != null && bMatch != null) {
+                                      final aMain = int.parse(aMatch.group(1)!);
+                                      final bMain = int.parse(bMatch.group(1)!);
 
-                                  // Compare main numbers first
-                                  if (aMain != bMain) {
-                                    return aMain.compareTo(bMain);
-                                  }
+                                      // Compare main numbers first
+                                      if (aMain != bMain) {
+                                        return aMain.compareTo(bMain);
+                                      }
 
-                                  // If main numbers are equal, compare substep numbers
-                                  final aSub = aMatch.group(2) != null
-                                      ? int.parse(aMatch.group(2)!)
-                                      : 0;
-                                  final bSub = bMatch.group(2) != null
-                                      ? int.parse(bMatch.group(2)!)
-                                      : 0;
-                                  return aSub.compareTo(bSub);
-                                }
-                                return 0;
-                              });
-
-                              return sortedSteps.map((step) {
-                                final cleanStep = step.replaceAll(
-                                  RegExp(r'\*\*'),
-                                  '',
-                                );
-                                final rating = _stepRatings[cleanStep];
-                                final isCurrentlyWorking =
-                                    step == _activeSteps.last;
-                                // Check if this is a substep (e.g., "3.1")
-                                final isSubstep = RegExp(
-                                  r'^\d+\.\d+\s',
-                                ).hasMatch(cleanStep);
-
-                                return GestureDetector(
-                                  onTap: () {
-                                    if (!isCurrentlyWorking) {
-                                      setState(() {
-                                        // Move this step to be the current "working on" step
-                                        _activeSteps.remove(step);
-                                        _activeSteps.add(step);
-                                      });
-                                      // Mark as working in database
-                                      _markStepAsWorking(step);
+                                      // If main numbers are equal, compare substep numbers
+                                      final aSub = aMatch.group(2) != null
+                                          ? int.parse(aMatch.group(2)!)
+                                          : 0;
+                                      final bSub = bMatch.group(2) != null
+                                          ? int.parse(bMatch.group(2)!)
+                                          : 0;
+                                      return aSub.compareTo(bSub);
                                     }
-                                  },
-                                  child: Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 10,
-                                    ),
-                                    margin: const EdgeInsets.only(bottom: 4),
-                                    decoration: BoxDecoration(
-                                      color: isCurrentlyWorking
-                                          ? AppTheme.mychanicBlue.withOpacity(
-                                              0.1,
-                                            )
-                                          : AppTheme.pureWhite,
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                        color: isCurrentlyWorking
-                                            ? AppTheme.mychanicBlue
-                                            : AppTheme.mychanicBlue.withOpacity(
-                                                0.3,
-                                              ),
-                                        width: isCurrentlyWorking ? 1.5 : 1,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        // Indentation for substeps
-                                        if (isSubstep)
-                                          const SizedBox(width: 20),
-                                        if (isCurrentlyWorking) ...[
-                                          const Icon(
-                                            Icons.play_circle_filled,
-                                            size: 18,
-                                            color: AppTheme.mychanicBlue,
-                                          ),
-                                          const SizedBox(width: 8),
-                                        ],
-                                        Expanded(
-                                          child: Text(
-                                            cleanStep,
-                                            style: TextStyle(
-                                              fontSize: isSubstep ? 12 : 13,
-                                              color: isSubstep
-                                                  ? AppTheme.charcoal
-                                                        .withOpacity(0.85)
-                                                  : AppTheme.charcoal,
-                                              fontWeight: isCurrentlyWorking
-                                                  ? FontWeight.w600
-                                                  : (isSubstep
-                                                        ? FontWeight.normal
-                                                        : FontWeight.w500),
-                                            ),
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        // Helpful button
-                                        GestureDetector(
-                                          onTap: () async {
-                                            final newRating =
-                                                rating == 'helpful'
-                                                ? null
-                                                : 'helpful';
-                                            setState(() {
-                                              _stepRatings[cleanStep] =
-                                                  newRating; // Use normalized text as key
-                                            });
-                                            await _saveStepRating(
-                                              step,
-                                              newRating,
-                                            );
+                                    return 0;
+                                  });
 
-                                            // Show feedback toast only when rating is selected (not when cleared)
-                                            if (newRating != null) {
-                                              Fluttertoast.cancel(); // Cancel any previous toast
-                                              Fluttertoast.showToast(
-                                                msg: "Marked as: Helpful",
-                                                toastLength: Toast.LENGTH_SHORT,
-                                                gravity: ToastGravity.BOTTOM,
-                                                timeInSecForIosWeb: 2,
-                                                backgroundColor:
-                                                    Colors.green[600],
-                                                textColor: Colors.white,
-                                                fontSize: 14.0,
-                                              );
-                                            }
-                                          },
-                                          child: Icon(
-                                            Icons.check_circle,
-                                            size: 22,
-                                            color: rating == 'helpful'
-                                                ? Colors.green[600]
-                                                : AppTheme.mediumGray
-                                                      .withOpacity(0.4),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        // Not helpful button
-                                        GestureDetector(
-                                          onTap: () async {
-                                            final newRating =
-                                                rating == 'not_helpful'
-                                                ? null
-                                                : 'not_helpful';
-                                            setState(() {
-                                              _stepRatings[cleanStep] =
-                                                  newRating; // Use normalized text as key
-                                            });
-                                            await _saveStepRating(
-                                              step,
-                                              newRating,
-                                            );
+                                  return sortedSteps.map((step) {
+                                    final cleanStep = step.replaceAll(
+                                      RegExp(r'\*\*'),
+                                      '',
+                                    );
+                                    final rating = _stepRatings[cleanStep];
+                                    final isCurrentlyWorking =
+                                        step == _activeSteps.last;
+                                    // Check if this is a substep (e.g., "3.1")
+                                    final isSubstep = RegExp(
+                                      r'^\d+\.\d+\s',
+                                    ).hasMatch(cleanStep);
 
-                                            // Show feedback toast only when rating is selected (not when cleared)
-                                            if (newRating != null) {
-                                              Fluttertoast.cancel(); // Cancel any previous toast
-                                              Fluttertoast.showToast(
-                                                msg: "Marked as: Not helpful",
-                                                toastLength: Toast.LENGTH_SHORT,
-                                                gravity: ToastGravity.BOTTOM,
-                                                timeInSecForIosWeb: 2,
-                                                backgroundColor:
-                                                    Colors.red[600],
-                                                textColor: Colors.white,
-                                                fontSize: 14.0,
-                                              );
-                                            }
-                                          },
-                                          child: Icon(
-                                            Icons.close_rounded,
-                                            size: 22,
-                                            color: rating == 'not_helpful'
-                                                ? Colors.red[600]
-                                                : AppTheme.mediumGray
-                                                      .withOpacity(0.4),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        // N/A button (orange thick button)
-                                        GestureDetector(
-                                          onTap: () async {
-                                            final newRating =
-                                                rating == 'not_applicable'
-                                                ? null
-                                                : 'not_applicable';
-                                            setState(() {
-                                              _stepRatings[cleanStep] =
-                                                  newRating; // Use normalized text as key
-                                            });
-                                            await _saveStepRating(
-                                              step,
-                                              newRating,
-                                            );
-
-                                            // Show feedback toast only when rating is selected (not when cleared)
-                                            if (newRating != null) {
-                                              Fluttertoast.cancel(); // Cancel any previous toast
-                                              Fluttertoast.showToast(
-                                                msg: "Marked as: N/A",
-                                                toastLength: Toast.LENGTH_SHORT,
-                                                gravity: ToastGravity.BOTTOM,
-                                                timeInSecForIosWeb: 2,
-                                                backgroundColor:
-                                                    Colors.orange[600],
-                                                textColor: Colors.white,
-                                                fontSize: 14.0,
-                                              );
-                                            }
-                                          },
-                                          child: Text(
-                                            'N/A',
-                                            style: TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.bold,
-                                              color: rating == 'not_applicable'
-                                                  ? Colors.orange[600]
-                                                  : AppTheme.mediumGray
-                                                        .withOpacity(0.4),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        GestureDetector(
-                                          onTap: () async {
-                                            setState(() {
-                                              _activeSteps.remove(step);
-                                              if (_activeSteps.isEmpty) {
-                                                _isStepsDropdownExpanded =
-                                                    false;
-                                              }
-                                            });
-                                            // Update session to reflect removed step
-                                            await _createOrUpdateSession();
-                                          },
-                                          child: const Icon(
-                                            Icons.close,
-                                            size: 26,
-                                            color: AppTheme.mediumGray,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              }).toList();
-                            })(),
-
-                          // Current working step header (always visible)
-                          GestureDetector(
-                            onTap: _activeSteps.length > 1
-                                ? () {
-                                    setState(() {
-                                      _isStepsDropdownExpanded =
-                                          !_isStepsDropdownExpanded;
-                                    });
-                                  }
-                                : null,
-                            child: Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                              margin: const EdgeInsets.only(bottom: 12),
-                              decoration: BoxDecoration(
-                                color: AppTheme.mychanicBlue.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: AppTheme.mychanicBlue,
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Text(
-                                    'Active Steps: ${_activeSteps.length}',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppTheme.mychanicBlue,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  const Text(
-                                    '•',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppTheme.mychanicBlue,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  const Text(
-                                    'Current Step:',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppTheme.mychanicBlue,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      _activeSteps.last.replaceAll(
-                                        RegExp(r'\*\*'),
-                                        '',
-                                      ),
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        color: AppTheme.charcoal,
-                                      ),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  if (_activeSteps.length > 1)
-                                    Icon(
-                                      _isStepsDropdownExpanded
-                                          ? Icons.keyboard_arrow_down
-                                          : Icons.keyboard_arrow_up,
-                                      size: 26,
-                                      color: AppTheme.mychanicBlue,
-                                    ),
-                                  const SizedBox(width: 4),
-                                  GestureDetector(
-                                    onTap: () async {
-                                      setState(() {
-                                        _activeSteps.removeLast();
-                                        if (_activeSteps.isEmpty) {
-                                          _isStepsDropdownExpanded = false;
+                                    return GestureDetector(
+                                      onTap: () {
+                                        if (!isCurrentlyWorking) {
+                                          setState(() {
+                                            // Move this step to be the current "working on" step
+                                            _activeSteps.remove(step);
+                                            _activeSteps.add(step);
+                                          });
+                                          // Mark as working in database
+                                          _markStepAsWorking(step);
                                         }
-                                      });
-                                      // Update session to reflect removed step
-                                      await _createOrUpdateSession();
-                                    },
-                                    child: const Icon(
-                                      Icons.close,
-                                      size: 26,
-                                      color: AppTheme.mediumGray,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-
-                    // VIN chip row - show captured VIN with delete option
-                    if (_capturedVIN != null) ...[
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppTheme.pureWhite,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: AppTheme.mychanicBlue,
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.directions_car,
-                                    size: 26,
-                                    color: AppTheme.mychanicBlue,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text(
-                                      _decodedVehicle != null
-                                          ? '${_decodedVehicle!.year} ${_decodedVehicle!.make} ${_decodedVehicle!.model}'
-                                          : _capturedVIN!,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppTheme.charcoal,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  GestureDetector(
-                                    onTap: _clearVehicleInfo,
-                                    child: const Icon(
-                                      Icons.close,
-                                      size: 20,
-                                      color: AppTheme.mediumGray,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-
-                    // Show Resume button for completed sessions, input field for in-progress sessions
-                    if (_isSessionCompleted)
-                      SizedBox(
-                        width: double.infinity,
-                        height: 56,
-                        child: ElevatedButton(
-                          onPressed: _resumeSession,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.mychanicBlue,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24),
-                            ),
-                            elevation: 0,
-                          ),
-                          child: const Text(
-                            'Resume',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.pureWhite,
-                            ),
-                          ),
-                        ),
-                      )
-                    else
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Image thumbnails preview (horizontally scrollable)
-                          if (_selectedImages.isNotEmpty)
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              height: 88,
-                              child: ListView.builder(
-                                scrollDirection: Axis.horizontal,
-                                itemCount: _selectedImages.length,
-                                itemBuilder: (context, index) {
-                                  return Container(
-                                    margin: EdgeInsets.only(
-                                      left: index == 0 ? 0 : 0,
-                                      right: 8,
-                                    ),
-                                    child: Stack(
-                                      children: [
-                                        // Image thumbnail
-                                        ClipRRect(
+                                      },
+                                      child: Container(
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 10,
+                                        ),
+                                        margin: const EdgeInsets.only(
+                                          bottom: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: isCurrentlyWorking
+                                              ? AppTheme.mychanicBlue
+                                                    .withOpacity(0.1)
+                                              : AppTheme.pureWhite,
                                           borderRadius: BorderRadius.circular(
-                                            8,
+                                            10,
                                           ),
-                                          child: Image.file(
-                                            _selectedImages[index],
-                                            width: 80,
-                                            height: 80,
-                                            fit: BoxFit.cover,
+                                          border: Border.all(
+                                            color: isCurrentlyWorking
+                                                ? AppTheme.mychanicBlue
+                                                : AppTheme.mychanicBlue
+                                                      .withOpacity(0.3),
+                                            width: isCurrentlyWorking ? 1.5 : 1,
                                           ),
                                         ),
-                                        // Remove button (X)
-                                        Positioned(
-                                          top: 4,
-                                          right: 4,
-                                          child: GestureDetector(
-                                            onTap: () => _removeImage(index),
-                                            child: Container(
-                                              padding: const EdgeInsets.all(4),
-                                              decoration: const BoxDecoration(
-                                                color: Colors.black54,
-                                                shape: BoxShape.circle,
+                                        child: Row(
+                                          children: [
+                                            // Indentation for substeps
+                                            if (isSubstep)
+                                              const SizedBox(width: 20),
+                                            if (isCurrentlyWorking) ...[
+                                              const Icon(
+                                                Icons.play_circle_filled,
+                                                size: 18,
+                                                color: AppTheme.mychanicBlue,
                                               ),
+                                              const SizedBox(width: 8),
+                                            ],
+                                            Expanded(
+                                              child: Text(
+                                                cleanStep,
+                                                style: TextStyle(
+                                                  fontSize: isSubstep ? 12 : 13,
+                                                  color: isSubstep
+                                                      ? AppTheme.charcoal
+                                                            .withOpacity(0.85)
+                                                      : AppTheme.charcoal,
+                                                  fontWeight: isCurrentlyWorking
+                                                      ? FontWeight.w600
+                                                      : (isSubstep
+                                                            ? FontWeight.normal
+                                                            : FontWeight.w500),
+                                                ),
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            // Helpful button
+                                            GestureDetector(
+                                              onTap: () async {
+                                                final newRating =
+                                                    rating == 'helpful'
+                                                    ? null
+                                                    : 'helpful';
+                                                setState(() {
+                                                  _stepRatings[cleanStep] =
+                                                      newRating; // Use normalized text as key
+                                                });
+                                                await _saveStepRating(
+                                                  step,
+                                                  newRating,
+                                                );
+
+                                                // Show feedback toast only when rating is selected (not when cleared)
+                                                if (newRating != null) {
+                                                  Fluttertoast.cancel(); // Cancel any previous toast
+                                                  Fluttertoast.showToast(
+                                                    msg: "Marked as: Helpful",
+                                                    toastLength:
+                                                        Toast.LENGTH_SHORT,
+                                                    gravity:
+                                                        ToastGravity.BOTTOM,
+                                                    timeInSecForIosWeb: 2,
+                                                    backgroundColor:
+                                                        Colors.green[600],
+                                                    textColor: Colors.white,
+                                                    fontSize: 14.0,
+                                                  );
+                                                }
+                                              },
+                                              child: Icon(
+                                                Icons.check_circle,
+                                                size: 22,
+                                                color: rating == 'helpful'
+                                                    ? Colors.green[600]
+                                                    : AppTheme.mediumGray
+                                                          .withOpacity(0.4),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            // Not helpful button
+                                            GestureDetector(
+                                              onTap: () async {
+                                                final newRating =
+                                                    rating == 'not_helpful'
+                                                    ? null
+                                                    : 'not_helpful';
+                                                setState(() {
+                                                  _stepRatings[cleanStep] =
+                                                      newRating; // Use normalized text as key
+                                                });
+                                                await _saveStepRating(
+                                                  step,
+                                                  newRating,
+                                                );
+
+                                                // Show feedback toast only when rating is selected (not when cleared)
+                                                if (newRating != null) {
+                                                  Fluttertoast.cancel(); // Cancel any previous toast
+                                                  Fluttertoast.showToast(
+                                                    msg:
+                                                        "Marked as: Not helpful",
+                                                    toastLength:
+                                                        Toast.LENGTH_SHORT,
+                                                    gravity:
+                                                        ToastGravity.BOTTOM,
+                                                    timeInSecForIosWeb: 2,
+                                                    backgroundColor:
+                                                        Colors.red[600],
+                                                    textColor: Colors.white,
+                                                    fontSize: 14.0,
+                                                  );
+                                                }
+                                              },
+                                              child: Icon(
+                                                Icons.close_rounded,
+                                                size: 22,
+                                                color: rating == 'not_helpful'
+                                                    ? Colors.red[600]
+                                                    : AppTheme.mediumGray
+                                                          .withOpacity(0.4),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            // N/A button (orange thick button)
+                                            GestureDetector(
+                                              onTap: () async {
+                                                final newRating =
+                                                    rating == 'not_applicable'
+                                                    ? null
+                                                    : 'not_applicable';
+                                                setState(() {
+                                                  _stepRatings[cleanStep] =
+                                                      newRating; // Use normalized text as key
+                                                });
+                                                await _saveStepRating(
+                                                  step,
+                                                  newRating,
+                                                );
+
+                                                // Show feedback toast only when rating is selected (not when cleared)
+                                                if (newRating != null) {
+                                                  Fluttertoast.cancel(); // Cancel any previous toast
+                                                  Fluttertoast.showToast(
+                                                    msg: "Marked as: N/A",
+                                                    toastLength:
+                                                        Toast.LENGTH_SHORT,
+                                                    gravity:
+                                                        ToastGravity.BOTTOM,
+                                                    timeInSecForIosWeb: 2,
+                                                    backgroundColor:
+                                                        Colors.orange[600],
+                                                    textColor: Colors.white,
+                                                    fontSize: 14.0,
+                                                  );
+                                                }
+                                              },
+                                              child: Text(
+                                                'N/A',
+                                                style: TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.bold,
+                                                  color:
+                                                      rating == 'not_applicable'
+                                                      ? Colors.orange[600]
+                                                      : AppTheme.mediumGray
+                                                            .withOpacity(0.4),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            GestureDetector(
+                                              onTap: () async {
+                                                setState(() {
+                                                  _activeSteps.remove(step);
+                                                  if (_activeSteps.isEmpty) {
+                                                    _isStepsDropdownExpanded =
+                                                        false;
+                                                  }
+                                                });
+                                                // Update session to reflect removed step
+                                                await _createOrUpdateSession();
+                                              },
                                               child: const Icon(
                                                 Icons.close,
-                                                size: 16,
-                                                color: Colors.white,
+                                                size: 26,
+                                                color: AppTheme.mediumGray,
                                               ),
                                             ),
-                                          ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-
-                          // Input field with VIN scan button on the side
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              // VIN scan button (camera icon) - always show if no VIN captured yet
-                              if (_capturedVIN == null)
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 8.0),
-                                  child: Container(
-                                    width: 48,
-                                    height: 48,
-                                    decoration: BoxDecoration(
-                                      color: AppTheme.mychanicBlue,
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: IconButton(
-                                      onPressed: _isLoading
-                                          ? null
-                                          : _handleScanCode,
-                                      icon: const Icon(
-                                        Icons.camera_alt,
-                                        color: Colors.white,
-                                        size: 24,
                                       ),
-                                      tooltip: l10n.scanVinTooltip,
-                                      padding: EdgeInsets.zero,
+                                    );
+                                  }).toList();
+                                })(),
+
+                              // Current working step header (always visible)
+                              GestureDetector(
+                                onTap: _activeSteps.length > 1
+                                    ? () {
+                                        setState(() {
+                                          _isStepsDropdownExpanded =
+                                              !_isStepsDropdownExpanded;
+                                        });
+                                      }
+                                    : null,
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.mychanicBlue.withOpacity(
+                                      0.1,
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: AppTheme.mychanicBlue,
+                                      width: 1.5,
                                     ),
                                   ),
-                                ),
-                              // Text input field with send button inside (ChatGPT style)
-                              Expanded(
-                                child: TextField(
-                                  controller: _inputController,
-                                  focusNode: _inputFocusNode,
-                                  enabled:
-                                      !_isLoading, // Disable while AI is responding
-                                  maxLines: 5,
-                                  minLines: 1,
-                                  textInputAction: TextInputAction.send,
-                                  onSubmitted: (_) => _handleStart(),
-                                  decoration: InputDecoration(
-                                    hintText: l10n.describeCarProblems,
-                                    hintStyle: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(color: AppTheme.mediumGray),
-                                    filled: true,
-                                    fillColor: AppTheme.pureWhite,
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(24),
-                                      borderSide: const BorderSide(
-                                        color: AppTheme.lightGray,
+                                  child: Row(
+                                    children: [
+                                      Text(
+                                        'Active Steps: ${_activeSteps.length}',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppTheme.mychanicBlue,
+                                        ),
                                       ),
-                                    ),
-                                    enabledBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(24),
-                                      borderSide: const BorderSide(
-                                        color: AppTheme.lightGray,
+                                      const SizedBox(width: 8),
+                                      const Text(
+                                        '•',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: AppTheme.mychanicBlue,
+                                        ),
                                       ),
-                                    ),
-                                    focusedBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(24),
-                                      borderSide: const BorderSide(
-                                        color: AppTheme.mychanicBlue,
-                                        width: 2,
+                                      const SizedBox(width: 8),
+                                      const Text(
+                                        'Current Step:',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppTheme.mychanicBlue,
+                                        ),
                                       ),
-                                    ),
-                                    contentPadding: const EdgeInsets.fromLTRB(
-                                      50,
-                                      12,
-                                      50,
-                                      12,
-                                    ),
-                                    // Attachment button (plus icon like ChatGPT) on the left
-                                    prefixIcon: !_isLoading
-                                        ? IconButton(
-                                            onPressed: _showImagePickerOptions,
-                                            icon: const Icon(
-                                              Icons.add_circle_outline,
-                                              color: AppTheme.mediumGray,
-                                              size: 26,
-                                            ),
-                                          )
-                                        : null,
-                                    // Send button inside the text field (only show when text exists OR images selected AND not loading)
-                                    suffixIcon:
-                                        (_hasText ||
-                                                _selectedImages.isNotEmpty) &&
-                                            !_isLoading
-                                        ? Padding(
-                                            padding: const EdgeInsets.all(8.0),
-                                            child: Container(
-                                              width: 32,
-                                              height: 32,
-                                              decoration: const BoxDecoration(
-                                                color: AppTheme.mychanicBlue,
-                                                shape: BoxShape.circle,
-                                              ),
-                                              child: IconButton(
-                                                onPressed: _handleStart,
-                                                icon: const Icon(
-                                                  Icons.arrow_upward,
-                                                  color: AppTheme.pureWhite,
-                                                  size: 26,
-                                                ),
-                                                padding: EdgeInsets.zero,
-                                                iconSize: 20,
-                                              ),
-                                            ),
-                                          )
-                                        : null,
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          _activeSteps.last.replaceAll(
+                                            RegExp(r'\*\*'),
+                                            '',
+                                          ),
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            color: AppTheme.charcoal,
+                                          ),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      if (_activeSteps.length > 1)
+                                        Icon(
+                                          _isStepsDropdownExpanded
+                                              ? Icons.keyboard_arrow_down
+                                              : Icons.keyboard_arrow_up,
+                                          size: 26,
+                                          color: AppTheme.mychanicBlue,
+                                        ),
+                                      const SizedBox(width: 4),
+                                      GestureDetector(
+                                        onTap: () async {
+                                          setState(() {
+                                            _activeSteps.removeLast();
+                                            if (_activeSteps.isEmpty) {
+                                              _isStepsDropdownExpanded = false;
+                                            }
+                                          });
+                                          // Update session to reflect removed step
+                                          await _createOrUpdateSession();
+                                        },
+                                        child: const Icon(
+                                          Icons.close,
+                                          size: 26,
+                                          color: AppTheme.mediumGray,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
                             ],
                           ),
                         ],
-                      ),
-                  ],
+
+                        // VIN chip row - show captured VIN with delete option
+                        if (_capturedVIN != null) ...[
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.pureWhite,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: AppTheme.mychanicBlue,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.directions_car,
+                                        size: 26,
+                                        color: AppTheme.mychanicBlue,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          _decodedVehicle != null
+                                              ? '${_decodedVehicle!.year} ${_decodedVehicle!.make} ${_decodedVehicle!.model}'
+                                              : _capturedVIN!,
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                            color: AppTheme.charcoal,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      GestureDetector(
+                                        onTap: _clearVehicleInfo,
+                                        child: const Icon(
+                                          Icons.close,
+                                          size: 20,
+                                          color: AppTheme.mediumGray,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+
+                        // Show Resume button for completed sessions, input field for in-progress sessions
+                        if (_isSessionCompleted)
+                          SizedBox(
+                            width: double.infinity,
+                            height: 56,
+                            child: ElevatedButton(
+                              onPressed: _resumeSession,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppTheme.mychanicBlue,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(24),
+                                ),
+                                elevation: 0,
+                              ),
+                              child: const Text(
+                                'Resume',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.pureWhite,
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Image thumbnails preview (horizontally scrollable)
+                              if (_selectedImages.isNotEmpty)
+                                Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  height: 88,
+                                  child: ListView.builder(
+                                    scrollDirection: Axis.horizontal,
+                                    itemCount: _selectedImages.length,
+                                    itemBuilder: (context, index) {
+                                      return Container(
+                                        margin: EdgeInsets.only(
+                                          left: index == 0 ? 0 : 0,
+                                          right: 8,
+                                        ),
+                                        child: Stack(
+                                          children: [
+                                            // Image thumbnail
+                                            ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              child: Image.file(
+                                                _selectedImages[index],
+                                                width: 80,
+                                                height: 80,
+                                                fit: BoxFit.cover,
+                                              ),
+                                            ),
+                                            // Remove button (X)
+                                            Positioned(
+                                              top: 4,
+                                              right: 4,
+                                              child: GestureDetector(
+                                                onTap: () =>
+                                                    _removeImage(index),
+                                                child: Container(
+                                                  padding: const EdgeInsets.all(
+                                                    4,
+                                                  ),
+                                                  decoration:
+                                                      const BoxDecoration(
+                                                        color: Colors.black54,
+                                                        shape: BoxShape.circle,
+                                                      ),
+                                                  child: const Icon(
+                                                    Icons.close,
+                                                    size: 16,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+
+                              // Input field with VIN scan button on the side
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  // VIN scan button (camera icon) - always show if no VIN captured yet
+                                  if (_capturedVIN == null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        right: 8.0,
+                                      ),
+                                      child: Container(
+                                        width: 48,
+                                        height: 48,
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.mychanicBlue,
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                        child: IconButton(
+                                          onPressed: _isLoading
+                                              ? null
+                                              : _handleScanCode,
+                                          icon: const Icon(
+                                            Icons.camera_alt,
+                                            color: Colors.white,
+                                            size: 24,
+                                          ),
+                                          tooltip: l10n.scanVinTooltip,
+                                          padding: EdgeInsets.zero,
+                                        ),
+                                      ),
+                                    ),
+                                  // Text input field with send button inside (ChatGPT style)
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _inputController,
+                                      focusNode: _inputFocusNode,
+                                      enabled:
+                                          !_isLoading, // Disable while AI is responding
+                                      maxLines: 5,
+                                      minLines: 1,
+                                      textInputAction: TextInputAction.send,
+                                      onSubmitted: (_) => _handleStart(),
+                                      decoration: InputDecoration(
+                                        hintText: l10n.describeCarProblems,
+                                        hintStyle: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                              color: AppTheme.mediumGray,
+                                            ),
+                                        filled: true,
+                                        fillColor: AppTheme.pureWhite,
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            24,
+                                          ),
+                                          borderSide: const BorderSide(
+                                            color: AppTheme.lightGray,
+                                          ),
+                                        ),
+                                        enabledBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            24,
+                                          ),
+                                          borderSide: const BorderSide(
+                                            color: AppTheme.lightGray,
+                                          ),
+                                        ),
+                                        focusedBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            24,
+                                          ),
+                                          borderSide: const BorderSide(
+                                            color: AppTheme.mychanicBlue,
+                                            width: 2,
+                                          ),
+                                        ),
+                                        contentPadding:
+                                            const EdgeInsets.fromLTRB(
+                                              50,
+                                              12,
+                                              50,
+                                              12,
+                                            ),
+                                        // Attachment button (plus icon like ChatGPT) on the left
+                                        prefixIcon: !_isLoading
+                                            ? IconButton(
+                                                onPressed:
+                                                    _showImagePickerOptions,
+                                                icon: const Icon(
+                                                  Icons.add_circle_outline,
+                                                  color: AppTheme.mediumGray,
+                                                  size: 26,
+                                                ),
+                                              )
+                                            : null,
+                                        // Send button inside the text field (only show when text exists OR images selected AND not loading)
+                                        suffixIcon:
+                                            (_hasText ||
+                                                    _selectedImages
+                                                        .isNotEmpty) &&
+                                                !_isLoading
+                                            ? Padding(
+                                                padding: const EdgeInsets.all(
+                                                  8.0,
+                                                ),
+                                                child: Container(
+                                                  width: 32,
+                                                  height: 32,
+                                                  decoration:
+                                                      const BoxDecoration(
+                                                        color: AppTheme
+                                                            .mychanicBlue,
+                                                        shape: BoxShape.circle,
+                                                      ),
+                                                  child: IconButton(
+                                                    onPressed: _handleStart,
+                                                    icon: const Icon(
+                                                      Icons.arrow_upward,
+                                                      color: AppTheme.pureWhite,
+                                                      size: 26,
+                                                    ),
+                                                    padding: EdgeInsets.zero,
+                                                    iconSize: 20,
+                                                  ),
+                                                ),
+                                              )
+                                            : null,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
           ],

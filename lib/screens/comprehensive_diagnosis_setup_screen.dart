@@ -121,9 +121,9 @@ class _ComprehensiveDiagnosisSetupScreenState
     final dtcCode = validation.validCodes.first;
 
     if (_addedDtcCodes.contains(dtcCode)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.dtcCodeAlreadyAdded)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.dtcCodeAlreadyAdded)));
       return;
     }
 
@@ -152,23 +152,25 @@ class _ComprehensiveDiagnosisSetupScreenState
     }
 
     if (_addedDtcCodes.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.pleaseAddAtLeastOneDtcCode)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.pleaseAddAtLeastOneDtcCode)));
       return;
     }
 
     if (_symptomsController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.pleaseDescribeTheSymptoms)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.pleaseDescribeTheSymptoms)));
       return;
     }
 
     // Update the DTC provider with the added codes and symptoms
     final dtcInput = _addedDtcCodes.join(', ');
     ref.read(dtcStateProvider.notifier).updateDtcInput(dtcInput);
-    ref.read(dtcStateProvider.notifier).updateSymptoms(_symptomsController.text.trim());
+    ref
+        .read(dtcStateProvider.notifier)
+        .updateSymptoms(_symptomsController.text.trim());
 
     // Navigate to chat screen (describe your car problem)
     context.push(AppRouter.chat);
@@ -208,115 +210,122 @@ class _ComprehensiveDiagnosisSetupScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-              // Header
-              Text(
-                l10n.whatAreWeWorkingOn,
-                style: theme.textTheme.headlineMedium,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                l10n.setupScreenSubtitle,
-                style: theme.textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 32),
-
-              // Step 1: VIN Entry Section
-              _buildStepHeader(
-                theme,
-                stepNumber: 1,
-                title: l10n.vehicleInformation,
-                isComplete: isVinComplete,
-              ),
-              const SizedBox(height: 16),
-              _buildVinEntrySection(vinState, theme, l10n),
-              const SizedBox(height: 32),
-
-              // Step 2: DTC Entry Section (only visible if VIN is complete)
-              if (isVinComplete) ...[
-                _buildStepHeader(
-                  theme,
-                  stepNumber: 2,
-                  title: l10n.diagnosticTroubleCodesLabel,
-                  isComplete: _addedDtcCodes.isNotEmpty,
+                // Header
+                Text(
+                  l10n.whatAreWeWorkingOn,
+                  style: theme.textTheme.headlineMedium,
                 ),
-                const SizedBox(height: 16),
-                _buildDtcEntrySection(theme, l10n),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.setupScreenSubtitle,
+                  style: theme.textTheme.bodyMedium,
+                ),
                 const SizedBox(height: 32),
-              ],
 
-              // Step 3: Symptoms Section (only visible if DTC codes are added)
-              if (isVinComplete && _addedDtcCodes.isNotEmpty) ...[
+                // Step 1: VIN Entry Section
                 _buildStepHeader(
                   theme,
-                  stepNumber: 3,
-                  title: l10n.symptomsDescription,
-                  isComplete: _symptomsController.text.trim().isNotEmpty,
+                  stepNumber: 1,
+                  title: l10n.vehicleInformation,
+                  isComplete: isVinComplete,
                 ),
                 const SizedBox(height: 16),
-                _buildSymptomsSection(theme, l10n),
+                _buildVinEntrySection(vinState, theme, l10n),
                 const SizedBox(height: 32),
-              ],
 
-              // Step 4: Summary and Proceed Button (only visible if all are complete)
-              if (isVinComplete && _addedDtcCodes.isNotEmpty && _symptomsController.text.trim().isNotEmpty) ...[
-                _buildStepHeader(
-                  theme,
-                  stepNumber: 4,
-                  title: l10n.readyToDiagnose,
-                  isComplete: true,
+                // Step 2: DTC Entry Section (only visible if VIN is complete)
+                if (isVinComplete) ...[
+                  _buildStepHeader(
+                    theme,
+                    stepNumber: 2,
+                    title: l10n.diagnosticTroubleCodesLabel,
+                    isComplete: _addedDtcCodes.isNotEmpty,
+                  ),
+                  const SizedBox(height: 16),
+                  _buildDtcEntrySection(theme, l10n),
+                  const SizedBox(height: 32),
+                ],
+
+                // Step 3: Symptoms Section (only visible if DTC codes are added)
+                if (isVinComplete && _addedDtcCodes.isNotEmpty) ...[
+                  _buildStepHeader(
+                    theme,
+                    stepNumber: 3,
+                    title: l10n.symptomsDescription,
+                    isComplete: _symptomsController.text.trim().isNotEmpty,
+                  ),
+                  const SizedBox(height: 16),
+                  _buildSymptomsSection(theme, l10n),
+                  const SizedBox(height: 32),
+                ],
+
+                // Step 4: Summary and Proceed Button (only visible if all are complete)
+                if (isVinComplete &&
+                    _addedDtcCodes.isNotEmpty &&
+                    _symptomsController.text.trim().isNotEmpty) ...[
+                  _buildStepHeader(
+                    theme,
+                    stepNumber: 4,
+                    title: l10n.readyToDiagnose,
+                    isComplete: true,
+                  ),
+                  const SizedBox(height: 16),
+                  _buildSummaryCard(theme, l10n, vinState),
+                  const SizedBox(height: 24),
+                ],
+
+                // Action Buttons
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed:
+                        (isVinComplete &&
+                            _addedDtcCodes.isNotEmpty &&
+                            _symptomsController.text.trim().isNotEmpty)
+                        ? _proceedToProblemDescription
+                        : null,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.mychanicBlue,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(
+                      l10n.doneEnteringCarInfo,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 16),
-                _buildSummaryCard(theme, l10n, vinState),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    onPressed: () => context.pop(),
+                    style: TextButton.styleFrom(
+                      backgroundColor: AppTheme.lightGray.withValues(
+                        alpha: 0.5,
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(
+                      l10n.cancel,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: AppTheme.charcoal,
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 24),
               ],
-
-              // Action Buttons
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: (isVinComplete &&
-                          _addedDtcCodes.isNotEmpty &&
-                          _symptomsController.text.trim().isNotEmpty)
-                      ? _proceedToProblemDescription
-                      : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.mychanicBlue,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Text(
-                    l10n.doneEnteringCarInfo,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton(
-                  onPressed: () => context.pop(),
-                  style: TextButton.styleFrom(
-                    backgroundColor: AppTheme.lightGray.withValues(alpha: 0.5),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Text(
-                    l10n.cancel,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: AppTheme.charcoal,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-            ],            ),          ),
+            ),
+          ),
         ),
       ),
     );
@@ -462,7 +471,11 @@ class _ComprehensiveDiagnosisSetupScreenState
     );
   }
 
-  Widget _buildVinStatus(VinState vinState, ThemeData theme, AppLocalizations l10n) {
+  Widget _buildVinStatus(
+    VinState vinState,
+    ThemeData theme,
+    AppLocalizations l10n,
+  ) {
     if (vinState.cleanVin.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -514,7 +527,11 @@ class _ComprehensiveDiagnosisSetupScreenState
     );
   }
 
-  Widget _buildVehicleInfoCard(Vehicle vehicle, ThemeData theme, AppLocalizations l10n) {
+  Widget _buildVehicleInfoCard(
+    Vehicle vehicle,
+    ThemeData theme,
+    AppLocalizations l10n,
+  ) {
     return Card(
       color: AppTheme.successGreen.withValues(alpha: 0.08),
       child: Padding(
@@ -546,7 +563,11 @@ class _ComprehensiveDiagnosisSetupScreenState
               theme,
             ),
             _buildInfoRow('${l10n.make}:', vehicle.make ?? l10n.unknown, theme),
-            _buildInfoRow('${l10n.model}:', vehicle.model ?? l10n.unknown, theme),
+            _buildInfoRow(
+              '${l10n.model}:',
+              vehicle.model ?? l10n.unknown,
+              theme,
+            ),
             if (vehicle.engine != null)
               _buildInfoRow('${l10n.engine}:', vehicle.engine!, theme),
             if (vehicle.vin != null)
@@ -568,11 +589,16 @@ class _ComprehensiveDiagnosisSetupScreenState
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: theme.textTheme.bodySmall),
-          Text(
-            value,
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: theme.colorScheme.onSurface,
+          Flexible(
+            child: Text(
+              value,
+              softWrap: true,
+              overflow: TextOverflow.ellipsis,
+              maxLines: 2,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurface,
+              ),
             ),
           ),
         ],
@@ -584,10 +610,7 @@ class _ComprehensiveDiagnosisSetupScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          l10n.manuallyEnterVehicleInfo,
-          style: theme.textTheme.titleMedium,
-        ),
+        Text(l10n.manuallyEnterVehicleInfo, style: theme.textTheme.titleMedium),
         const SizedBox(height: 16),
         TextFormField(
           controller: _yearController,
@@ -762,13 +785,14 @@ class _ComprehensiveDiagnosisSetupScreenState
               controller: _symptomsController,
               decoration: InputDecoration(
                 labelText: l10n.symptomsLabel,
-                  hintText: l10n.symptomsHint,
+                hintText: l10n.symptomsHint,
                 prefixIcon: const Icon(Icons.info),
                 border: const OutlineInputBorder(),
               ),
               maxLines: 4,
               maxLength: 500,
-              onChanged: (_) => setState(() {}), // Rebuild to update step completion
+              onChanged: (_) =>
+                  setState(() {}), // Rebuild to update step completion
             ),
 
             // Quick Symptom Examples
@@ -839,27 +863,34 @@ class _ComprehensiveDiagnosisSetupScreenState
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                dtc,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
-                  color: AppTheme.mychanicBlue,
-                ),
-              ),
-              if (description != null)
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  description,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 10,
-                    color: AppTheme.charcoal.withValues(alpha: 0.6),
+                  dtc,
+                  softWrap: true,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                    color: AppTheme.mychanicBlue,
                   ),
                 ),
-            ],
+                if (description != null)
+                  Text(
+                    description,
+                    softWrap: true,
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 2,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontSize: 10,
+                      color: AppTheme.charcoal.withValues(alpha: 0.6),
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(width: 8),
           GestureDetector(
