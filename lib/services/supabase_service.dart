@@ -7,17 +7,19 @@ import '../models/conversation_data.dart';
 
 class SupabaseService {
   static SupabaseClient? _client;
-  
+
   // Get Supabase client (singleton)
   static SupabaseClient get client {
     if (_client != null) return _client!;
-    
+
     // Use the officially initialized Supabase instance
     try {
       _client = Supabase.instance.client;
       return _client!;
     } catch (e) {
-      throw Exception('Supabase not initialized. Call SupabaseService.initialize() first. Error: $e');
+      throw Exception(
+        'Supabase not initialized. Call SupabaseService.initialize() first. Error: $e',
+      );
     }
   }
 
@@ -25,17 +27,14 @@ class SupabaseService {
   static Future<void> initialize() async {
     final url = dotenv.env['SUPABASE_URL'];
     final anonKey = dotenv.env['SUPABASE_ANON_KEY'];
-    
+
     if (url == null || anonKey == null || url.isEmpty || anonKey.isEmpty) {
       // Supabase credentials not found
       return;
     }
 
     try {
-      await Supabase.initialize(
-        url: url,
-        anonKey: anonKey,
-      );
+      await Supabase.initialize(url: url, anonKey: anonKey);
       // Supabase initialized
     } catch (e) {
       // Failed to initialize Supabase
@@ -48,7 +47,10 @@ class SupabaseService {
     try {
       final url = dotenv.env['SUPABASE_URL'];
       final anonKey = dotenv.env['SUPABASE_ANON_KEY'];
-      return url != null && anonKey != null && url.isNotEmpty && anonKey.isNotEmpty;
+      return url != null &&
+          anonKey != null &&
+          url.isNotEmpty &&
+          anonKey.isNotEmpty;
     } catch (e) {
       return false;
     }
@@ -61,29 +63,29 @@ class SupabaseService {
     if (!isAvailable) {
       return null;
     }
-    
+
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) {
         return null;
       }
-      
+
       // Get current shop ID from user profile
       final userResponse = await client
           .from('users')
           .select('shop_id')
           .eq('id', currentUser.id)
           .single();
-      
+
       final shopId = userResponse['shop_id'] as String?;
-      
+
       // Use upsert to insert or update if exists
       final response = await client
           .from('diagnostic_sessions')
           .upsert(session.toSupabaseMap(userId: currentUser.id, shopId: shopId))
           .select('id')
           .single();
-      
+
       return response['id'] as String;
     } catch (e) {
       return null;
@@ -95,27 +97,27 @@ class SupabaseService {
     if (!isAvailable) {
       return false;
     }
-    
+
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) {
         return false;
       }
-      
+
       // Get current shop ID from user profile
       final userResponse = await client
           .from('users')
           .select('shop_id')
           .eq('id', currentUser.id)
           .single();
-      
+
       final shopId = userResponse['shop_id'] as String?;
-      
+
       await client
           .from('diagnostic_sessions')
           .update(session.toSupabaseMap(userId: currentUser.id, shopId: shopId))
           .eq('id', session.id);
-      
+
       return true;
     } catch (e) {
       return false;
@@ -127,27 +129,26 @@ class SupabaseService {
     if (!isAvailable) {
       return [];
     }
-    
+
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) {
         return []; // No user logged in
       }
-      
+
       // Industry standard: Filter by user_id for data isolation and security
       final response = await client
           .from('diagnostic_sessions')
           .select('*')
           .eq('user_id', currentUser.id) // Only load current user's sessions
           .order('created_at', ascending: false);
-      
-      
+
       if ((response as List).isEmpty) {
         return [];
       }
-      
+
       final sessions = <DiagnosticSession>[];
-      
+
       for (int i = 0; i < response.length; i++) {
         try {
           final sessionMap = response[i];
@@ -157,7 +158,7 @@ class SupabaseService {
           rethrow;
         }
       }
-      
+
       return sessions;
     } catch (e) {
       // Failed to download sessions
@@ -168,11 +169,11 @@ class SupabaseService {
   // Download specific session
   Future<DiagnosticSession?> downloadSession(String supabaseId) async {
     if (!isAvailable) return null;
-    
+
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) return null;
-      
+
       // Industry standard: Filter by user_id for security
       final response = await client
           .from('diagnostic_sessions')
@@ -180,7 +181,7 @@ class SupabaseService {
           .eq('id', supabaseId)
           .eq('user_id', currentUser.id) // Ensure user owns this session
           .single();
-      
+
       return DiagnosticSession.fromSupabaseMap(response);
     } catch (e) {
       // Failed to download session
@@ -191,18 +192,21 @@ class SupabaseService {
   // Delete session from Supabase
   Future<bool> deleteSession(String supabaseId) async {
     if (!isAvailable) return false;
-    
+
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) return false;
-      
+
       // Industry standard: Filter by user_id for security
       await client
           .from('diagnostic_sessions')
           .delete()
           .eq('id', supabaseId)
-          .eq('user_id', currentUser.id); // Only delete if user owns this session
-      
+          .eq(
+            'user_id',
+            currentUser.id,
+          ); // Only delete if user owns this session
+
       return true;
     } catch (e) {
       // Failed to delete session
@@ -214,16 +218,18 @@ class SupabaseService {
   // NOTE: New system uses session_reviews table instead
 
   // Download feedback for session (legacy)
-  Future<Map<String, dynamic>?> downloadLegacyFeedbackForSession(String supabaseSessionId) async {
+  Future<Map<String, dynamic>?> downloadLegacyFeedbackForSession(
+    String supabaseSessionId,
+  ) async {
     if (!isAvailable) return null;
-    
+
     try {
       final response = await client
           .from('session_feedback')
           .select('*')
           .eq('session_id', supabaseSessionId)
           .maybeSingle();
-      
+
       return response;
     } catch (e) {
       // Failed to download feedback
@@ -236,12 +242,12 @@ class SupabaseService {
   // Upload conversation data to Supabase
   Future<bool> uploadConversationData(ConversationData conversation) async {
     if (!isAvailable) return false;
-    
+
     try {
       await client
           .from('conversation_data')
           .insert(conversation.toSupabaseMap());
-      
+
       return true;
     } catch (e) {
       // Failed to upload conversation data
@@ -255,16 +261,18 @@ class SupabaseService {
   }
 
   // Download conversation data for session
-  Future<List<ConversationData>> downloadConversationsForSession(String supabaseSessionId) async {
+  Future<List<ConversationData>> downloadConversationsForSession(
+    String supabaseSessionId,
+  ) async {
     if (!isAvailable) return [];
-    
+
     try {
       final response = await client
           .from('conversation_data')
           .select('*')
           .eq('session_id', supabaseSessionId)
           .order('created_at', ascending: true);
-      
+
       return (response as List)
           .map((conversationMap) => ConversationData.fromMap(conversationMap))
           .toList();
@@ -279,38 +287,42 @@ class SupabaseService {
   // Get feedback statistics
   Future<Map<String, dynamic>> getFeedbackStats() async {
     if (!isAvailable) return {};
-    
+
     try {
       // Count by feedback type
       final response = await client
           .from('session_feedback')
           .select('feedback_type');
-      
+
       final Map<String, int> feedbackCounts = {};
       int totalIssuesFound = 0;
       int totalRatings = 0;
       double totalRatingSum = 0;
-      
+
       for (final row in response) {
         final type = row['feedback_type'] as String;
         feedbackCounts[type] = (feedbackCounts[type] ?? 0) + 1;
-        
+
         if (row['issue_found'] == true) {
           totalIssuesFound++;
         }
-        
+
         if (row['ai_accuracy_rating'] != null) {
           totalRatings++;
           totalRatingSum += (row['ai_accuracy_rating'] as num).toDouble();
         }
       }
-      
+
       return {
         'feedback_counts': feedbackCounts,
         'total_sessions': response.length,
         'issues_found': totalIssuesFound,
-        'success_rate': response.isEmpty ? 0 : (totalIssuesFound / response.length),
-        'average_rating': totalRatings == 0 ? 0 : (totalRatingSum / totalRatings),
+        'success_rate': response.isEmpty
+            ? 0
+            : (totalIssuesFound / response.length),
+        'average_rating': totalRatings == 0
+            ? 0
+            : (totalRatingSum / totalRatings),
         'total_ratings': totalRatings,
       };
     } catch (e) {
@@ -322,23 +334,26 @@ class SupabaseService {
   // Get conversation analytics
   Future<Map<String, dynamic>> getConversationAnalytics() async {
     if (!isAvailable) return {};
-    
+
     try {
       final response = await client
           .from('conversation_data')
           .select('response_time_ms, tokens_used');
-      
+
       if (response.isEmpty) return {};
-      
-      final responseTimes = response.map((r) => r['response_time_ms'] as int).toList();
+
+      final responseTimes = response
+          .map((r) => r['response_time_ms'] as int)
+          .toList();
       final tokenUsage = response.map((r) => r['tokens_used'] as int).toList();
-      
+
       responseTimes.sort();
       tokenUsage.sort();
-      
+
       return {
         'total_conversations': response.length,
-        'avg_response_time': responseTimes.reduce((a, b) => a + b) / responseTimes.length,
+        'avg_response_time':
+            responseTimes.reduce((a, b) => a + b) / responseTimes.length,
         'median_response_time': responseTimes[responseTimes.length ~/ 2],
         'avg_tokens': tokenUsage.reduce((a, b) => a + b) / tokenUsage.length,
         'total_tokens': tokenUsage.reduce((a, b) => a + b),
@@ -352,14 +367,11 @@ class SupabaseService {
   // Test connection
   Future<bool> testConnection() async {
     if (!isAvailable) return false;
-    
+
     try {
       // Simple query to test connection
-      await client
-          .from('diagnostic_sessions')
-          .select('count')
-          .limit(1);
-      
+      await client.from('diagnostic_sessions').select('count').limit(1);
+
       return true;
     } catch (e) {
       // Connection test failed
@@ -370,11 +382,10 @@ class SupabaseService {
   // Get server time (for sync purposes)
   Future<DateTime?> getServerTime() async {
     if (!isAvailable) return null;
-    
+
     try {
-      final response = await client
-          .rpc('get_server_time');
-      
+      final response = await client.rpc('get_server_time');
+
       return DateTime.parse(response as String);
     } catch (e) {
       // Failed to get server time
@@ -383,7 +394,7 @@ class SupabaseService {
   }
 
   // NEW CHAT SYSTEM - Save complete session with all related data
-  
+
   /// Save chat message to flat table structure
   Future<bool> saveChatMessage({
     required String sessionId,
@@ -397,7 +408,7 @@ class SupabaseService {
     Map<String, dynamic>? metadata,
   }) async {
     if (!isAvailable) return false;
-    
+
     try {
       await client.from('chat_messages').insert({
         'session_id': sessionId,
@@ -423,16 +434,17 @@ class SupabaseService {
     required String userId,
     required String stepText,
     required int stepIndex,
-    String? rating, // 'solved', 'not_applicable', 'not_helpful', or null (no rating yet)
+    String?
+    rating, // 'solved', 'not_applicable', 'not_helpful', or null (no rating yet)
     bool? isWorking, // Is user currently working on this step?
   }) async {
     if (!isAvailable) return false;
-    
+
     try {
       // Get current session to update step_ratings JSONB column
       final currentUser = client.auth.currentUser;
       if (currentUser == null) return false;
-      
+
       // First, get the current session to read existing step_ratings
       final sessionResponse = await client
           .from('diagnostic_sessions')
@@ -440,16 +452,18 @@ class SupabaseService {
           .eq('id', sessionId)
           .eq('user_id', currentUser.id)
           .single();
-      
+
       // Parse existing step ratings or start with empty map
       Map<String, dynamic> stepRatings = {};
       if (sessionResponse['step_ratings'] != null) {
-        stepRatings = Map<String, dynamic>.from(sessionResponse['step_ratings'] as Map);
+        stepRatings = Map<String, dynamic>.from(
+          sessionResponse['step_ratings'] as Map,
+        );
       }
-      
+
       // Normalize step text for comparison
       final normalizedStepText = stepText.replaceAll(RegExp(r'\*\*'), '');
-      
+
       // Industry standard: Find existing entry by step text (not by index) to handle updates properly
       // When a step is marked/unmarked, the index might change, but the text stays the same
       String? existingKey;
@@ -462,20 +476,23 @@ class SupabaseService {
           }
         }
       }
-      
+
       // Use existing key if found, otherwise create new key with index
       final stepKey = existingKey ?? '${stepIndex}_$normalizedStepText';
-      
+
       // Update the step rating (preserving existing index if updating)
-      final existingData = existingKey != null ? stepRatings[existingKey] as Map<String, dynamic> : null;
+      final existingData = existingKey != null
+          ? stepRatings[existingKey] as Map<String, dynamic>
+          : null;
       stepRatings[stepKey] = {
         'step_text': normalizedStepText,
-        'step_index': existingData?['step_index'] ?? stepIndex, // Preserve original index
+        'step_index':
+            existingData?['step_index'] ?? stepIndex, // Preserve original index
         'rating': rating,
         'is_working': isWorking,
         'rated_at': DateTime.now().toIso8601String(),
       };
-      
+
       // Update the session with new step_ratings
       await client
           .from('diagnostic_sessions')
@@ -485,7 +502,7 @@ class SupabaseService {
           })
           .eq('id', sessionId)
           .eq('user_id', currentUser.id);
-      
+
       return true;
     } catch (e) {
       return false;
@@ -504,7 +521,7 @@ class SupabaseService {
     required int thumbsDownCount,
   }) async {
     if (!isAvailable) return false;
-    
+
     try {
       await client.from('session_reviews').insert({
         'session_id': sessionId,
@@ -536,25 +553,30 @@ class SupabaseService {
     String? resolutionStatus,
   }) async {
     if (!isAvailable) return false;
-    
+
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) return false;
-      
+
       // Industry standard: Filter by user_id for security
-      await client.from('diagnostic_sessions').update({
-        'status': 'completed',
-        'overall_rating': overallRating,
-        'overall_feedback': overallFeedback,
-        'completed_at': (completedAt ?? DateTime.now()).toIso8601String(),
-        'session_duration_minutes': sessionDurationMinutes,
-        'identified_issue': identifiedIssue,
-        'parts_replaced': partsReplaced,
-        'resolution_status': resolutionStatus,
-        'updated_at': DateTime.now().toIso8601String(),
-      })
-      .eq('id', sessionId)
-      .eq('user_id', currentUser.id); // Only update if user owns this session
+      await client
+          .from('diagnostic_sessions')
+          .update({
+            'status': 'completed',
+            'overall_rating': overallRating,
+            'overall_feedback': overallFeedback,
+            'completed_at': (completedAt ?? DateTime.now()).toIso8601String(),
+            'session_duration_minutes': sessionDurationMinutes,
+            'identified_issue': identifiedIssue,
+            'parts_replaced': partsReplaced,
+            'resolution_status': resolutionStatus,
+            'updated_at': DateTime.now().toIso8601String(),
+          })
+          .eq('id', sessionId)
+          .eq(
+            'user_id',
+            currentUser.id,
+          ); // Only update if user owns this session
       return true;
     } catch (e) {
       // Failed to complete session
@@ -564,7 +586,7 @@ class SupabaseService {
 
   /// Get chat messages for a session with pagination support
   /// Industry standard: Messages stored as JSONB array in diagnostic_sessions.messages_data
-  /// 
+  ///
   /// [sessionId] - The session ID to fetch messages for
   /// [limit] - Maximum number of messages to return (default: 50)
   /// [before] - Load messages before this timestamp (for pagination)
@@ -576,11 +598,11 @@ class SupabaseService {
     bool loadAll = false,
   }) async {
     if (!isAvailable) return [];
-    
+
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) return [];
-      
+
       // Fetch messages_data JSONB array from diagnostic_sessions table
       // Industry standard: Filter by user_id for security
       final response = await client
@@ -589,23 +611,23 @@ class SupabaseService {
           .eq('id', sessionId)
           .eq('user_id', currentUser.id) // Ensure user owns this session
           .maybeSingle();
-      
+
       if (response == null || response['messages_data'] == null) {
         return [];
       }
-      
+
       // Parse JSONB array into List<Map<String, dynamic>>
       final messagesData = response['messages_data'];
       List<Map<String, dynamic>> messages;
-      
+
       if (messagesData is List) {
         messages = List<Map<String, dynamic>>.from(
-          messagesData.map((msg) => Map<String, dynamic>.from(msg as Map))
+          messagesData.map((msg) => Map<String, dynamic>.from(msg as Map)),
         );
       } else {
         return [];
       }
-      
+
       // Apply pagination/filtering
       if (loadAll) {
         // Return all messages
@@ -618,12 +640,12 @@ class SupabaseService {
             return timestamp.isBefore(before);
           }).toList();
         }
-        
+
         // Return most recent N messages (newest last)
         if (messages.length > limit) {
           return messages.sublist(messages.length - limit);
         }
-        
+
         return messages;
       }
     } catch (e) {
@@ -634,11 +656,11 @@ class SupabaseService {
   /// Get step ratings for a session - Load from diagnostic_sessions table
   Future<List<Map<String, dynamic>>> getStepRatings(String sessionId) async {
     if (!isAvailable) return [];
-    
+
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) return [];
-      
+
       // Get step_ratings from diagnostic_sessions table
       final sessionResponse = await client
           .from('diagnostic_sessions')
@@ -646,12 +668,14 @@ class SupabaseService {
           .eq('id', sessionId)
           .eq('user_id', currentUser.id)
           .single();
-      
+
       // Parse step ratings from JSONB column
       List<Map<String, dynamic>> results = [];
       if (sessionResponse['step_ratings'] != null) {
-        final stepRatingsMap = Map<String, dynamic>.from(sessionResponse['step_ratings'] as Map);
-        
+        final stepRatingsMap = Map<String, dynamic>.from(
+          sessionResponse['step_ratings'] as Map,
+        );
+
         // Convert map to list format for compatibility
         stepRatingsMap.forEach((key, value) {
           if (value is Map<String, dynamic>) {
@@ -659,7 +683,7 @@ class SupabaseService {
           }
         });
       }
-      
+
       return results;
     } catch (e) {
       return [];
@@ -669,11 +693,11 @@ class SupabaseService {
   /// Get session review
   Future<Map<String, dynamic>?> getSessionReview(String sessionId) async {
     if (!isAvailable) return null;
-    
+
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) return null;
-      
+
       // Industry standard: Filter by user_id for security
       final response = await client
           .from('session_reviews')
@@ -681,7 +705,7 @@ class SupabaseService {
           .eq('session_id', sessionId)
           .eq('user_id', currentUser.id) // Ensure user owns this review
           .maybeSingle();
-      
+
       return response;
     } catch (e) {
       // Failed to get session review
@@ -702,24 +726,24 @@ class SupabaseService {
       print('❌ Supabase not available');
       return null;
     }
-    
+
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) {
         print('❌ No authenticated user');
         return null;
       }
-      
+
       print('📤 Uploading image: $imagePath');
       print('👤 User ID: ${currentUser.id}');
       print('📁 Session ID: $sessionId');
-      
+
       // Generate unique filename
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final fileName = '${timestamp}_${imagePath.split('/').last}';
       final storagePath = '${currentUser.id}/$sessionId/$fileName';
       print('🗂️ Storage path: $storagePath');
-      
+
       // Read the image file as bytes
       final bytes = await _readFileAsBytes(imagePath);
       if (bytes == null) {
@@ -727,23 +751,23 @@ class SupabaseService {
         return null;
       }
       print('✅ Read ${bytes.length} bytes');
-      
+
       // Convert List<int> to Uint8List
       final uint8bytes = Uint8List.fromList(bytes);
-      
+
       // Upload to Supabase Storage
       print('⬆️ Uploading to Supabase Storage...');
       await client.storage
           .from('chat_images')
           .uploadBinary(storagePath, uint8bytes);
-      
+
       print('✅ Upload successful');
-      
+
       // Get public URL
       final publicUrl = client.storage
           .from('chat_images')
           .getPublicUrl(storagePath);
-      
+
       print('🔗 Public URL: $publicUrl');
       return publicUrl;
     } catch (e, stackTrace) {
@@ -756,34 +780,32 @@ class SupabaseService {
   /// Delete a chat image from Supabase Storage
   Future<bool> deleteChatImage(String imageUrl) async {
     if (!isAvailable) return false;
-    
+
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) return false;
-      
+
       // Extract the storage path from the public URL
       // URL format: https://.../storage/v1/object/public/chat_images/{user_id}/{session_id}/{filename}
       final uri = Uri.parse(imageUrl);
       final pathSegments = uri.pathSegments;
-      
+
       // Find 'chat_images' bucket and get path after it
       final bucketIndex = pathSegments.indexOf('chat_images');
       if (bucketIndex == -1 || bucketIndex >= pathSegments.length - 1) {
         return false;
       }
-      
+
       final storagePath = pathSegments.sublist(bucketIndex + 1).join('/');
-      
+
       // Verify user owns this image (path should start with user_id)
       if (!storagePath.startsWith(currentUser.id)) {
         return false;
       }
-      
+
       // Delete from storage
-      await client.storage
-          .from('chat_images')
-          .remove([storagePath]);
-      
+      await client.storage.from('chat_images').remove([storagePath]);
+
       return true;
     } catch (e) {
       // Failed to delete chat image

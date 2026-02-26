@@ -197,7 +197,9 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
                   icon: const Icon(Icons.refresh),
                   onPressed: () async {
                     try {
-                      await ref.read(sessionHistoryProvider.notifier).refreshSessions();
+                      await ref
+                          .read(sessionHistoryProvider.notifier)
+                          .refreshSessions();
                       if (mounted) {
                         Fluttertoast.showToast(msg: 'Sessions refreshed');
                       }
