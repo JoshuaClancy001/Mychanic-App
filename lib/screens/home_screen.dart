@@ -28,7 +28,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
 
-    // Industry standard: Always reload from local DB when screen loads (same as Session History)
+    // Reload sessions from Supabase when screen loads
     // This ensures data is always fresh, especially after creating new sessions
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -57,7 +57,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _reloadData() async {
-    // Load sessions from local DB - providers will recalculate automatically
+    // Load sessions from Supabase
     await ref.read(sessionHistoryProvider.notifier).loadSessions();
   }
 

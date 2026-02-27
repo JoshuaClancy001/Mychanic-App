@@ -1,10 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/diagnostic_session.dart';
 import '../models/enums.dart';
-import '../services/database_service.dart';
 import '../services/supabase_service.dart';
-import '../services/sync_service.dart';
-import 'database_provider.dart';
 
 /// State for session history management
 class SessionHistoryState {
@@ -116,32 +113,32 @@ extension SessionFilterExtension on SessionFilter {
   }
 }
 
-/// Session history notifier
+/// Session history notifier - Supabase-only (no local SQLite)
 class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
-  final DatabaseService _databaseService;
   final SupabaseService _supabaseService;
-  final SyncService _syncService;
 
-  SessionHistoryNotifier(
-    this._databaseService,
-    this._supabaseService,
-    this._syncService,
-  ) : super(const SessionHistoryState());
+  SessionHistoryNotifier(this._supabaseService)
+    : super(const SessionHistoryState());
 
-  /// Industry standard: Load sessions from LOCAL database ONLY (fast, no network calls)
-  /// This is called on every screen navigation and should be instant
-  /// Use refreshSessions() for background sync from Supabase
+  /// Load sessions from Supabase
   Future<void> loadSessions() async {
-    // Industry standard: Don't show loading if we already have data (prevents flash)
+    // Don't show loading if we already have data (prevents flash)
     final shouldShowLoading = state.sessions.isEmpty;
     if (shouldShowLoading) {
       state = state.copyWith(isLoading: true, errorMessage: null);
     }
 
     try {
-      // ALWAYS load from local DB (instant, no network call)
-      final sessions = await _databaseService.getAllSessions();
+      if (!SupabaseService.isAvailable) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage:
+              'No internet connection. Please connect to use Mychanic.',
+        );
+        return;
+      }
 
+      final sessions = await _supabaseService.downloadSessions();
       state = state.copyWith(sessions: sessions, isLoading: false);
     } catch (e) {
       state = state.copyWith(
@@ -151,85 +148,30 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
     }
   }
 
-  /// Industry standard: Background sync from Supabase (manual refresh or app startup)
-  /// Downloads from cloud, MERGES with local data (doesn't overwrite), updates UI
-  /// This is the ONLY method that should call Supabase downloadSessions()
+  /// Refresh sessions from Supabase (pull-to-refresh)
   Future<void> refreshSessions() async {
     state = state.copyWith(isLoading: true, errorMessage: null);
 
     try {
-      // Try to sync from Supabase
-      if (SupabaseService.isAvailable) {
-        try {
-          // Download latest sessions from Supabase
-          final supabaseSessions = await _supabaseService.downloadSessions();
-
-          // Industry standard: MERGE strategy (don't overwrite local changes)
-          // 1. Get current local sessions
-          final localSessions = await _databaseService.getAllSessions();
-
-          // 2. Merge: Supabase sessions take precedence for synced data
-          //    But keep local-only sessions that haven't been synced yet
-          final Map<String, DiagnosticSession> mergedMap = {};
-
-          // Add local sessions first (as base)
-          for (final session in localSessions) {
-            mergedMap[session.id] = session;
-          }
-
-          // Overlay Supabase sessions (these are newer/canonical)
-          for (final session in supabaseSessions) {
-            mergedMap[session.id] = session.copyWith(
-              syncStatus: SyncStatus.synced,
-            );
-            // Save to local DB
-            await _databaseService.upsertSession(
-              session.copyWith(syncStatus: SyncStatus.synced),
-            );
-          }
-
-          // Convert back to list, sorted by date
-          final mergedSessions = mergedMap.values.toList()
-            ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-
-          state = state.copyWith(
-            sessions: mergedSessions,
-            isLoading: false,
-            errorMessage: null,
-          );
-        } catch (supabaseError) {
-          // If Supabase fails, just load from local DB (don't show error)
-          final sessions = await _databaseService.getAllSessions();
-          state = state.copyWith(
-            sessions: sessions,
-            isLoading: false,
-            errorMessage: null, // Don't show error - offline is OK
-          );
-        }
-      } else {
-        // No Supabase, just load from local DB
-        final sessions = await _databaseService.getAllSessions();
+      if (!SupabaseService.isAvailable) {
         state = state.copyWith(
-          sessions: sessions,
           isLoading: false,
-          errorMessage: null,
+          errorMessage: 'No internet connection.',
         );
+        return;
       }
+
+      final sessions = await _supabaseService.downloadSessions();
+      state = state.copyWith(
+        sessions: sessions,
+        isLoading: false,
+        errorMessage: null,
+      );
     } catch (e) {
-      // Even on error, try to load from local DB
-      try {
-        final sessions = await _databaseService.getAllSessions();
-        state = state.copyWith(
-          sessions: sessions,
-          isLoading: false,
-          errorMessage: 'Sync failed, showing local data',
-        );
-      } catch (localError) {
-        state = state.copyWith(
-          isLoading: false,
-          errorMessage: 'Failed to load sessions: $localError',
-        );
-      }
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: 'Failed to refresh sessions: $e',
+      );
     }
   }
 
@@ -279,31 +221,24 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
     state = state.copyWith(filter: filter);
   }
 
-  /// Delete a session - Industry standard: Delete from both local and cloud storage
+  /// Delete a session from Supabase
   Future<bool> deleteSession(String sessionId) async {
     try {
-      // Find session before deleting to get supabaseId
-      final session = state.sessions.firstWhere(
-        (s) => s.id == sessionId,
-        orElse: () => throw Exception('Session not found'),
-      );
+      if (!SupabaseService.isAvailable) {
+        state = state.copyWith(errorMessage: 'No internet connection');
+        return false;
+      }
 
-      // Delete from local database
-      final deletedCount = await _databaseService.deleteSession(sessionId);
+      // Delete from Supabase
+      final deleted = await _supabaseService.deleteSession(sessionId);
 
-      if (deletedCount > 0) {
-        // Delete from Supabase if session is synced
-        if (session.supabaseId != null && SupabaseService.isAvailable) {
-          await _supabaseService.deleteSession(session.supabaseId!);
-        }
-
+      if (deleted) {
         // Remove from local state
         final updatedSessions = state.sessions
             .where((s) => s.id != sessionId)
             .toList();
 
         state = state.copyWith(sessions: updatedSessions);
-
         return true;
       }
       return false;
@@ -313,41 +248,27 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
     }
   }
 
-  /// Industry standard: Optimistic update (update UI immediately, sync in background)
-  /// Saves to local DB first, updates state, then syncs to Supabase asynchronously
+  /// Save session to Supabase with optimistic UI update
   Future<bool> saveSession(DiagnosticSession session) async {
     try {
-      // 1. Save to local database FIRST (source of truth for UI)
-      await _databaseService.upsertSession(session);
-
-      // 2. Optimistic update: Update state immediately (don't wait for Supabase)
+      // 1. Optimistic update: Update state immediately
       final existingIndex = state.sessions.indexWhere(
         (s) => s.id == session.id,
       );
       List<DiagnosticSession> updatedSessions;
 
       if (existingIndex >= 0) {
-        // Update existing session
         updatedSessions = List.from(state.sessions);
         updatedSessions[existingIndex] = session;
       } else {
-        // Add new session at the beginning (most recent first)
         updatedSessions = [session, ...state.sessions];
       }
 
       state = state.copyWith(sessions: updatedSessions);
 
-      // 3. Background sync to Supabase (async, don't wait)
+      // 2. Save to Supabase
       if (SupabaseService.isAvailable) {
-        _syncService.syncPendingData().catchError((e) {
-          // Silently fail - will retry later
-          return SyncResult(
-            success: false,
-            message: 'Sync failed: $e',
-            syncedCount: 0,
-            totalCount: 0,
-          );
-        });
+        await _supabaseService.uploadSession(session);
       }
 
       return true;
@@ -357,18 +278,9 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
     }
   }
 
-  /// Industry standard: Initialize on app startup
-  /// Loads from local DB (instant), then syncs from Supabase in background
+  /// Initialize on app startup - loads from Supabase
   Future<void> initialize() async {
-    // 1. Load from local DB immediately (instant UI)
     await loadSessions();
-
-    // 2. Sync from Supabase in background (don't wait)
-    if (SupabaseService.isAvailable) {
-      refreshSessions().catchError((e) {
-        // Silently fail - user already has local data
-      });
-    }
   }
 
   /// Get session by ID
@@ -404,15 +316,9 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
 /// Provider for session history
 final sessionHistoryProvider =
     StateNotifierProvider<SessionHistoryNotifier, SessionHistoryState>((ref) {
-      final databaseService = ref.watch(databaseServiceProvider);
       final supabaseService = SupabaseService();
-      final syncService = SyncService();
 
-      return SessionHistoryNotifier(
-        databaseService,
-        supabaseService,
-        syncService,
-      );
+      return SessionHistoryNotifier(supabaseService);
     });
 
 /// Convenience providers

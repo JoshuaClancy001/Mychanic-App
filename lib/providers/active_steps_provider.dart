@@ -1,18 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/step_selection_state.dart';
 import '../models/diagnostic_step.dart';
-import '../models/diagnostic_session.dart';
 import '../models/enums.dart';
-import '../services/database_service.dart';
-import 'database_provider.dart';
 
 class ActiveStepsNotifier extends StateNotifier<DiagnosticStepSelections> {
   final Ref ref;
-  
+
   ActiveStepsNotifier(this.ref) : super(DiagnosticStepSelections.empty(''));
 
   /// Initialize step selections for a new diagnostic session
-  void initializeSession(String sessionId, List<DiagnosticStep> diagnosticSteps) {
+  void initializeSession(
+    String sessionId,
+    List<DiagnosticStep> diagnosticSteps,
+  ) {
     final stepSelections = diagnosticSteps.map((step) {
       // Restore the actual status from the diagnostic step
       StepSelectionStatus selectionStatus;
@@ -30,12 +30,13 @@ class ActiveStepsNotifier extends StateNotifier<DiagnosticStepSelections> {
         default:
           selectionStatus = StepSelectionStatus.available;
       }
-      
+
       return StepSelectionState(
         stepId: step.id,
         stepTitle: step.title,
         status: selectionStatus,
-        completedAt: step.updatedAt ?? (step.isCompleted ? step.createdAt : null),
+        completedAt:
+            step.updatedAt ?? (step.isCompleted ? step.createdAt : null),
         notes: step.notes,
       );
     }).toList();
@@ -52,16 +53,15 @@ class ActiveStepsNotifier extends StateNotifier<DiagnosticStepSelections> {
     // Merge saved selections with current state
     final updatedSteps = state.steps.map((currentStep) {
       // Find matching saved selection
-      final savedSelection = savedSelections.where((s) => s.stepId == currentStep.stepId).firstOrNull;
-      
+      final savedSelection = savedSelections
+          .where((s) => s.stepId == currentStep.stepId)
+          .firstOrNull;
+
       // If we have a saved selection for this step, use it; otherwise keep current
       return savedSelection ?? currentStep;
     }).toList();
-    
-    state = state.copyWith(
-      steps: updatedSteps,
-      lastUpdated: DateTime.now(),
-    );
+
+    state = state.copyWith(steps: updatedSteps, lastUpdated: DateTime.now());
   }
 
   /// Select a step for testing
@@ -77,11 +77,11 @@ class ActiveStepsNotifier extends StateNotifier<DiagnosticStepSelections> {
     );
 
     state = state.updateStep(selectedStep);
-    
+
     // Update session with current step selections
     await _updateSessionStepSelections();
   }
-  
+
   /// Update the session's step selections (all active, completed, failed steps)
   /// NOTE: Step selections are now tracked separately in Supabase step_ratings table
   /// This method is kept for local state tracking but no longer saves to session model
@@ -111,10 +111,10 @@ class ActiveStepsNotifier extends StateNotifier<DiagnosticStepSelections> {
     );
 
     state = state.updateStep(deselectedStep);
-    
+
     // Update the actual diagnostic step in the database
     await _updateStepInDatabase(stepId, StepStatus.pending, null);
-    
+
     // Update session with new step selections
     await _updateSessionStepSelections();
   }
@@ -131,10 +131,10 @@ class ActiveStepsNotifier extends StateNotifier<DiagnosticStepSelections> {
     );
 
     state = state.updateStep(completedStep);
-    
+
     // Update the actual diagnostic step in the database
     await _updateStepInDatabase(stepId, StepStatus.passed, notes);
-    
+
     // Update session with new step selections
     await _updateSessionStepSelections();
   }
@@ -151,10 +151,10 @@ class ActiveStepsNotifier extends StateNotifier<DiagnosticStepSelections> {
     );
 
     state = state.updateStep(failedStep);
-    
+
     // Update the actual diagnostic step in the database
     await _updateStepInDatabase(stepId, StepStatus.failed, notes);
-    
+
     // Update session with new step selections
     await _updateSessionStepSelections();
   }
@@ -171,10 +171,10 @@ class ActiveStepsNotifier extends StateNotifier<DiagnosticStepSelections> {
     );
 
     state = state.updateStep(skippedStep);
-    
+
     // Update the actual diagnostic step in the database
     await _updateStepInDatabase(stepId, StepStatus.skipped, notes);
-    
+
     // Update session with new step selections
     await _updateSessionStepSelections();
   }
@@ -186,7 +186,7 @@ class ActiveStepsNotifier extends StateNotifier<DiagnosticStepSelections> {
 
     final updatedStep = currentStep.copyWith(notes: notes);
     state = state.updateStep(updatedStep);
-    
+
     // Update session with new step selections
     await _updateSessionStepSelections();
   }
@@ -207,11 +207,8 @@ class ActiveStepsNotifier extends StateNotifier<DiagnosticStepSelections> {
       return step;
     }).toList();
 
-    state = state.copyWith(
-      steps: resetSteps,
-      lastUpdated: DateTime.now(),
-    );
-    
+    state = state.copyWith(steps: resetSteps, lastUpdated: DateTime.now());
+
     // Update session with new step selections
     await _updateSessionStepSelections();
   }
@@ -236,7 +233,7 @@ class ActiveStepsNotifier extends StateNotifier<DiagnosticStepSelections> {
   /// Get formatted context for AI about active steps
   Map<String, dynamic> getActiveStepsContext() {
     final activeSteps = state.activeSteps;
-    
+
     if (activeSteps.isEmpty) {
       return {
         'has_active_steps': false,
@@ -249,14 +246,18 @@ class ActiveStepsNotifier extends StateNotifier<DiagnosticStepSelections> {
     return {
       'has_active_steps': true,
       'active_steps_count': activeSteps.length,
-      'active_steps': activeSteps.map((step) => {
-        'step_id': step.stepId,
-        'step_title': step.stepTitle,
-        'status': step.status.displayName,
-        'duration': step.formattedDuration,
-        'selected_at': step.selectedAt?.toIso8601String(),
-        'notes': step.notes,
-      }).toList(),
+      'active_steps': activeSteps
+          .map(
+            (step) => {
+              'step_id': step.stepId,
+              'step_title': step.stepTitle,
+              'status': step.status.displayName,
+              'duration': step.formattedDuration,
+              'selected_at': step.selectedAt?.toIso8601String(),
+              'notes': step.notes,
+            },
+          )
+          .toList(),
       'context_message': activeSteps.length == 1
           ? 'User is currently testing: ${activeSteps.first.stepTitle}'
           : 'User is currently testing ${activeSteps.length} steps: ${activeSteps.map((s) => s.stepTitle).join(", ")}',
@@ -270,7 +271,7 @@ class ActiveStepsNotifier extends StateNotifier<DiagnosticStepSelections> {
       'active_steps': state.activeCount,
       'completed_steps': state.completedCount,
       'available_steps': state.availableSteps.length,
-      'completion_percentage': state.totalCount > 0 
+      'completion_percentage': state.totalCount > 0
           ? (state.completedCount / state.totalCount * 100).round()
           : 0,
       'has_active_work': state.hasActiveSteps,
@@ -288,50 +289,23 @@ class ActiveStepsNotifier extends StateNotifier<DiagnosticStepSelections> {
       return duration != null && duration > maxDuration;
     }).toList();
   }
-  
-  /// Update a step's status in the database
-  Future<void> _updateStepInDatabase(String stepId, StepStatus newStatus, String? notes) async {
-    if (state.sessionId.isEmpty) return;
-    
-    try {
-      final databaseService = ref.read(databaseServiceProvider);
-      
-      // Get the current session from database
-      final sessions = await databaseService.getAllSessions();
-      final session = sessions.firstWhere(
-        (s) => s.id == state.sessionId,
-        orElse: () => throw Exception('Session not found'),
-      );
-      
-      // Update the specific step in the steps list
-      final updatedSteps = session.steps.map((step) {
-        if (step.id == stepId) {
-          return step.copyWith(
-            status: newStatus,
-            notes: notes,
-            updatedAt: DateTime.now(),
-          );
-        }
-        return step;
-      }).toList();
-      
-      // Save the updated session back to database
-      final updatedSession = session.copyWith(
-        steps: updatedSteps,
-        updatedAt: DateTime.now(),
-      );
-      
-      await databaseService.upsertSession(updatedSession);
-    } catch (e) {
-      // Error updating step
-    }
+
+  /// Update a step's status - tracked in memory, persisted when session is saved to Supabase
+  Future<void> _updateStepInDatabase(
+    String stepId,
+    StepStatus newStatus,
+    String? notes,
+  ) async {
+    // Step status is tracked in-memory and persisted when session is saved to Supabase
+    return;
   }
 }
 
 // Provider instances
-final activeStepsProvider = StateNotifierProvider<ActiveStepsNotifier, DiagnosticStepSelections>((ref) {
-  return ActiveStepsNotifier(ref);
-});
+final activeStepsProvider =
+    StateNotifierProvider<ActiveStepsNotifier, DiagnosticStepSelections>((ref) {
+      return ActiveStepsNotifier(ref);
+    });
 
 // Convenience providers for specific data
 final activeStepsListProvider = Provider<List<StepSelectionState>>((ref) {
@@ -359,9 +333,11 @@ final activeStepsContextProvider = Provider<Map<String, dynamic>>((ref) {
 });
 
 // Provider for getting a specific step's state
-final stepSelectionStateProvider = Provider.family<StepSelectionState?, String>((ref, stepId) {
-  return ref.watch(activeStepsProvider).getStep(stepId);
-});
+final stepSelectionStateProvider = Provider.family<StepSelectionState?, String>(
+  (ref, stepId) {
+    return ref.watch(activeStepsProvider).getStep(stepId);
+  },
+);
 
 // Provider for checking if a specific step is active
 final isStepActiveProvider = Provider.family<bool, String>((ref, stepId) {

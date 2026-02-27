@@ -7,7 +7,6 @@ import '../models/vehicle.dart';
 import '../services/openai_service.dart';
 import '../services/conversation_tracker.dart';
 import '../services/chat_service.dart';
-import '../providers/database_provider.dart';
 import '../services/supabase_service.dart';
 
 /// State for the diagnostic stepper with integrated chat
@@ -70,28 +69,29 @@ class StepperChatState {
     );
   }
 
-  DiagnosticStep? get currentStep => 
+  DiagnosticStep? get currentStep =>
       currentStepIndex < steps.length ? steps[currentStepIndex] : null;
 
   bool get canGoNext => currentStepIndex < steps.length - 1;
   bool get canGoPrevious => currentStepIndex > 0;
   bool get isLastStep => currentStepIndex >= steps.length - 1;
-  bool get hasUnreadMessages => currentChatThread?.messages
-      .where((msg) => !msg.isUser && (msg.metadata?['read'] != true))
-      .isNotEmpty ?? false;
+  bool get hasUnreadMessages =>
+      currentChatThread?.messages
+          .where((msg) => !msg.isUser && (msg.metadata?['read'] != true))
+          .isNotEmpty ??
+      false;
 
-  int get completedStepsCount => 
-      steps.where((step) => step.isCompleted).length;
-  
-  double get progressPercentage => 
+  int get completedStepsCount => steps.where((step) => step.isCompleted).length;
+
+  double get progressPercentage =>
       steps.isEmpty ? 0.0 : completedStepsCount / steps.length;
 
-  List<ChatMessage> get currentStepMessages => 
+  List<ChatMessage> get currentStepMessages =>
       currentStep != null && stepChatThreads.containsKey(currentStep!.id)
-          ? stepChatThreads[currentStep!.id]!.messages
-          : [];
+      ? stepChatThreads[currentStep!.id]!.messages
+      : [];
 
-  String? get currentStepNotes => 
+  String? get currentStepNotes =>
       currentStep != null ? stepNotes[currentStep!.id] : null;
 }
 
@@ -102,16 +102,22 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
   final Ref? _ref;
 
   // Constructor for real OpenAI integration
-  StepperChatNotifier._withChatService(this._chatService, String sessionId, {Ref? ref})
-      : _simpleChatService = null,
-        _ref = ref,
-        super(StepperChatState(steps: [], sessionId: sessionId));
+  StepperChatNotifier._withChatService(
+    this._chatService,
+    String sessionId, {
+    Ref? ref,
+  }) : _simpleChatService = null,
+       _ref = ref,
+       super(StepperChatState(steps: [], sessionId: sessionId));
 
   // Constructor for mock service (fallback)
-  StepperChatNotifier._withSimpleService(this._simpleChatService, String sessionId, {Ref? ref})
-      : _chatService = null,
-        _ref = ref,
-        super(StepperChatState(steps: [], sessionId: sessionId));
+  StepperChatNotifier._withSimpleService(
+    this._simpleChatService,
+    String sessionId, {
+    Ref? ref,
+  }) : _chatService = null,
+       _ref = ref,
+       super(StepperChatState(steps: [], sessionId: sessionId));
 
   /// Initialize the stepper with diagnostic steps and context
   void initializeSteps({
@@ -138,7 +144,7 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
   void goToStep(int stepIndex) {
     if (stepIndex >= 0 && stepIndex < state.steps.length) {
       state = state.copyWith(currentStepIndex: stepIndex);
-      
+
       // Initialize chat for this step if not already done
       final step = state.steps[stepIndex];
       if (!state.stepChatThreads.containsKey(step.id)) {
@@ -165,16 +171,13 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
   void updateStepStatus(String stepId, StepStatus status) async {
     final updatedSteps = state.steps.map((step) {
       if (step.id == stepId) {
-        return step.copyWith(
-          status: status,
-          updatedAt: DateTime.now(),
-        );
+        return step.copyWith(status: status, updatedAt: DateTime.now());
       }
       return step;
     }).toList();
 
     state = state.copyWith(steps: updatedSteps);
-    
+
     // Update step status in database
     await _updateStepInDatabase(stepId, status, null);
 
@@ -184,7 +187,7 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
     }
 
     // Auto-advance to next step if passed or skipped
-    if ((status == StepStatus.passed || status == StepStatus.skipped) && 
+    if ((status == StepStatus.passed || status == StepStatus.skipped) &&
         state.canGoNext) {
       Future.delayed(const Duration(milliseconds: 500), () {
         goToNextStep();
@@ -196,23 +199,17 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
   void updateStepNotes(String stepId, String notes) async {
     final updatedNotes = Map<String, String>.from(state.stepNotes);
     updatedNotes[stepId] = notes;
-    
+
     // Also update the step model
     final updatedSteps = state.steps.map((step) {
       if (step.id == stepId) {
-        return step.copyWith(
-          notes: notes,
-          updatedAt: DateTime.now(),
-        );
+        return step.copyWith(notes: notes, updatedAt: DateTime.now());
       }
       return step;
     }).toList();
 
-    state = state.copyWith(
-      stepNotes: updatedNotes,
-      steps: updatedSteps,
-    );
-    
+    state = state.copyWith(stepNotes: updatedNotes, steps: updatedSteps);
+
     // Update notes in database
     final step = state.steps.firstWhere((s) => s.id == stepId);
     await _updateStepInDatabase(stepId, step.status, notes);
@@ -224,7 +221,8 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
   }
 
   /// Send message in current step context
-  Future<void> sendStepMessage(String message, {
+  Future<void> sendStepMessage(
+    String message, {
     ChatMessageType type = ChatMessageType.text,
     String? referencedStepId,
   }) async {
@@ -234,7 +232,8 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
 
     try {
       final currentStepId = state.currentStep!.id;
-      ChatThread thread = state.stepChatThreads[currentStepId] ?? 
+      ChatThread thread =
+          state.stepChatThreads[currentStepId] ??
           ChatThread.empty(state.sessionId);
 
       // Add user message
@@ -249,13 +248,15 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
       thread = thread.addMessage(userMessage);
 
       // Update state with user message
-      final updatedThreads = Map<String, ChatThread>.from(state.stepChatThreads);
+      final updatedThreads = Map<String, ChatThread>.from(
+        state.stepChatThreads,
+      );
       updatedThreads[currentStepId] = thread;
       state = state.copyWith(stepChatThreads: updatedThreads);
 
       // Send to AI service (real or mock)
       String aiResponseContent;
-      
+
       if (_chatService != null) {
         // Use real ChatService for production AI integration
         try {
@@ -269,7 +270,7 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
               initialSteps: state.steps,
             );
           }
-          
+
           final aiMessage = await _chatService!.sendMessage(
             content: message,
             type: type,
@@ -277,14 +278,16 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
           );
           aiResponseContent = aiMessage.content;
         } catch (e) {
-          aiResponseContent = 'Sorry, I encountered an error processing your request: ${e.toString()}';
+          aiResponseContent =
+              'Sorry, I encountered an error processing your request: ${e.toString()}';
         }
       } else {
         // Fallback to simple chat service
-        aiResponseContent = await _simpleChatService?.sendMessage(message, currentStepId) ?? 
+        aiResponseContent =
+            await _simpleChatService?.sendMessage(message, currentStepId) ??
             'AI service not available';
       }
-      
+
       final aiMessage = ChatMessage(
         id: const Uuid().v4(),
         content: aiResponseContent,
@@ -298,18 +301,14 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
       // Update with AI response
       final finalThreads = Map<String, ChatThread>.from(state.stepChatThreads);
       finalThreads[currentStepId] = updatedThread;
-      
+
       state = state.copyWith(
         stepChatThreads: finalThreads,
         currentChatThread: updatedThread,
         isChatLoading: false,
       );
-
     } catch (e) {
-      state = state.copyWith(
-        isChatLoading: false,
-        errorMessage: e.toString(),
-      );
+      state = state.copyWith(isChatLoading: false, errorMessage: e.toString());
     }
   }
 
@@ -325,9 +324,10 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
     // Add system message for step context
     final systemMessage = ChatMessage(
       id: const Uuid().v4(),
-      content: 'Starting step ${step.index + 1}: ${step.title}. '
-               'I\'m here to help you with this diagnostic step. '
-               'Ask me anything about the procedure, tools, or troubleshooting.',
+      content:
+          'Starting step ${step.index + 1}: ${step.title}. '
+          'I\'m here to help you with this diagnostic step. '
+          'Ask me anything about the procedure, tools, or troubleshooting.',
       isUser: false,
       timestamp: DateTime.now(),
       type: ChatMessageType.systemMessage,
@@ -349,13 +349,16 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
     String message;
     switch (status) {
       case StepStatus.passed:
-        message = 'Great! I completed this step successfully. What should I focus on for the next step?';
+        message =
+            'Great! I completed this step successfully. What should I focus on for the next step?';
         break;
       case StepStatus.failed:
-        message = 'This step didn\'t work as expected. Can you help me troubleshoot what might have gone wrong?';
+        message =
+            'This step didn\'t work as expected. Can you help me troubleshoot what might have gone wrong?';
         break;
       case StepStatus.skipped:
-        message = 'I\'m skipping this step for now. Should I be aware of anything for the remaining steps?';
+        message =
+            'I\'m skipping this step for now. Should I be aware of anything for the remaining steps?';
         break;
       default:
         return;
@@ -394,23 +397,25 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
 
   /// Mark chat messages as read
   void markMessagesAsRead() {
-    if (state.currentStep == null || !state.stepChatThreads.containsKey(state.currentStep!.id)) {
+    if (state.currentStep == null ||
+        !state.stepChatThreads.containsKey(state.currentStep!.id)) {
       return;
     }
 
     final currentStepId = state.currentStep!.id;
     final thread = state.stepChatThreads[currentStepId]!;
-    
+
     final updatedMessages = thread.messages.map((msg) {
       if (!msg.isUser && msg.metadata?['read'] != true) {
-        return msg.copyWith(
-          metadata: {...?msg.metadata, 'read': true},
-        );
+        return msg.copyWith(metadata: {...?msg.metadata, 'read': true});
       }
       return msg;
     }).toList();
 
-    final updatedThread = ChatThread.fromMessages(thread.sessionId, updatedMessages);
+    final updatedThread = ChatThread.fromMessages(
+      thread.sessionId,
+      updatedMessages,
+    );
 
     final updatedThreads = Map<String, ChatThread>.from(state.stepChatThreads);
     updatedThreads[currentStepId] = updatedThread;
@@ -424,14 +429,16 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
     final vehicle = state.vehicle;
     final dtcCodes = state.dtcCodes;
     final symptoms = state.symptoms;
-    
+
     final context = StringBuffer();
-    
+
     // Vehicle context
     if (vehicle != null) {
-      context.writeln('Vehicle: ${vehicle.year} ${vehicle.make} ${vehicle.model} (VIN: ${vehicle.vin})');
+      context.writeln(
+        'Vehicle: ${vehicle.year} ${vehicle.make} ${vehicle.model} (VIN: ${vehicle.vin})',
+      );
     }
-    
+
     // Diagnostic context
     if (dtcCodes.isNotEmpty) {
       context.writeln('DTC Codes: ${dtcCodes.join(', ')}');
@@ -439,7 +446,7 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
     if (symptoms.isNotEmpty) {
       context.writeln('Symptoms: $symptoms');
     }
-    
+
     // Current step context
     context.writeln('\nCurrent Diagnostic Step (${currentStep.index + 1}):');
     context.writeln('Title: ${currentStep.title}');
@@ -453,12 +460,14 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
     if (currentStep.safetyNote != null) {
       context.writeln('Safety Note: ${currentStep.safetyNote}');
     }
-    
+
     // Step progress context
     final completedSteps = state.steps.where((s) => s.isCompleted).length;
     final totalSteps = state.steps.length;
-    context.writeln('\nProgress: Step ${currentStep.index + 1} of $totalSteps ($completedSteps completed)');
-    
+    context.writeln(
+      '\nProgress: Step ${currentStep.index + 1} of $totalSteps ($completedSteps completed)',
+    );
+
     // Previous step context (if any)
     if (currentStep.index > 0) {
       final previousStep = state.steps[currentStep.index - 1];
@@ -467,74 +476,61 @@ class StepperChatNotifier extends StateNotifier<StepperChatState> {
         context.writeln('Previous Step Notes: ${previousStep.notes}');
       }
     }
-    
+
     // Current step notes (if any)
     final currentNotes = state.stepNotes[stepId];
     if (currentNotes != null && currentNotes.isNotEmpty) {
       context.writeln('Current Step Notes: $currentNotes');
     }
-    
+
     // Conversation history (last 3 messages for context)
     final thread = state.stepChatThreads[stepId];
     if (thread != null && thread.messages.isNotEmpty) {
       context.writeln('\nRecent conversation:');
-      final recentMessages = thread.messages.where((m) => !m.isLoading).toList();
-      final lastMessages = recentMessages.length > 6 ? recentMessages.sublist(recentMessages.length - 6) : recentMessages;
+      final recentMessages = thread.messages
+          .where((m) => !m.isLoading)
+          .toList();
+      final lastMessages = recentMessages.length > 6
+          ? recentMessages.sublist(recentMessages.length - 6)
+          : recentMessages;
       for (final msg in lastMessages) {
         context.writeln('${msg.isUser ? 'User' : 'Assistant'}: ${msg.content}');
       }
     }
-    
+
     // User's current question
     context.writeln('\nUser Question: $userMessage');
-    
+
     // Instructions
     context.writeln('\nInstructions:');
-    context.writeln('You are an expert automotive diagnostic assistant helping with step-by-step vehicle diagnosis.');
-    context.writeln('Provide specific, actionable advice based on the current diagnostic step context.');
-    context.writeln('Keep responses concise but informative. Focus on practical guidance.');
-    context.writeln('If the user needs help with tools, safety, or alternatives, provide detailed assistance.');
-    context.writeln('Reference the specific step and vehicle information when relevant.');
-    
+    context.writeln(
+      'You are an expert automotive diagnostic assistant helping with step-by-step vehicle diagnosis.',
+    );
+    context.writeln(
+      'Provide specific, actionable advice based on the current diagnostic step context.',
+    );
+    context.writeln(
+      'Keep responses concise but informative. Focus on practical guidance.',
+    );
+    context.writeln(
+      'If the user needs help with tools, safety, or alternatives, provide detailed assistance.',
+    );
+    context.writeln(
+      'Reference the specific step and vehicle information when relevant.',
+    );
+
     return context.toString();
   }
-  
-  /// Update a step's status in the database
-  Future<void> _updateStepInDatabase(String stepId, StepStatus newStatus, String? notes) async {
-    if (_ref == null || state.sessionId.isEmpty) return;
-    
-    try {
-      final databaseService = _ref!.read(databaseServiceProvider);
-      
-      // Get the current session from database
-      final sessions = await databaseService.getAllSessions();
-      final session = sessions.firstWhere(
-        (s) => s.id == state.sessionId,
-        orElse: () => throw Exception('Session not found'),
-      );
-      
-      // Update the specific step in the steps list
-      final updatedSteps = session.steps.map((step) {
-        if (step.id == stepId) {
-          return step.copyWith(
-            status: newStatus,
-            notes: notes ?? step.notes,
-            updatedAt: DateTime.now(),
-          );
-        }
-        return step;
-      }).toList();
-      
-      // Save the updated session back to database
-      final updatedSession = session.copyWith(
-        steps: updatedSteps,
-        updatedAt: DateTime.now(),
-      );
-      
-      await databaseService.upsertSession(updatedSession);
-    } catch (e) {
-      // Error updating step
-    }
+
+  /// Update a step's status - tracked in memory, persisted when session is saved
+  Future<void> _updateStepInDatabase(
+    String stepId,
+    StepStatus newStatus,
+    String? notes,
+  ) async {
+    // Step status is tracked in-memory via state.steps and persisted
+    // when the session is saved to Supabase via saveSession() in chat_screen
+    return;
   }
 }
 
@@ -558,7 +554,7 @@ class _SimpleStepperChatService {
   Future<String> sendMessage(String message, String stepId) async {
     // Simulate API delay
     await Future.delayed(const Duration(milliseconds: 1500));
-    
+
     // Simple mock responses based on message type
     if (message.toLowerCase().contains('help')) {
       return 'I\'m here to help! For this step, make sure to follow safety precautions and take your time. What specific issue are you encountering?';
@@ -573,33 +569,39 @@ class _SimpleStepperChatService {
 }
 
 /// Provider for stepper chat functionality
-final stepperChatProvider = StateNotifierProvider.family<StepperChatNotifier, StepperChatState, String>(
-  (ref, sessionId) {
-    try {
-      // Try to use real OpenAI integration
-      final databaseService = ref.watch(databaseServiceProvider);
-      final supabaseService = SupabaseService();
-      
-      final conversationTracker = ConversationTracker(
-        localDb: databaseService,
-        cloudDb: supabaseService,
-      );
-      
-      final openAIService = OpenAIService(
-        conversationTracker: conversationTracker,
-      );
-      
-      final chatService = ChatService(
-        openAIService: openAIService,
-        conversationTracker: conversationTracker,
-      );
-      
-      return StepperChatNotifier._withChatService(chatService, sessionId, ref: ref);
-    } catch (e) {
-      // Fallback to mock service if real services aren't available
-          // Falling back to mock chat service
-      final simpleChatService = _SimpleStepperChatService();
-      return StepperChatNotifier._withSimpleService(simpleChatService, sessionId, ref: ref);
-    }
-  },
-);
+final stepperChatProvider =
+    StateNotifierProvider.family<StepperChatNotifier, StepperChatState, String>(
+      (ref, sessionId) {
+        try {
+          // Try to use real OpenAI integration
+          final supabaseService = SupabaseService();
+
+          final conversationTracker = ConversationTracker(
+            cloudDb: supabaseService,
+          );
+
+          final openAIService = OpenAIService(
+            conversationTracker: conversationTracker,
+          );
+
+          final chatService = ChatService(
+            openAIService: openAIService,
+            conversationTracker: conversationTracker,
+          );
+
+          return StepperChatNotifier._withChatService(
+            chatService,
+            sessionId,
+            ref: ref,
+          );
+        } catch (e) {
+          // Fallback to mock service if real services aren't available
+          final simpleChatService = _SimpleStepperChatService();
+          return StepperChatNotifier._withSimpleService(
+            simpleChatService,
+            sessionId,
+            ref: ref,
+          );
+        }
+      },
+    );
