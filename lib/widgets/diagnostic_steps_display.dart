@@ -22,7 +22,7 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -30,10 +30,10 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
           _buildDtcExplanations(theme),
           const SizedBox(height: 24),
         ],
-        
+
         _buildStepsHeader(theme),
         const SizedBox(height: 16),
-        
+
         ...steps.asMap().entries.map((entry) {
           final index = entry.key;
           final step = entry.value;
@@ -74,9 +74,9 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 12),
-            
-            ...dtcExplanations!.map((explanation) =>
-              _buildDtcExplanationItem(theme, explanation),
+
+            ...dtcExplanations!.map(
+              (explanation) => _buildDtcExplanationItem(theme, explanation),
             ),
           ],
         ),
@@ -125,7 +125,10 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  backgroundColor: _getSeverityColor(theme, explanation.severity!),
+                  backgroundColor: _getSeverityColor(
+                    theme,
+                    explanation.severity!,
+                  ),
                   side: BorderSide.none,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   visualDensity: VisualDensity.compact,
@@ -134,14 +137,14 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 8),
-          
+
           Text(
             explanation.meaning,
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: FontWeight.w500,
             ),
           ),
-          
+
           if (explanation.commonCauses.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
@@ -152,8 +155,8 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 4),
-            ...explanation.commonCauses.map((cause) =>
-              Padding(
+            ...explanation.commonCauses.map(
+              (cause) => Padding(
                 padding: const EdgeInsets.only(left: 8, bottom: 2),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,7 +166,9 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
                       width: 4,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.6,
+                        ),
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -172,7 +177,9 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
                       child: Text(
                         cause,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.8,
+                          ),
                         ),
                       ),
                     ),
@@ -195,11 +202,7 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
             color: theme.colorScheme.primaryContainer,
             borderRadius: BorderRadius.circular(6),
           ),
-          child: Icon(
-            Icons.build,
-            size: 26,
-            color: theme.colorScheme.primary,
-          ),
+          child: Icon(Icons.build, size: 26, color: theme.colorScheme.primary),
         ),
         const SizedBox(width: 8),
         Text(
@@ -270,7 +273,9 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
                     PopupMenuButton<String>(
                       icon: Icon(
                         Icons.more_vert,
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.6,
+                        ),
                       ),
                       onSelected: (value) => _handleStepAction(step, value),
                       itemBuilder: (context) => [
@@ -280,7 +285,7 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
                             children: [
                               Icon(Icons.help_outline, size: 26),
                               SizedBox(width: 8),
-                              Text('Explain step'),
+                              Text(l10n.explainStep),
                             ],
                           ),
                         ),
@@ -290,7 +295,7 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
                             children: [
                               Icon(Icons.alt_route, size: 26),
                               SizedBox(width: 8),
-                              Text('Show alternatives'),
+                              Text(l10n.showAlternatives),
                             ],
                           ),
                         ),
@@ -300,7 +305,7 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
                             children: [
                               Icon(Icons.security, size: 26),
                               SizedBox(width: 8),
-                              Text('Safety tips'),
+                              Text(l10n.safetyTips),
                             ],
                           ),
                         ),
@@ -308,22 +313,22 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
                     ),
                 ],
               ),
-              
+
               const SizedBox(height: 12),
-              
+
               Text(
                 step.description,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  height: 1.4,
-                ),
+                style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
               ),
-              
+
               if (step.expectedResult != null) ...[
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.tertiaryContainer.withValues(alpha: 0.3),
+                    color: theme.colorScheme.tertiaryContainer.withValues(
+                      alpha: 0.3,
+                    ),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: theme.colorScheme.tertiary.withValues(alpha: 0.3),
@@ -364,12 +369,12 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
                   ),
                 ),
               ],
-              
+
               if (step.safetyNote != null) ...[
                 const SizedBox(height: 12),
                 _buildSafetyNote(theme, step.safetyNote!),
               ],
-              
+
               if (step.estimatedTime != null) ...[
                 const SizedBox(height: 12),
                 Row(
@@ -383,14 +388,16 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
                     Text(
                       'Estimated time: ${step.estimatedTime}',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.7,
+                        ),
                         fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
                 ),
               ],
-              
+
               if (showQuickActions) ...[
                 const SizedBox(height: 12),
                 _buildQuickActionButtons(theme, step),
@@ -418,11 +425,7 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.build,
-                size: 26,
-                color: theme.colorScheme.secondary,
-              ),
+              Icon(Icons.build, size: 26, color: theme.colorScheme.secondary),
               const SizedBox(width: 8),
               Text(
                 'Tools needed:',
@@ -437,22 +440,27 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
           Wrap(
             spacing: 6,
             runSpacing: 4,
-            children: tools.map((tool) =>
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.secondary.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  tool,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSecondaryContainer,
-                    fontSize: 11,
+            children: tools
+                .map(
+                  (tool) => Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.secondary.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      tool,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSecondaryContainer,
+                        fontSize: 11,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ).toList(),
+                )
+                .toList(),
           ),
         ],
       ),
@@ -473,11 +481,7 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.warning,
-            size: 26,
-            color: theme.colorScheme.error,
-          ),
+          Icon(Icons.warning, size: 26, color: theme.colorScheme.error),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -512,7 +516,7 @@ class DiagnosticStepsDisplay extends ConsumerWidget {
           child: OutlinedButton.icon(
             onPressed: () => onStepQuestion?.call(step),
             icon: const Icon(Icons.chat_bubble_outline, size: 26),
-            label: const Text('Ask about this step'),
+            label: Text(l10n.askAboutStep),
             style: OutlinedButton.styleFrom(
               visualDensity: VisualDensity.compact,
             ),

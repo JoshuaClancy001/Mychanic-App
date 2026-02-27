@@ -60,6 +60,7 @@ class _DiagnosticStepCardState extends State<DiagnosticStepCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
     return Card(
       elevation: 2,
@@ -71,26 +72,25 @@ class _DiagnosticStepCardState extends State<DiagnosticStepCard> {
           children: [
             // Step header
             _buildStepHeader(theme),
-            
+
             const SizedBox(height: 16),
-            
+
             // Step content
             _buildStepContent(theme),
-            
+
             const SizedBox(height: 20),
-            
+
             // Safety information only (tools removed for simplicity)
-            if (widget.step.safetyNote != null ||
-                widget.step.riskNote != null)
+            if (widget.step.safetyNote != null || widget.step.riskNote != null)
               _buildAdditionalInfo(theme),
-            
+
             const SizedBox(height: 20),
-            
+
             // Notes section
-            _buildNotesSection(theme),
-            
+            _buildNotesSection(theme, l10n),
+
             const SizedBox(height: 20),
-            
+
             // Action buttons
             StepActionButtons(
               currentStatus: widget.step.status,
@@ -108,7 +108,7 @@ class _DiagnosticStepCardState extends State<DiagnosticStepCard> {
   Widget _buildStepHeader(ThemeData theme) {
     Color statusColor = theme.colorScheme.onSurface.withValues(alpha: 0.6);
     IconData statusIcon = Icons.radio_button_unchecked;
-    
+
     switch (widget.step.status) {
       case StepStatus.passed:
         statusColor = AppTheme.successGreen;
@@ -150,9 +150,9 @@ class _DiagnosticStepCardState extends State<DiagnosticStepCard> {
             ),
           ),
         ),
-        
+
         const SizedBox(width: 16),
-        
+
         // Step title and status
         Expanded(
           child: Column(
@@ -178,12 +178,18 @@ class _DiagnosticStepCardState extends State<DiagnosticStepCard> {
                   ),
                   if (widget.step.estimatedTime != null) ...[
                     const SizedBox(width: 16),
-                    Icon(Icons.schedule, color: theme.colorScheme.onSurface.withValues(alpha: 0.6), size: 26),
+                    Icon(
+                      Icons.schedule,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                      size: 26,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       widget.step.estimatedTime!,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.6,
+                        ),
                       ),
                     ),
                   ],
@@ -203,11 +209,9 @@ class _DiagnosticStepCardState extends State<DiagnosticStepCard> {
         // Description
         Text(
           widget.step.description,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            height: 1.5,
-          ),
+          style: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
         ),
-        
+
         // Expected result
         if (widget.step.expectedResult != null) ...[
           const SizedBox(height: 12),
@@ -245,7 +249,9 @@ class _DiagnosticStepCardState extends State<DiagnosticStepCard> {
                       Text(
                         widget.step.expectedResult!,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.8,
+                          ),
                         ),
                       ),
                     ],
@@ -274,7 +280,7 @@ class _DiagnosticStepCardState extends State<DiagnosticStepCard> {
           ),
           const SizedBox(height: 12),
         ],
-        
+
         // Safety note
         if (widget.step.safetyNote != null) ...[
           _buildInfoSection(
@@ -288,7 +294,7 @@ class _DiagnosticStepCardState extends State<DiagnosticStepCard> {
           ),
           const SizedBox(height: 12),
         ],
-        
+
         // Risk note
         if (widget.step.riskNote != null) ...[
           _buildInfoSection(
@@ -317,10 +323,13 @@ class _DiagnosticStepCardState extends State<DiagnosticStepCard> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: backgroundColor ?? theme.colorScheme.surfaceVariant.withValues(alpha: 0.3),
+        color:
+            backgroundColor ??
+            theme.colorScheme.surfaceVariant.withValues(alpha: 0.3),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: borderColor ?? theme.colorScheme.outline.withValues(alpha: 0.2),
+          color:
+              borderColor ?? theme.colorScheme.outline.withValues(alpha: 0.2),
           width: 1,
         ),
       ),
@@ -355,7 +364,7 @@ class _DiagnosticStepCardState extends State<DiagnosticStepCard> {
     );
   }
 
-  Widget _buildNotesSection(ThemeData theme) {
+  Widget _buildNotesSection(ThemeData theme, AppLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -377,10 +386,8 @@ class _DiagnosticStepCardState extends State<DiagnosticStepCard> {
           controller: _notesController,
           maxLines: 3,
           decoration: InputDecoration(
-            hintText: 'Add your observations, measurements, or findings...',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
+            hintText: l10n.addObservationsHint,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
             contentPadding: const EdgeInsets.all(12),
           ),
           style: theme.textTheme.bodyMedium,

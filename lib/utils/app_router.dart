@@ -9,29 +9,32 @@ import '../screens/dtc_entry_screen.dart';
 import '../screens/diagnostic_stepper_screen.dart';
 import '../screens/diagnostic_summary_screen.dart';
 import '../screens/session_history_screen.dart';
+import '../screens/comprehensive_diagnosis_setup_screen.dart';
 import '../screens/auth/login_screen.dart';
+import '../l10n/app_localizations.dart';
 // import '../screens/auth/signup_screen.dart'; // Disabled - registration now handled via website
 // import '../screens/auth/email_verification_screen.dart'; // Disabled - keeping for potential future use
 import '../screens/auth/password_reset_otp_screen.dart';
 
 final goRouterProvider = Provider<GoRouter>((ref) {
   final authState = ref.watch(authProvider);
-  
+
   return GoRouter(
-    initialLocation: '/',
+    initialLocation: '/home',
     redirect: (context, state) {
       final isAuthenticated = authState.isAuthenticated;
       final isInitialized = authState.isInitialized;
       final isLoading = authState.isLoading;
-      
+
       // Wait for auth to initialize
       if (!isInitialized && isLoading) {
         return null;
       }
 
       // Allow auth routes without authentication
-      final isPublicRoute = state.matchedLocation.startsWith('/login') || 
-                           state.matchedLocation.startsWith('/password-reset-otp');
+      final isPublicRoute =
+          state.matchedLocation.startsWith('/login') ||
+          state.matchedLocation.startsWith('/password-reset-otp');
 
       // If not authenticated and trying to access protected route, go to login
       if (!isAuthenticated && !isPublicRoute) {
@@ -99,6 +102,11 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const DtcEntryScreen(),
       ),
       GoRoute(
+        path: '/diagnosis-setup',
+        name: 'diagnosis-setup',
+        builder: (context, state) => const ComprehensiveDiagnosisSetupScreen(),
+      ),
+      GoRoute(
         path: '/diagnostic-stepper',
         name: 'diagnostic-stepper',
         builder: (context, state) => const DiagnosticStepperScreen(),
@@ -114,33 +122,30 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const SessionHistoryScreen(),
       ),
     ],
-    errorBuilder: (context, state) => Scaffold(
-      appBar: AppBar(
-        title: const Text('Page Not Found'),
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(
-              Icons.error_outline,
-              size: 66,
-              color: Colors.red,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Page not found: ${state.uri}',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () => context.go('/'),
-              child: const Text('Go Home'),
-            ),
-          ],
+    errorBuilder: (context, state) {
+      final l10n = AppLocalizations.of(context)!;
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.pageNotFoundTitle)),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.error_outline, size: 66, color: Colors.red),
+              const SizedBox(height: 16),
+              Text(
+                'Page not found: ${state.uri}',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () => context.go('/'),
+                child: Text(l10n.goHomeButton),
+              ),
+            ],
+          ),
         ),
-      ),
-    ),
+      );
+    },
   );
 });
 
@@ -153,6 +158,7 @@ class AppRouter {
   // static const String verifyEmail = '/verify-email'; // Disabled
   static const String vinEntry = '/vin-entry';
   static const String dtcEntry = '/dtc-entry';
+  static const String diagnosisSetup = '/diagnosis-setup';
   static const String diagnosticStepper = '/diagnostic-stepper';
   static const String diagnosticSummary = '/diagnostic-summary';
   static const String sessionHistory = '/session-history';

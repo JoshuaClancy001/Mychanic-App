@@ -436,6 +436,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get scanVin => 'Escanear VIN';
 
   @override
+  String get rescanVin => 'Re-escanear VIN';
+
+  @override
   String get continueToDtcEntry => 'Continuar al ingreso de DTC';
 
   @override
@@ -602,9 +605,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get confirm => 'Confirmar';
-
-  @override
-  String get chooseFromLibrary => 'Elegir de la Galería';
 
   @override
   String get sessionComplete => '¿Sesión Completa?';
@@ -1098,4 +1098,193 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get comingSoon => 'Próximamente';
+
+  @override
+  String get pageNotFoundTitle => 'Página no encontrada';
+
+  @override
+  String get goHomeButton => 'Ir a Inicio';
+
+  @override
+  String get vinLabel => 'VIN';
+
+  @override
+  String get vinHintOptional => 'Ingresa VIN (opcional)';
+
+  @override
+  String get yearLabel => 'Año';
+
+  @override
+  String get makeLabel => 'Marca';
+
+  @override
+  String get modelLabel => 'Modelo';
+
+  @override
+  String get engineLabel => 'Motor';
+
+  @override
+  String get engineHint => 'ej. 2.0L 4 cilindros';
+
+  @override
+  String get mileageLabel => 'Kilometraje';
+
+  @override
+  String get mileageHint => 'ej. 45000';
+
+  @override
+  String get vehicleInfoTooltip => 'Información del Vehículo';
+
+  @override
+  String get markSessionCompleteTooltip => 'Marcar Sesión Completada';
+
+  @override
+  String get describeCarProblems => 'Describe los problemas de tu vehículo...';
+
+  @override
+  String get manualEntryLabel => 'Entrada Manual';
+
+  @override
+  String get year2020Hint => 'ej. 2020';
+
+  @override
+  String get toyotaHint => 'ej. Toyota';
+
+  @override
+  String get camryHint => 'ej. Camry';
+
+  @override
+  String get searchChatsPlaceholder => 'Buscar chats...';
+
+  @override
+  String get registerPageError => 'Error al crear la cuenta';
+
+  @override
+  String get invalidVinTitle => 'VIN Inválido';
+
+  @override
+  String get submitButton => 'Enviar';
+
+  @override
+  String get addObservationsHint =>
+      'Añade cualquier observación o problema encontrado...';
+
+  @override
+  String get helpButton => 'Ayuda';
+
+  @override
+  String get stepActionsHelpTitle => 'Ayuda de Acciones de Paso';
+
+  @override
+  String get gotItButton => 'Entendido';
+
+  @override
+  String get pleaseEnterDtcCode => 'Por favor ingresa un código DTC';
+
+  @override
+  String get invalidDtcCode => 'Código DTC inválido';
+
+  @override
+  String get dtcCodeAlreadyAdded => 'Este código DTC ya ha sido añadido';
+
+  @override
+  String get pleaseEnterVehicleInformation =>
+      'Por favor ingresa la información del vehículo';
+
+  @override
+  String get pleaseAddAtLeastOneDtcCode =>
+      'Por favor añade al menos un código DTC';
+
+  @override
+  String get pleaseDescribeTheSymptoms => 'Por favor describe los síntomas';
+
+  @override
+  String get setupScreenSubtitle =>
+      'Identifiquemos tu vehículo y los problemas que estás experimentando';
+
+  @override
+  String get scanOrEnterVin => 'Escanear o Ingresar VIN';
+
+  @override
+  String get addDtcCodesOneByOne => 'Añadir Códigos DTC Uno por Uno';
+
+  @override
+  String get enterEachDtcIndividually =>
+      'Ingresa cada código DTC individualmente (ej. P0301, P0420)';
+
+  @override
+  String get dtcCodeLabel => 'Código DTC';
+
+  @override
+  String get addDtcCode => 'Añadir Código DTC';
+
+  @override
+  String get quickAdd => 'Añadir Rápido:';
+
+  @override
+  String get addedCodes => 'Códigos Añadidos';
+
+  @override
+  String get describeSymptomsHeader => 'Describir Síntomas';
+
+  @override
+  String get whatSymptomsExperiencing =>
+      '¿Qué síntomas o problemas experimenta el vehículo?';
+
+  @override
+  String get doneEnteringCarInfo => 'Terminé de Ingresar Información del Auto';
+
+  @override
+  String get readyToDiagnose => 'Listo para Diagnosticar';
+
+  @override
+  String get backToVinScan => 'Volver a Escaneo de VIN';
+
+  @override
+  String get scanVinWithCamera => 'Escanear VIN con cámara';
+
+  @override
+  String get characters => 'caracteres';
+
+  @override
+  String get symptomEngineRoughIdle => 'Motor con ralentí irregular';
+
+  @override
+  String get symptomCheckEngineLight => 'Luz de verificación del motor';
+
+  @override
+  String get symptomPoorAcceleration => 'Mala aceleración';
+
+  @override
+  String get symptomHardStarting => 'Dificultad para arrancar';
+
+  @override
+  String codesAddedCount(int count) {
+    return '$count código(s) añadido(s)';
+  }
+
+  @override
+  String get symptoms => 'Síntomas';
+
+  @override
+  String get nextStep => 'Siguiente Paso';
+
+  @override
+  String get getAiDiagnosis => 'Obtener Diagnóstico IA';
+
+  @override
+  String get notYetDescribed => 'Aún no descrito';
+
+  @override
+  String get editVehicleInformation => 'Editar Información del Vehículo';
+
+  @override
+  String get vehicleIdentifiedSuccessfully =>
+      'Vehículo identificado exitosamente';
+
+  @override
+  String get scanVinWithCameraButton => 'Escanear VIN con Cámara';
+
+  @override
+  String get processingImage => 'Procesando imagen...';
 }

@@ -23,7 +23,7 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
   final TextEditingController _makeController = TextEditingController();
   final TextEditingController _modelController = TextEditingController();
   final FocusNode _vinFocusNode = FocusNode();
-  
+
   bool _showManualEntry = false;
 
   @override
@@ -67,7 +67,7 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
     setState(() {
       _showManualEntry = !_showManualEntry;
     });
-    
+
     if (_showManualEntry) {
       // Clear any previous decoded vehicle
       ref.read(vinStateProvider.notifier).clearManualEntry();
@@ -78,7 +78,7 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
     final year = int.tryParse(_yearController.text);
     final make = _makeController.text.trim();
     final model = _modelController.text.trim();
-    
+
     if (year != null && make.isNotEmpty && model.isNotEmpty) {
       final vehicle = Vehicle(
         vin: VinValidator.cleanVin(_vinController.text),
@@ -86,14 +86,14 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
         make: make,
         model: model,
       );
-      
+
       ref.read(vinStateProvider.notifier).setManualVehicle(vehicle);
     }
   }
 
   void _proceedToNext() {
     final vinState = ref.read(vinStateProvider);
-    
+
     if (vinState.canProceed) {
       context.push(AppRouter.dtcEntry);
     }
@@ -101,12 +101,13 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final vinState = ref.watch(vinStateProvider);
     final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Vehicle Information'),
+        title: Text(l10n.vehicleInformationTitle),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.pop(),
@@ -114,7 +115,7 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
         actions: [
           TextButton(
             onPressed: _showManualEntry ? null : _toggleManualEntry,
-            child: const Text('Manual Entry'),
+            child: Text(l10n.manualEntryLabel),
           ),
         ],
       ),
@@ -140,7 +141,7 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
 
             // VIN Input Section
             _buildVinInputSection(vinState, theme),
-            
+
             const SizedBox(height: 24),
 
             // Vehicle Info Display
@@ -166,7 +167,7 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
                     child: Text(l10n.continueButton),
                   ),
                 );
-              }
+              },
             ),
 
             const SizedBox(height: 16),
@@ -175,7 +176,11 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
             Center(
               child: TextButton(
                 onPressed: _toggleManualEntry,
-                child: Text(_showManualEntry ? 'Try VIN Entry' : 'Manually Enter Vehicle Information'),
+                child: Text(
+                  _showManualEntry
+                      ? 'Try VIN Entry'
+                      : 'Manually Enter Vehicle Information',
+                ),
               ),
             ),
           ],
@@ -206,7 +211,7 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            
+
             // VIN Input Field
             Builder(
               builder: (context) {
@@ -220,47 +225,54 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
                     suffixIcon: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                    // Camera scan button
-                    IconButton(
-                      onPressed: _showVinScanner,
-                      icon: const Icon(Icons.camera_alt),
-                      tooltip: 'Scan VIN',
-                    ),
-                    // Status indicator
-                    if (vinState.isDecoding)
-                      const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: Padding(
-                          padding: EdgeInsets.all(12.0),
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                        // Camera scan button
+                        IconButton(
+                          onPressed: _showVinScanner,
+                          icon: const Icon(Icons.camera_alt),
+                          tooltip: l10n.scanVinTooltip,
                         ),
-                      )
-                    else if (vinState.validation.isValid && vinState.cleanVin.length == 17)
-                      const Padding(
-                        padding: EdgeInsets.only(right: 12.0),
-                        child: Icon(Icons.check_circle, color: AppTheme.successGreen),
-                      )
-                    else
-                      const SizedBox.shrink(),
+                        // Status indicator
+                        if (vinState.isDecoding)
+                          const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: Padding(
+                              padding: EdgeInsets.all(12.0),
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                        else if (vinState.validation.isValid &&
+                            vinState.cleanVin.length == 17)
+                          const Padding(
+                            padding: EdgeInsets.only(right: 12.0),
+                            child: Icon(
+                              Icons.check_circle,
+                              color: AppTheme.successGreen,
+                            ),
+                          )
+                        else
+                          const SizedBox.shrink(),
+                      ],
+                    ),
+                    errorText: vinState.validation.error,
+                    counterText: '${vinState.cleanVin.length}/17',
+                  ),
+                  inputFormatters: [
+                    LengthLimitingTextInputFormatter(17),
+                    FilteringTextInputFormatter.allow(
+                      RegExp(r'[A-HJ-NPR-Z0-9]'),
+                    ),
+                    _VinInputFormatter(),
                   ],
-                ),
-                errorText: vinState.validation.error,
-                counterText: '${vinState.cleanVin.length}/17',
-              ),
-              inputFormatters: [
-                LengthLimitingTextInputFormatter(17),
-                FilteringTextInputFormatter.allow(RegExp(r'[A-HJ-NPR-Z0-9]')),
-                _VinInputFormatter(),
-              ],
-              textCapitalization: TextCapitalization.characters,
-              onFieldSubmitted: (_) {
-                if (vinState.validation.isValid && vinState.cleanVin.length == 17) {
-                  _proceedToNext();
-                }
+                  textCapitalization: TextCapitalization.characters,
+                  onFieldSubmitted: (_) {
+                    if (vinState.validation.isValid &&
+                        vinState.cleanVin.length == 17) {
+                      _proceedToNext();
+                    }
+                  },
+                );
               },
-            );
-              }
             ),
 
             // VIN Status
@@ -278,7 +290,11 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.warning, color: AppTheme.errorRed, size: 26),
+                    const Icon(
+                      Icons.warning,
+                      color: AppTheme.errorRed,
+                      size: 26,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -369,15 +385,23 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            
+
             // Vehicle Details
-            _buildInfoRow('Year:', vehicle.year?.toString() ?? 'Unknown', theme),
+            _buildInfoRow(
+              'Year:',
+              vehicle.year?.toString() ?? 'Unknown',
+              theme,
+            ),
             _buildInfoRow('Make:', vehicle.make ?? 'Unknown', theme),
             _buildInfoRow('Model:', vehicle.model ?? 'Unknown', theme),
             if (vehicle.engine != null)
               _buildInfoRow('Engine:', vehicle.engine!, theme),
             if (vehicle.vin != null)
-              _buildInfoRow('VIN:', VinValidator.formatVin(vehicle.vin!), theme),
+              _buildInfoRow(
+                'VIN:',
+                VinValidator.formatVin(vehicle.vin!),
+                theme,
+              ),
           ],
         ),
       ),
@@ -435,7 +459,7 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            
+
             // Year Field
             Builder(
               builder: (context) {
@@ -444,7 +468,7 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
                   controller: _yearController,
                   decoration: InputDecoration(
                     labelText: l10n.year,
-                    hintText: '2020',
+                    hintText: l10n.year2020Hint,
                   ),
                   keyboardType: TextInputType.number,
                   inputFormatters: [
@@ -453,10 +477,10 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
                   ],
                   onChanged: (_) => _saveManualVehicle(),
                 );
-              }
+              },
             ),
             const SizedBox(height: 16),
-            
+
             // Make Field
             Builder(
               builder: (context) {
@@ -465,15 +489,15 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
                   controller: _makeController,
                   decoration: InputDecoration(
                     labelText: l10n.make,
-                    hintText: 'Toyota',
+                    hintText: l10n.toyotaHint,
                   ),
                   textCapitalization: TextCapitalization.words,
                   onChanged: (_) => _saveManualVehicle(),
                 );
-              }
+              },
             ),
             const SizedBox(height: 16),
-            
+
             // Model Field
             Builder(
               builder: (context) {
@@ -482,12 +506,12 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
                   controller: _modelController,
                   decoration: InputDecoration(
                     labelText: l10n.model,
-                    hintText: 'Camry',
+                    hintText: l10n.camryHint,
                   ),
                   textCapitalization: TextCapitalization.words,
                   onChanged: (_) => _saveManualVehicle(),
                 );
-              }
+              },
             ),
           ],
         ),
@@ -504,8 +528,11 @@ class _VinInputFormatter extends TextInputFormatter {
     TextEditingValue newValue,
   ) {
     // Convert to uppercase and remove invalid characters
-    final cleanText = newValue.text.toUpperCase().replaceAll(RegExp(r'[^A-HJ-NPR-Z0-9]'), '');
-    
+    final cleanText = newValue.text.toUpperCase().replaceAll(
+      RegExp(r'[^A-HJ-NPR-Z0-9]'),
+      '',
+    );
+
     // Preserve the cursor position
     // Calculate how many characters were removed before the cursor
     int selectionIndex = newValue.selection.end;
@@ -513,13 +540,15 @@ class _VinInputFormatter extends TextInputFormatter {
     final cleanedTextBeforeCursor = originalTextBeforeCursor
         .toUpperCase()
         .replaceAll(RegExp(r'[^A-HJ-NPR-Z0-9]'), '');
-    
+
     // The new cursor position should be at the end of the cleaned text before cursor
     final newOffset = cleanedTextBeforeCursor.length;
-    
+
     return TextEditingValue(
       text: cleanText,
-      selection: TextSelection.collapsed(offset: newOffset.clamp(0, cleanText.length)),
+      selection: TextSelection.collapsed(
+        offset: newOffset.clamp(0, cleanText.length),
+      ),
     );
   }
 }

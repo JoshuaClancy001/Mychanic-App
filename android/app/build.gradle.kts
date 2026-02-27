@@ -14,8 +14,8 @@ dependencies {
 }
 
 // Load keystore properties for release signing
-val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }

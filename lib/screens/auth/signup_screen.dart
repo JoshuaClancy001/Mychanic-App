@@ -1,7 +1,7 @@
 // ============================================================================
 // ⚠️ THIS SCREEN IS NOT CURRENTLY BEING USED IN THE APP ⚠️
 // ============================================================================
-// 
+//
 // REASON: Registration is now handled via the Mychanic website
 // URL: https://mychanic-site.vercel.app/register
 //
@@ -381,7 +381,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             CustomTextField(
               controller: _shopCodeController,
               labelText: '${l10n.shopCode} *',
-              hintText: 'MOB-XXXXX',
+              hintText: l10n.mobXxxxxHint,
               prefixIcon: Icons.confirmation_number_outlined,
               textCapitalization: TextCapitalization.characters,
               textInputAction: TextInputAction.next,

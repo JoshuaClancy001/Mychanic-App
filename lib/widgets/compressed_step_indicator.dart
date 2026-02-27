@@ -8,10 +8,7 @@ import 'diagnostic_step_card_widget.dart';
 class CompressedStepIndicator extends ConsumerWidget {
   final List<DiagnosticStep> allDiagnosticSteps;
 
-  const CompressedStepIndicator({
-    super.key,
-    required this.allDiagnosticSteps,
-  });
+  const CompressedStepIndicator({super.key, required this.allDiagnosticSteps});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -46,7 +43,7 @@ class CompressedStepIndicator extends ConsumerWidget {
           ...activeSteps.map((stepState) {
             final diagnosticStep = _findDiagnosticStep(stepState.stepId);
             if (diagnosticStep == null) return const SizedBox.shrink();
-            
+
             return DiagnosticStepCardWidget(
               diagnosticStep: diagnosticStep,
               isCompressed: true,
@@ -58,7 +55,10 @@ class CompressedStepIndicator extends ConsumerWidget {
     );
   }
 
-  Widget _buildMultiStepHeader(ThemeData theme, List<StepSelectionState> activeSteps) {
+  Widget _buildMultiStepHeader(
+    ThemeData theme,
+    List<StepSelectionState> activeSteps,
+  ) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -67,11 +67,7 @@ class CompressedStepIndicator extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          Icon(
-            Icons.science,
-            color: theme.colorScheme.primary,
-            size: 26,
-          ),
+          Icon(Icons.science, color: theme.colorScheme.primary, size: 26),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -105,10 +101,7 @@ class CompressedStepIndicator extends ConsumerWidget {
             children: [
               const Icon(Icons.stop, size: 26),
               const SizedBox(width: 4),
-              Text(
-                'Stop All',
-                style: theme.textTheme.labelSmall,
-              ),
+              Text('Stop All', style: theme.textTheme.labelSmall),
             ],
           ),
         );
@@ -121,7 +114,7 @@ class CompressedStepIndicator extends ConsumerWidget {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Stop All Active Tests?'),
+          title: Text(l10n.stopAllActiveTestsTitle),
           content: const Text(
             'This will return all active diagnostic steps to available status. '
             'Any progress will be lost.',
@@ -129,17 +122,15 @@ class CompressedStepIndicator extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancel),
             ),
             TextButton(
               onPressed: () {
                 ref.read(activeStepsProvider.notifier).resetAllSteps();
                 Navigator.of(context).pop();
               },
-              style: TextButton.styleFrom(
-                foregroundColor: Colors.red[600],
-              ),
-              child: const Text('Stop All'),
+              style: TextButton.styleFrom(foregroundColor: Colors.red[600]),
+              child: Text(l10n.stopAllButton),
             ),
           ],
         );
@@ -160,10 +151,7 @@ class CompressedStepIndicator extends ConsumerWidget {
 class ActiveStepsFloatingIndicator extends ConsumerWidget {
   final VoidCallback? onTap;
 
-  const ActiveStepsFloatingIndicator({
-    super.key,
-    this.onTap,
-  });
+  const ActiveStepsFloatingIndicator({super.key, this.onTap});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -181,7 +169,7 @@ class ActiveStepsFloatingIndicator extends ConsumerWidget {
       elevation: 6,
       icon: const Icon(Icons.science, size: 26),
       label: Text(
-        activeSteps.length == 1 
+        activeSteps.length == 1
             ? 'Testing 1 step'
             : 'Testing ${activeSteps.length} steps',
         style: theme.textTheme.labelMedium?.copyWith(
@@ -204,7 +192,8 @@ class StepProgressSummary extends ConsumerWidget {
     final totalSteps = progressSummary['total_steps'] as int;
     final completedSteps = progressSummary['completed_steps'] as int;
     final activeSteps = progressSummary['active_steps'] as int;
-    final completionPercentage = progressSummary['completion_percentage'] as int;
+    final completionPercentage =
+        progressSummary['completion_percentage'] as int;
 
     if (totalSteps == 0) {
       return const SizedBox.shrink();
@@ -252,7 +241,9 @@ class StepProgressSummary extends ConsumerWidget {
           LinearProgressIndicator(
             value: completionPercentage / 100,
             backgroundColor: theme.colorScheme.outline.withValues(alpha: 0.2),
-            valueColor: AlwaysStoppedAnimation<Color>(theme.colorScheme.primary),
+            valueColor: AlwaysStoppedAnimation<Color>(
+              theme.colorScheme.primary,
+            ),
           ),
           const SizedBox(height: 8),
           Row(
@@ -284,7 +275,12 @@ class StepProgressSummary extends ConsumerWidget {
     );
   }
 
-  Widget _buildProgressItem(ThemeData theme, String label, String value, Color color) {
+  Widget _buildProgressItem(
+    ThemeData theme,
+    String label,
+    String value,
+    Color color,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -311,10 +307,7 @@ class StepProgressSummary extends ConsumerWidget {
 class StepQuickActions extends ConsumerWidget {
   final String? activeStepId;
 
-  const StepQuickActions({
-    super.key,
-    this.activeStepId,
-  });
+  const StepQuickActions({super.key, this.activeStepId});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -408,12 +401,12 @@ class StepQuickActions extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Add Notes: ${step.stepTitle}'),
+        title: Text(l10n.addNotesTitle(step.stepTitle)),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(
-            hintText: 'Add your observations...',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            hintText: l10n.stepObservationsHint,
+            border: const OutlineInputBorder(),
           ),
           maxLines: 3,
           autofocus: true,
@@ -421,14 +414,16 @@ class StepQuickActions extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           TextButton(
             onPressed: () {
-              ref.read(activeStepsProvider.notifier).addNotes(step.stepId, controller.text);
+              ref
+                  .read(activeStepsProvider.notifier)
+                  .addNotes(step.stepId, controller.text);
               Navigator.of(context).pop();
             },
-            child: const Text('Save'),
+            child: Text(l10n.save),
           ),
         ],
       ),
@@ -443,7 +438,7 @@ class StepQuickActions extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Add Notes to Active Steps'),
+        title: Text(l10n.addNotesToActiveStepsTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: activeSteps.map((step) {
@@ -462,7 +457,7 @@ class StepQuickActions extends ConsumerWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
+            child: Text(l10n.close),
           ),
         ],
       ),

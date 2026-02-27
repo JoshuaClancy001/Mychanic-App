@@ -31,7 +31,7 @@ extension StepSelectionStatusExtension on StepSelectionStatus {
       case StepSelectionStatus.selected:
         return '🔍';
       case StepSelectionStatus.completed:
-        return '✓'; // Simple white checkmark instead of emoji
+        return '✅'; // Simple white checkmark instead of emoji
       case StepSelectionStatus.failed:
         return '❌';
       case StepSelectionStatus.skipped:

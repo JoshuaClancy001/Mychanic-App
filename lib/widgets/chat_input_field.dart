@@ -3,7 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/chat_message.dart';
 
 class ChatInputField extends ConsumerStatefulWidget {
-  final Function(String message, {ChatMessageType type, String? stepId}) onSendMessage;
+  final Function(String message, {ChatMessageType type, String? stepId})
+  onSendMessage;
   final bool enabled;
   final String? hintText;
   final String? referencedStepId;
@@ -52,7 +53,7 @@ class _ChatInputFieldState extends ConsumerState<ChatInputField> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -68,16 +69,15 @@ class _ChatInputFieldState extends ConsumerState<ChatInputField> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (widget.referencedStepId != null)
-              _buildStepReferenceChip(theme),
-            
+            if (widget.referencedStepId != null) _buildStepReferenceChip(theme),
+
             Row(
               children: [
                 if (widget.prefix != null) ...[
                   widget.prefix!,
                   const SizedBox(width: 8),
                 ],
-                
+
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
@@ -105,9 +105,12 @@ class _ChatInputFieldState extends ConsumerState<ChatInputField> {
                             },
                             onSubmitted: (_) => _handleSubmit(),
                             decoration: InputDecoration(
-                              hintText: widget.hintText ?? 'Ask me anything about the diagnosis...',
+                              hintText:
+                                  widget.hintText ?? l10n.describeCarProblems,
                               hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                                color: theme.colorScheme.onSurface.withValues(
+                                  alpha: 0.5,
+                                ),
                               ),
                               border: InputBorder.none,
                               contentPadding: const EdgeInsets.symmetric(
@@ -118,7 +121,7 @@ class _ChatInputFieldState extends ConsumerState<ChatInputField> {
                             style: theme.textTheme.bodyMedium,
                           ),
                         ),
-                        
+
                         // Send button
                         Container(
                           margin: const EdgeInsets.only(right: 4),
@@ -129,7 +132,9 @@ class _ChatInputFieldState extends ConsumerState<ChatInputField> {
                             shape: const CircleBorder(),
                             child: InkWell(
                               customBorder: const CircleBorder(),
-                              onTap: _isComposing && widget.enabled ? _handleSubmit : null,
+                              onTap: _isComposing && widget.enabled
+                                  ? _handleSubmit
+                                  : null,
                               child: Container(
                                 width: 36,
                                 height: 36,
@@ -139,7 +144,9 @@ class _ChatInputFieldState extends ConsumerState<ChatInputField> {
                                   size: 26,
                                   color: _isComposing && widget.enabled
                                       ? theme.colorScheme.onPrimary
-                                      : theme.colorScheme.onSurface.withValues(alpha: 0.4),
+                                      : theme.colorScheme.onSurface.withValues(
+                                          alpha: 0.4,
+                                        ),
                                 ),
                               ),
                             ),
@@ -175,11 +182,7 @@ class _ChatInputFieldState extends ConsumerState<ChatInputField> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.link,
-                  size: 26,
-                  color: theme.colorScheme.primary,
-                ),
+                Icon(Icons.link, size: 26, color: theme.colorScheme.primary),
                 const SizedBox(width: 6),
                 Text(
                   'Asking about specific step',

@@ -908,6 +908,12 @@ abstract class AppLocalizations {
   /// **'Scan VIN'**
   String get scanVin;
 
+  /// No description provided for @rescanVin.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescan VIN'**
+  String get rescanVin;
+
   /// No description provided for @continueToDtcEntry.
   ///
   /// In en, this message translates to:
@@ -1225,12 +1231,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Confirm'**
   String get confirm;
-
-  /// No description provided for @chooseFromLibrary.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose from Library'**
-  String get chooseFromLibrary;
 
   /// No description provided for @sessionComplete.
   ///
@@ -2125,6 +2125,366 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Coming soon'**
   String get comingSoon;
+
+  /// No description provided for @pageNotFoundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Page Not Found'**
+  String get pageNotFoundTitle;
+
+  /// No description provided for @goHomeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Go Home'**
+  String get goHomeButton;
+
+  /// No description provided for @vinLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'VIN'**
+  String get vinLabel;
+
+  /// No description provided for @vinHintOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter VIN (optional)'**
+  String get vinHintOptional;
+
+  /// No description provided for @yearLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get yearLabel;
+
+  /// No description provided for @makeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Make'**
+  String get makeLabel;
+
+  /// No description provided for @modelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get modelLabel;
+
+  /// No description provided for @engineLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine'**
+  String get engineLabel;
+
+  /// No description provided for @engineHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., 2.0L 4-Cyl'**
+  String get engineHint;
+
+  /// No description provided for @mileageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Mileage'**
+  String get mileageLabel;
+
+  /// No description provided for @mileageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., 45000'**
+  String get mileageHint;
+
+  /// No description provided for @vehicleInfoTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Vehicle Information'**
+  String get vehicleInfoTooltip;
+
+  /// No description provided for @markSessionCompleteTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark Session Complete'**
+  String get markSessionCompleteTooltip;
+
+  /// No description provided for @describeCarProblems.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe your car problems...'**
+  String get describeCarProblems;
+
+  /// No description provided for @manualEntryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual Entry'**
+  String get manualEntryLabel;
+
+  /// No description provided for @year2020Hint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., 2020'**
+  String get year2020Hint;
+
+  /// No description provided for @toyotaHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., Toyota'**
+  String get toyotaHint;
+
+  /// No description provided for @camryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., Camry'**
+  String get camryHint;
+
+  /// No description provided for @searchChatsPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Search chats...'**
+  String get searchChatsPlaceholder;
+
+  /// No description provided for @registerPageError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error creating account'**
+  String get registerPageError;
+
+  /// No description provided for @invalidVinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid VIN'**
+  String get invalidVinTitle;
+
+  /// No description provided for @submitButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit'**
+  String get submitButton;
+
+  /// No description provided for @addObservationsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add any observations or issues found...'**
+  String get addObservationsHint;
+
+  /// No description provided for @helpButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get helpButton;
+
+  /// No description provided for @stepActionsHelpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Step Action Help'**
+  String get stepActionsHelpTitle;
+
+  /// No description provided for @gotItButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get gotItButton;
+
+  /// No description provided for @pleaseEnterDtcCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a DTC code'**
+  String get pleaseEnterDtcCode;
+
+  /// No description provided for @invalidDtcCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid DTC code'**
+  String get invalidDtcCode;
+
+  /// No description provided for @dtcCodeAlreadyAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'This DTC code is already added'**
+  String get dtcCodeAlreadyAdded;
+
+  /// No description provided for @pleaseEnterVehicleInformation.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter vehicle information'**
+  String get pleaseEnterVehicleInformation;
+
+  /// No description provided for @pleaseAddAtLeastOneDtcCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Please add at least one DTC code'**
+  String get pleaseAddAtLeastOneDtcCode;
+
+  /// No description provided for @pleaseDescribeTheSymptoms.
+  ///
+  /// In en, this message translates to:
+  /// **'Please describe the symptoms'**
+  String get pleaseDescribeTheSymptoms;
+
+  /// No description provided for @setupScreenSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Let\'s identify your vehicle and the issues you\'re experiencing'**
+  String get setupScreenSubtitle;
+
+  /// No description provided for @scanOrEnterVin.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan or Enter VIN'**
+  String get scanOrEnterVin;
+
+  /// No description provided for @addDtcCodesOneByOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Add DTC Codes One by One'**
+  String get addDtcCodesOneByOne;
+
+  /// No description provided for @enterEachDtcIndividually.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter each DTC code individually (e.g., P0301, P0420)'**
+  String get enterEachDtcIndividually;
+
+  /// No description provided for @dtcCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'DTC Code'**
+  String get dtcCodeLabel;
+
+  /// No description provided for @addDtcCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Add DTC Code'**
+  String get addDtcCode;
+
+  /// No description provided for @quickAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Add:'**
+  String get quickAdd;
+
+  /// No description provided for @addedCodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Added Codes'**
+  String get addedCodes;
+
+  /// No description provided for @describeSymptomsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe Symptoms'**
+  String get describeSymptomsHeader;
+
+  /// No description provided for @whatSymptomsExperiencing.
+  ///
+  /// In en, this message translates to:
+  /// **'What symptoms or issues is the vehicle experiencing?'**
+  String get whatSymptomsExperiencing;
+
+  /// No description provided for @doneEnteringCarInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Done Entering Car Info'**
+  String get doneEnteringCarInfo;
+
+  /// No description provided for @readyToDiagnose.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to Diagnose'**
+  String get readyToDiagnose;
+
+  /// No description provided for @backToVinScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to VIN Scan'**
+  String get backToVinScan;
+
+  /// No description provided for @scanVinWithCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan VIN with camera'**
+  String get scanVinWithCamera;
+
+  /// No description provided for @characters.
+  ///
+  /// In en, this message translates to:
+  /// **'characters'**
+  String get characters;
+
+  /// No description provided for @symptomEngineRoughIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine rough idle'**
+  String get symptomEngineRoughIdle;
+
+  /// No description provided for @symptomCheckEngineLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Check engine light'**
+  String get symptomCheckEngineLight;
+
+  /// No description provided for @symptomPoorAcceleration.
+  ///
+  /// In en, this message translates to:
+  /// **'Poor acceleration'**
+  String get symptomPoorAcceleration;
+
+  /// No description provided for @symptomHardStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Hard starting'**
+  String get symptomHardStarting;
+
+  /// No description provided for @codesAddedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} code(s) added'**
+  String codesAddedCount(int count);
+
+  /// No description provided for @symptoms.
+  ///
+  /// In en, this message translates to:
+  /// **'Symptoms'**
+  String get symptoms;
+
+  /// No description provided for @nextStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Next Step'**
+  String get nextStep;
+
+  /// No description provided for @getAiDiagnosis.
+  ///
+  /// In en, this message translates to:
+  /// **'Get AI diagnosis'**
+  String get getAiDiagnosis;
+
+  /// No description provided for @notYetDescribed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet described'**
+  String get notYetDescribed;
+
+  /// No description provided for @editVehicleInformation.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Vehicle Information'**
+  String get editVehicleInformation;
+
+  /// No description provided for @vehicleIdentifiedSuccessfully.
+  ///
+  /// In en, this message translates to:
+  /// **'Vehicle identified successfully'**
+  String get vehicleIdentifiedSuccessfully;
+
+  /// No description provided for @scanVinWithCameraButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan VIN with Camera'**
+  String get scanVinWithCameraButton;
+
+  /// No description provided for @processingImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing image...'**
+  String get processingImage;
 }
 
 class _AppLocalizationsDelegate

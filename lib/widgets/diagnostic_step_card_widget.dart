@@ -29,7 +29,12 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
     }
   }
 
-  Widget _buildFullCard(BuildContext context, ThemeData theme, StepSelectionState? stepState, WidgetRef ref) {
+  Widget _buildFullCard(
+    BuildContext context,
+    ThemeData theme,
+    StepSelectionState? stepState,
+    WidgetRef ref,
+  ) {
     final isActive = stepState?.isActive ?? false;
     final isCompleted = stepState?.isCompleted ?? false;
     final canBeSelected = stepState?.canBeSelected ?? true;
@@ -39,7 +44,9 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
       child: Material(
         elevation: isActive ? 8 : 2,
         borderRadius: BorderRadius.circular(16),
-        shadowColor: isActive ? theme.colorScheme.primary.withValues(alpha: 0.3) : null,
+        shadowColor: isActive
+            ? theme.colorScheme.primary.withValues(alpha: 0.3)
+            : null,
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
@@ -65,8 +72,16 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
                     _buildExpectedResultSection(theme),
                   ],
                   const SizedBox(height: 16),
-                  _buildActionButtons(theme, stepState, ref, canBeSelected, isActive, isCompleted),
-                  if (stepState?.notes != null && stepState!.notes!.isNotEmpty) ...[
+                  _buildActionButtons(
+                    theme,
+                    stepState,
+                    ref,
+                    canBeSelected,
+                    isActive,
+                    isCompleted,
+                  ),
+                  if (stepState?.notes != null &&
+                      stepState!.notes!.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     _buildNotesSection(theme, stepState.notes!),
                   ],
@@ -79,18 +94,19 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
     );
   }
 
-  Widget _buildCompressedCard(BuildContext context, ThemeData theme, StepSelectionState? stepState, WidgetRef ref) {
-
+  Widget _buildCompressedCard(
+    BuildContext context,
+    ThemeData theme,
+    StepSelectionState? stepState,
+    WidgetRef ref,
+  ) {
     return Container(
       height: 60,
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
         color: theme.colorScheme.primaryContainer,
-        border: Border.all(
-          color: theme.colorScheme.primary,
-          width: 1,
-        ),
+        border: Border.all(color: theme.colorScheme.primary, width: 1),
       ),
       child: Material(
         color: Colors.transparent,
@@ -108,9 +124,7 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
                     color: theme.colorScheme.primary,
                     shape: BoxShape.circle,
                   ),
-                  child: Center(
-                    child: _getStatusIcon(stepState),
-                  ),
+                  child: Center(child: _getStatusIcon(stepState)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -127,11 +141,13 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      if (stepState?.formattedDuration != null && stepState!.formattedDuration.isNotEmpty)
+                      if (stepState?.formattedDuration != null &&
+                          stepState!.formattedDuration.isNotEmpty)
                         Text(
                           stepState.formattedDuration,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onPrimaryContainer.withValues(alpha: 0.7),
+                            color: theme.colorScheme.onPrimaryContainer
+                                .withValues(alpha: 0.7),
                           ),
                         ),
                     ],
@@ -146,7 +162,11 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
     );
   }
 
-  Widget _buildCardHeader(ThemeData theme, StepSelectionState? stepState, WidgetRef ref) {
+  Widget _buildCardHeader(
+    ThemeData theme,
+    StepSelectionState? stepState,
+    WidgetRef ref,
+  ) {
     return Row(
       children: [
         Container(
@@ -156,9 +176,7 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
             color: _getStatusColor(theme, stepState),
             shape: BoxShape.circle,
           ),
-          child: Center(
-            child: _getStatusIcon(stepState),
-          ),
+          child: Center(child: _getStatusIcon(stepState)),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -183,7 +201,8 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
             ],
           ),
         ),
-        if (diagnosticStep.estimatedTime != null && diagnosticStep.estimatedTime!.isNotEmpty)
+        if (diagnosticStep.estimatedTime != null &&
+            diagnosticStep.estimatedTime!.isNotEmpty)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
@@ -218,11 +237,7 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
       children: [
         Row(
           children: [
-            Icon(
-              Icons.build,
-              size: 26,
-              color: theme.colorScheme.primary,
-            ),
+            Icon(Icons.build, size: 26, color: theme.colorScheme.primary),
             const SizedBox(width: 6),
             Text(
               'Tools needed:',
@@ -332,13 +347,15 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
       child: ElevatedButton.icon(
         onPressed: () {
           try {
-            ref.read(activeStepsProvider.notifier).selectStep(diagnosticStep.id);
+            ref
+                .read(activeStepsProvider.notifier)
+                .selectStep(diagnosticStep.id);
           } catch (e) {
             // Handle any potential errors gracefully
           }
         },
         icon: const Icon(Icons.play_arrow, size: 26),
-        label: const Text('Try This Step'),
+        label: Text(l10n.tryThisStep),
         style: ElevatedButton.styleFrom(
           backgroundColor: theme.colorScheme.primary,
           foregroundColor: theme.colorScheme.onPrimary,
@@ -359,13 +376,15 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
           child: OutlinedButton.icon(
             onPressed: () {
               try {
-                ref.read(activeStepsProvider.notifier).completeStep(diagnosticStep.id);
+                ref
+                    .read(activeStepsProvider.notifier)
+                    .completeStep(diagnosticStep.id);
               } catch (e) {
                 // Handle error gracefully
               }
             },
             icon: const Icon(Icons.check, size: 26),
-            label: const Text('Done'),
+            label: Text(l10n.done),
             style: OutlinedButton.styleFrom(
               foregroundColor: Colors.green[600],
               side: BorderSide(color: Colors.green[600]!),
@@ -381,13 +400,15 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
           child: OutlinedButton.icon(
             onPressed: () {
               try {
-                ref.read(activeStepsProvider.notifier).failStep(diagnosticStep.id);
+                ref
+                    .read(activeStepsProvider.notifier)
+                    .failStep(diagnosticStep.id);
               } catch (e) {
                 // Handle error gracefully
               }
             },
             icon: const Icon(Icons.cancel, size: 26),
-            label: const Text('Not Helpful'),
+            label: Text(l10n.notHelpfulButton),
             style: OutlinedButton.styleFrom(
               foregroundColor: Colors.red[600],
               side: BorderSide(color: Colors.red[600]!),
@@ -402,10 +423,16 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
     );
   }
 
-  Widget _buildCompletedActions(ThemeData theme, StepSelectionState? stepState, WidgetRef ref) {
+  Widget _buildCompletedActions(
+    ThemeData theme,
+    StepSelectionState? stepState,
+    WidgetRef ref,
+  ) {
     final isSuccessful = stepState?.status == StepSelectionStatus.completed;
     final statusColor = isSuccessful ? Colors.green[600] : Colors.red[600];
-    final statusText = isSuccessful ? 'Completed Successfully' : 'Marked as Not Helpful';
+    final statusText = isSuccessful
+        ? 'Completed Successfully'
+        : 'Marked as Not Helpful';
     final statusIcon = isSuccessful ? Icons.check : Icons.cancel;
 
     return Container(
@@ -432,29 +459,34 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
           TextButton(
             onPressed: () {
               try {
-                ref.read(activeStepsProvider.notifier).deselectStep(diagnosticStep.id);
+                ref
+                    .read(activeStepsProvider.notifier)
+                    .deselectStep(diagnosticStep.id);
               } catch (e) {
                 // Handle error gracefully
               }
             },
-            child: Text(
-              'Reset',
-              style: TextStyle(color: statusColor),
-            ),
+            child: Text('Reset', style: TextStyle(color: statusColor)),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildCompressedActions(ThemeData theme, StepSelectionState? stepState, WidgetRef ref) {
+  Widget _buildCompressedActions(
+    ThemeData theme,
+    StepSelectionState? stepState,
+    WidgetRef ref,
+  ) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
           onPressed: () {
             try {
-              ref.read(activeStepsProvider.notifier).completeStep(diagnosticStep.id);
+              ref
+                  .read(activeStepsProvider.notifier)
+                  .completeStep(diagnosticStep.id);
             } catch (e) {
               // Handle error gracefully
             }
@@ -463,12 +495,14 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
           color: Colors.green[600],
           iconSize: 20,
           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-          tooltip: 'Mark step as completed',
+          tooltip: l10n.markCompletedTooltip,
         ),
         IconButton(
           onPressed: () {
             try {
-              ref.read(activeStepsProvider.notifier).failStep(diagnosticStep.id);
+              ref
+                  .read(activeStepsProvider.notifier)
+                  .failStep(diagnosticStep.id);
             } catch (e) {
               // Handle error gracefully
             }
@@ -477,7 +511,7 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
           color: Colors.red[600],
           iconSize: 20,
           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-          tooltip: 'Mark step as not helpful',
+          tooltip: l10n.markNotHelpfulTooltip,
         ),
       ],
     );
@@ -514,7 +548,8 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
   }
 
   Color _getBorderColor(ThemeData theme, StepSelectionState? stepState) {
-    if (stepState == null) return theme.colorScheme.outline.withValues(alpha: 0.3);
+    if (stepState == null)
+      return theme.colorScheme.outline.withValues(alpha: 0.3);
 
     switch (stepState.status) {
       case StepSelectionStatus.selected:
@@ -530,7 +565,10 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
     }
   }
 
-  Gradient? _getBackgroundGradient(ThemeData theme, StepSelectionState? stepState) {
+  Gradient? _getBackgroundGradient(
+    ThemeData theme,
+    StepSelectionState? stepState,
+  ) {
     if (stepState?.isActive == true) {
       return LinearGradient(
         begin: Alignment.topLeft,
@@ -578,12 +616,20 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
 
   Widget _getStatusIcon(StepSelectionState? stepState) {
     if (stepState == null) {
-      return const Icon(Icons.radio_button_unchecked, color: Colors.white, size: 26);
+      return const Icon(
+        Icons.radio_button_unchecked,
+        color: Colors.white,
+        size: 26,
+      );
     }
-    
+
     switch (stepState.status) {
       case StepSelectionStatus.available:
-        return const Icon(Icons.radio_button_unchecked, color: Colors.white, size: 26);
+        return const Icon(
+          Icons.radio_button_unchecked,
+          color: Colors.white,
+          size: 26,
+        );
       case StepSelectionStatus.selected:
         return const Icon(Icons.search, color: Colors.white, size: 26);
       case StepSelectionStatus.completed:

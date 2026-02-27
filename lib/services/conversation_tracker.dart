@@ -1,17 +1,12 @@
 import 'package:uuid/uuid.dart';
 import '../models/conversation_data.dart';
 import '../models/api_response.dart';
-import 'database_service.dart';
 import 'supabase_service.dart';
 
 class ConversationTracker {
-  final DatabaseService _localDb;
   final SupabaseService _cloudDb;
 
-  ConversationTracker({
-    required DatabaseService localDb,
-    required SupabaseService cloudDb,
-  }) : _localDb = localDb, _cloudDb = cloudDb;
+  ConversationTracker({required SupabaseService cloudDb}) : _cloudDb = cloudDb;
 
   /// Track a conversation exchange with the AI
   Future<ConversationData> trackConversation({
@@ -33,15 +28,11 @@ class ConversationTracker {
     );
 
     try {
-      // Save to local database first
-      final localId = await _localDb.insertConversationData(conversationData);
-      final localConversationData = conversationData.copyWith(id: localId);
-
-      // Don't try to save to cloud immediately - let sync service handle it
-      // This prevents foreign key constraint errors when session doesn't exist in Supabase yet
-      return localConversationData;
+      // Save to Supabase
+      await _cloudDb.uploadConversationData(conversationData);
+      return conversationData.copyWith(id: const Uuid().v4());
     } catch (e) {
-      // If local save fails, create a minimal conversation data for tracking
+      // If save fails, return with generated ID for tracking
       return conversationData.copyWith(id: const Uuid().v4());
     }
   }
@@ -98,9 +89,13 @@ class ConversationTracker {
   }
 
   /// Analyze the structure of the AI response
-  Map<String, dynamic> _analyzeResponseStructure(Map<String, dynamic> response) {
-    final dtcExplanations = response['dtc_explanations'] as List<dynamic>? ?? [];
-    final diagnosticSteps = response['diagnostic_steps'] as List<dynamic>? ?? [];
+  Map<String, dynamic> _analyzeResponseStructure(
+    Map<String, dynamic> response,
+  ) {
+    final dtcExplanations =
+        response['dtc_explanations'] as List<dynamic>? ?? [];
+    final diagnosticSteps =
+        response['diagnostic_steps'] as List<dynamic>? ?? [];
 
     return {
       'has_dtc_explanations': dtcExplanations.isNotEmpty,
@@ -113,8 +108,10 @@ class ConversationTracker {
 
   /// Calculate content metrics for the response
   Map<String, dynamic> _calculateContentMetrics(Map<String, dynamic> response) {
-    final dtcExplanations = response['dtc_explanations'] as List<dynamic>? ?? [];
-    final diagnosticSteps = response['diagnostic_steps'] as List<dynamic>? ?? [];
+    final dtcExplanations =
+        response['dtc_explanations'] as List<dynamic>? ?? [];
+    final diagnosticSteps =
+        response['diagnostic_steps'] as List<dynamic>? ?? [];
 
     int totalExplanationLength = 0;
     int totalStepLength = 0;
@@ -139,13 +136,15 @@ class ConversationTracker {
     return {
       'total_explanation_length': totalExplanationLength,
       'total_step_length': totalStepLength,
-      'average_explanation_length': dtcExplanations.isNotEmpty 
-          ? totalExplanationLength / dtcExplanations.length 
+      'average_explanation_length': dtcExplanations.isNotEmpty
+          ? totalExplanationLength / dtcExplanations.length
           : 0,
-      'average_step_length': diagnosticSteps.isNotEmpty 
-          ? totalStepLength / diagnosticSteps.length 
+      'average_step_length': diagnosticSteps.isNotEmpty
+          ? totalStepLength / diagnosticSteps.length
           : 0,
-      'response_verbosity': _calculateVerbosity(totalExplanationLength + totalStepLength),
+      'response_verbosity': _calculateVerbosity(
+        totalExplanationLength + totalStepLength,
+      ),
     };
   }
 
@@ -158,14 +157,17 @@ class ConversationTracker {
     if (response.containsKey('dtc_explanations')) score += 1;
     if (response.containsKey('diagnostic_steps')) score += 1;
 
-    final dtcExplanations = response['dtc_explanations'] as List<dynamic>? ?? [];
-    final diagnosticSteps = response['diagnostic_steps'] as List<dynamic>? ?? [];
+    final dtcExplanations =
+        response['dtc_explanations'] as List<dynamic>? ?? [];
+    final diagnosticSteps =
+        response['diagnostic_steps'] as List<dynamic>? ?? [];
 
     // Check DTC explanations quality
     if (dtcExplanations.isNotEmpty) {
       score += 1;
-      final firstExplanation = dtcExplanations.first as Map<String, dynamic>? ?? {};
-      if (firstExplanation.containsKey('meaning') && 
+      final firstExplanation =
+          dtcExplanations.first as Map<String, dynamic>? ?? {};
+      if (firstExplanation.containsKey('meaning') &&
           firstExplanation.containsKey('common_causes')) {
         score += 1;
       }
@@ -175,7 +177,7 @@ class ConversationTracker {
     if (diagnosticSteps.isNotEmpty) {
       score += 1;
       final firstStep = diagnosticSteps.first as Map<String, dynamic>? ?? {};
-      if (firstStep.containsKey('title') && 
+      if (firstStep.containsKey('title') &&
           firstStep.containsKey('description') &&
           firstStep.containsKey('expected_result')) {
         score += 1;
@@ -196,8 +198,9 @@ class ConversationTracker {
   /// Categorize error types for analysis
   String _categorizeError(String errorMessage) {
     final lowerError = errorMessage.toLowerCase();
-    
-    if (lowerError.contains('api key') || lowerError.contains('authorization')) {
+
+    if (lowerError.contains('api key') ||
+        lowerError.contains('authorization')) {
       return 'authentication_error';
     }
     if (lowerError.contains('rate limit') || lowerError.contains('quota')) {
@@ -212,15 +215,17 @@ class ConversationTracker {
     if (lowerError.contains('model') || lowerError.contains('invalid')) {
       return 'model_error';
     }
-    
+
     return 'unknown_error';
   }
 
   /// Get conversation analytics for a session
   Future<ConversationAnalytics> getSessionAnalytics(String sessionId) async {
     try {
-      final conversations = await _localDb.getConversationDataBySession(sessionId);
-      
+      final conversations = await _cloudDb.downloadConversationsForSession(
+        sessionId,
+      );
+
       if (conversations.isEmpty) {
         return ConversationAnalytics.empty();
       }
@@ -233,17 +238,8 @@ class ConversationTracker {
 
   /// Get overall conversation analytics
   Future<ConversationAnalytics> getOverallAnalytics() async {
-    try {
-      final conversations = await _localDb.getAllConversationData();
-      
-      if (conversations.isEmpty) {
-        return ConversationAnalytics.empty();
-      }
-
-      return ConversationAnalytics.fromConversations(conversations);
-    } catch (e) {
-      return ConversationAnalytics.empty();
-    }
+    // Overall analytics not available without local DB - would need a Supabase query
+    return ConversationAnalytics.empty();
   }
 }
 
@@ -278,22 +274,24 @@ class ConversationAnalytics {
     );
   }
 
-  factory ConversationAnalytics.fromConversations(List<ConversationData> conversations) {
+  factory ConversationAnalytics.fromConversations(
+    List<ConversationData> conversations,
+  ) {
     if (conversations.isEmpty) return ConversationAnalytics.empty();
 
     final totalTokens = conversations.fold<int>(
-      0, 
+      0,
       (sum, conv) => sum + conv.tokensUsed,
     );
 
     final totalResponseTime = conversations.fold<int>(
-      0, 
+      0,
       (sum, conv) => sum + conv.responseTimeMs,
     );
 
-    final successfulConversations = conversations.where(
-      (conv) => !conv.aiResponse.containsKey('error'),
-    ).length;
+    final successfulConversations = conversations
+        .where((conv) => !conv.aiResponse.containsKey('error'))
+        .length;
 
     final errorBreakdown = <String, int>{};
     for (final conv in conversations) {
@@ -310,7 +308,8 @@ class ConversationAnalytics {
       successRate: successfulConversations / conversations.length,
       errorBreakdown: errorBreakdown,
       averageCompleteness: 0.0, // Would need to calculate from response data
-      mostCommonVerbosity: 'moderate', // Would need to calculate from response data
+      mostCommonVerbosity:
+          'moderate', // Would need to calculate from response data
     );
   }
 

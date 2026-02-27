@@ -22,6 +22,7 @@ class StepActionButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -40,7 +41,7 @@ class StepActionButtons extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            
+
             // Fail button
             Expanded(
               child: _ActionButton(
@@ -52,7 +53,7 @@ class StepActionButtons extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            
+
             // Skip button
             Expanded(
               child: _ActionButton(
@@ -65,9 +66,9 @@ class StepActionButtons extends StatelessWidget {
             ),
           ],
         ),
-        
+
         const SizedBox(height: 12),
-        
+
         // Chat and help buttons
         Row(
           children: [
@@ -94,9 +95,11 @@ class StepActionButtons extends StatelessWidget {
                       ),
                   ],
                 ),
-                label: Text(unreadChatMessages > 0 
-                    ? 'AI Assistant (${unreadChatMessages})'
-                    : 'AI Assistant'),
+                label: Text(
+                  unreadChatMessages > 0
+                      ? 'AI Assistant (${unreadChatMessages})'
+                      : 'AI Assistant',
+                ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppTheme.techBlue,
                   side: BorderSide(color: AppTheme.techBlue),
@@ -104,15 +107,15 @@ class StepActionButtons extends StatelessWidget {
                 ),
               ),
             ),
-            
+
             const SizedBox(width: 8),
-            
+
             // Help button
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () => _showHelpDialog(context),
+                onPressed: () => _showHelpDialog(context, l10n),
                 icon: const Icon(Icons.help_outline),
-                label: const Text('Help'),
+                label: Text(l10n.helpButton),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
@@ -120,7 +123,7 @@ class StepActionButtons extends StatelessWidget {
             ),
           ],
         ),
-        
+
         // Status description
         if (currentStatus != StepStatus.pending) ...[
           const SizedBox(height: 12),
@@ -198,11 +201,11 @@ class StepActionButtons extends StatelessWidget {
     }
   }
 
-  void _showHelpDialog(BuildContext context) {
+  void _showHelpDialog(BuildContext context, AppLocalizations l10n) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Step Actions Help'),
+        title: Text(l10n.stepActionsHelpTitle),
         content: const Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -218,7 +221,8 @@ class StepActionButtons extends StatelessWidget {
               icon: Icons.cancel,
               iconColor: AppTheme.errorRed,
               title: 'Fail',
-              description: 'Step did not produce expected results or revealed an issue.',
+              description:
+                  'Step did not produce expected results or revealed an issue.',
             ),
             SizedBox(height: 12),
             _HelpItem(
@@ -239,7 +243,7 @@ class StepActionButtons extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Got it'),
+            child: Text(l10n.gotItButton),
           ),
         ],
       ),

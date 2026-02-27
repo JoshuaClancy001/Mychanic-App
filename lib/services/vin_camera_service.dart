@@ -12,7 +12,7 @@ class VinCameraService {
 
   static Dio _createDio() {
     final dio = Dio();
-    
+
     dio.options = BaseOptions(
       baseUrl: 'https://api.openai.com/v1',
       connectTimeout: const Duration(seconds: 30),
@@ -36,7 +36,8 @@ class VinCameraService {
         maxWidth: 2400, // Higher resolution for better text recognition
         maxHeight: 1600,
         imageQuality: 90, // Higher quality for OCR accuracy
-        preferredCameraDevice: CameraDevice.rear, // Back camera for VIN scanning
+        preferredCameraDevice:
+            CameraDevice.rear, // Back camera for VIN scanning
       );
 
       if (image == null) {
@@ -75,6 +76,16 @@ class VinCameraService {
     }
   }
 
+  /// Process VIN from an image path (used by in-app camera scanner)
+  /// Returns the extracted VIN or empty string if no VIN found
+  Future<String?> captureVinFromImagePath(String imagePath) async {
+    try {
+      return await _extractVinFromImage(imagePath);
+    } catch (e) {
+      rethrow;
+    }
+  }
+
   /// Extract VIN from image using OpenAI Vision API
   /// This is FAST - typically responds in 1-2 seconds!
   Future<String?> _extractVinFromImage(String imagePath) async {
@@ -82,7 +93,7 @@ class VinCameraService {
       // Read image and convert to base64
       final imageBytes = await File(imagePath).readAsBytes();
       final base64Image = base64Encode(imageBytes);
-      
+
       // Call OpenAI Vision API (gpt-4o)
       final response = await _dio.post(
         '/chat/completions',
@@ -94,7 +105,8 @@ class VinCameraService {
               'content': [
                 {
                   'type': 'text',
-                  'text': '''You are an expert OCR system for mechanics working in vehicle garages. Extract the VIN (Vehicle Identification Number) from this image.
+                  'text':
+                      '''You are an expert OCR system for mechanics working in vehicle garages. Extract the VIN (Vehicle Identification Number) from this image.
 
 VIN SPECIFICATIONS:
 - EXACTLY 17 characters long
@@ -120,17 +132,18 @@ HANDLE CHALLENGING CONDITIONS:
 
 CRITICAL: Try your absolute best to find the VIN even in difficult conditions. Mechanics need this to work in real garages with poor lighting, grease, and challenging angles.
 
-OUTPUT: Return ONLY the 17-character VIN with no spaces, punctuation, or explanation. If truly impossible to find ANY 17-character code, return "NONE".'''
+OUTPUT: Return ONLY the 17-character VIN with no spaces, punctuation, or explanation. If truly impossible to find ANY 17-character code, return "NONE".''',
                 },
                 {
                   'type': 'image_url',
                   'image_url': {
                     'url': 'data:image/jpeg;base64,$base64Image',
-                    'detail': 'high' // High detail for better OCR in difficult lighting
-                  }
-                }
-              ]
-            }
+                    'detail':
+                        'high', // High detail for better OCR in difficult lighting
+                  },
+                },
+              ],
+            },
           ],
           'max_tokens': 100, // Allow more tokens for better extraction
           'temperature': 0.0, // Deterministic output for accuracy
@@ -138,24 +151,27 @@ OUTPUT: Return ONLY the 17-character VIN with no spaces, punctuation, or explana
       );
 
       // Extract VIN from response
-      final content = response.data['choices'][0]['message']['content'] as String;
-      
+      final content =
+          response.data['choices'][0]['message']['content'] as String;
+
       // Clean and extract VIN - handle various response formats
       String cleanedVin = content.trim().toUpperCase();
-      
+
       // Remove common prefixes/labels
       cleanedVin = cleanedVin.replaceAll(RegExp(r'VIN:?\s*'), '');
       cleanedVin = cleanedVin.replaceAll(RegExp(r'V\.I\.N\.?:?\s*'), '');
-      
+
       // Extract exactly 17 alphanumeric characters (excluding I, O, Q)
       final vinMatch = RegExp(r'[A-HJ-NPR-Z0-9]{17}').firstMatch(cleanedVin);
-      
+
       if (vinMatch != null) {
         final vin = vinMatch.group(0)!;
         return vin;
       }
-      
-      if (cleanedVin == 'NONE' || cleanedVin.contains('CANNOT') || cleanedVin.contains('NO VIN')) {
+
+      if (cleanedVin == 'NONE' ||
+          cleanedVin.contains('CANNOT') ||
+          cleanedVin.contains('NO VIN')) {
         return '';
       }
 
