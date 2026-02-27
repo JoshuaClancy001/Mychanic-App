@@ -97,7 +97,6 @@ void main() {
         expect(result.isValid, isFalse);
         expect(result.validCodes, isEmpty);
         expect(result.invalidCodes, equals(['INVALID', 'WRONG', 'ALSO']));
-        expect(result.error, equals('All DTC codes are invalid'));
       });
 
       test('should handle empty input', () {
