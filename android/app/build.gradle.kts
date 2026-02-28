@@ -38,8 +38,8 @@ android {
         applicationId = "com.mychanicai.app"
         minSdk = flutter.minSdkVersion // Android 5.0 (Lollipop) - minimum for most modern apps
         targetSdk = 35 // Android 15 - required by Play Store
-        versionCode = 8
-        versionName = "1.0.2"
+        versionCode = 3
+        versionName = "1.0.0"
         multiDexEnabled = true // Enable multidex for better compatibility
     }
 

@@ -65,7 +65,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
 
       // If authenticated and trying to access login, go to home
       if (isAuthenticated && state.matchedLocation.startsWith('/login')) {
-        return '/';
+        return '/home';
       }
 
       // No redirect needed
