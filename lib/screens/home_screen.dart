@@ -85,6 +85,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
+      useRootNavigator: true,
+      isDismissible: false,
+      enableDrag: false,
       builder: (context) => Container(
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.95),
@@ -110,13 +113,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               // Title
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-                child: Text(
-                  l10n.settings,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.charcoal,
-                  ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      l10n.settings,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.charcoal,
+                      ),
+                    ),
+                    CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      minSize: 32,
+                      onPressed: () => Navigator.pop(context),
+                      child: const Icon(
+                        Icons.close,
+                        color: AppTheme.charcoal,
+                        size: 24,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const Divider(height: 24, thickness: 0.5),
@@ -163,6 +181,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (context) => AlertDialog(
         title: Text(l10n.selectLanguage),
         content: Column(
@@ -211,6 +230,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (context) => AlertDialog(
         title: Text(l10n.aboutMychanic),
         content: Column(
@@ -284,6 +304,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (Platform.isIOS) {
       showCupertinoDialog(
         context: context,
+        barrierDismissible: false,
         builder: (BuildContext context) => CupertinoAlertDialog(
           title: Text(l10n.deleteChatSession),
           content: Text(l10n.deleteSessionConfirmation(sessionTitle)),
@@ -307,6 +328,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     } else {
       showDialog(
         context: context,
+        barrierDismissible: false,
         builder: (BuildContext context) => AlertDialog(
           title: Text(l10n.deleteChatSession),
           content: Text(l10n.deleteSessionConfirmation(sessionTitle)),

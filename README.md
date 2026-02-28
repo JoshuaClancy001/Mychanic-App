@@ -102,7 +102,7 @@ The Android build is configured with:
 
 - **Min SDK:** 21 (Android 5.0 Lollipop)
 - **Target SDK:** 34 (Android 14)
-- **Application ID:** `com.mychanic.mychanic`
+- **Application ID:** `com.mychanicai.app`
 - **MultiDex:** Enabled
 - **Tablet Support:** Yes
 - **ProGuard:** Configured for release builds

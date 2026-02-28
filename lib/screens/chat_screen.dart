@@ -695,6 +695,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
+      isDismissible: false,
+      enableDrag: false,
       builder: (context) => Container(
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.95),
@@ -718,15 +720,30 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ),
               ),
               // Title
-              const Padding(
-                padding: EdgeInsets.fromLTRB(24, 16, 24, 8),
-                child: Text(
-                  'Settings',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.charcoal,
-                  ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Settings',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.charcoal,
+                      ),
+                    ),
+                    CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      minSize: 32,
+                      onPressed: () => Navigator.pop(context),
+                      child: const Icon(
+                        Icons.close,
+                        color: AppTheme.charcoal,
+                        size: 24,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const Divider(height: 24, thickness: 0.5),
@@ -1022,8 +1039,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      isDismissible: true,
-      enableDrag: true,
+      isDismissible: false,
+      enableDrag: false,
       useSafeArea: false,
       constraints: const BoxConstraints.expand(),
       builder: (context) => SafeArea(
@@ -1287,8 +1304,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
-      isDismissible: true,
-      enableDrag: true,
+      isDismissible: false,
+      enableDrag: false,
       useSafeArea: false,
       builder: (context) {
         final l10n = AppLocalizations.of(context)!;

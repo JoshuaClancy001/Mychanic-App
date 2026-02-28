@@ -21,7 +21,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.mychanic.mychanic"
+    namespace = "com.mychanicai.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -35,7 +35,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.mychanic.mychanic"
+        applicationId = "com.mychanicai.app"
         minSdk = flutter.minSdkVersion // Android 5.0 (Lollipop) - minimum for most modern apps
         targetSdk = 35 // Android 15 - required by Play Store
         versionCode = 8

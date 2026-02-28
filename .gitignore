@@ -66,3 +66,8 @@ test/reports/
 *.db
 *.sqlite
 *.sqlite3
+
+#Flutter specific
+.flutter-plugins
+
+.flutter-plugins-dependencies
