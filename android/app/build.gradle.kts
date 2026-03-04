@@ -13,6 +13,16 @@ dependencies {
     implementation("androidx.multidex:multidex:2.0.1")
 }
 
+// Load local.properties (contains flutter.versionName and flutter.versionCode from pubspec.yaml)
+val localProperties = Properties()
+val localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localProperties.load(FileInputStream(localPropertiesFile))
+}
+
+val flutterVersionCode = localProperties.getProperty("flutter.versionCode")?.toIntOrNull() ?: 1
+val flutterVersionName = localProperties.getProperty("flutter.versionName") ?: "1.0.0"
+
 // Load keystore properties for release signing
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
@@ -38,8 +48,8 @@ android {
         applicationId = "com.mychanicai.app"
         minSdk = flutter.minSdkVersion // Android 5.0 (Lollipop) - minimum for most modern apps
         targetSdk = 35 // Android 15 - required by Play Store
-        versionCode = 3
-        versionName = "1.0.0"
+        versionCode = flutterVersionCode
+        versionName = flutterVersionName
         multiDexEnabled = true // Enable multidex for better compatibility
     }
 
