@@ -6,7 +6,7 @@ Your signed release AAB is ready to upload:
 - **File Location**: `/Users/issamune/Desktop/Sandbox/Mychanic/build/app/outputs/bundle/release/app-release.aab`
 - **File Size**: 43 MB
 - **Version**: 1.0.0 (Build 1)
-- **Package Name**: `com.mychanic.mychanic`
+- **Package Name**: `com.mychanicai.app`
 
 ## 📱 Upload to Play Console (Internal Testing/Beta)
 

@@ -16,12 +16,34 @@ import '../l10n/app_localizations.dart';
 // import '../screens/auth/email_verification_screen.dart'; // Disabled - keeping for potential future use
 import '../screens/auth/password_reset_otp_screen.dart';
 
+/// Bridges a Riverpod provider to a [Listenable] so GoRouter can use
+/// refreshListenable without being recreated on every state change.
+/// This prevents modals/dialogs from being auto-dismissed when auth state updates.
+class _GoRouterRefreshNotifier extends ChangeNotifier {
+  late final ProviderSubscription<dynamic> _subscription;
+
+  _GoRouterRefreshNotifier(Ref ref) {
+    _subscription = ref.listen(authProvider, (_, __) {
+      notifyListeners();
+    });
+  }
+
+  @override
+  void dispose() {
+    _subscription.close();
+    super.dispose();
+  }
+}
+
 final goRouterProvider = Provider<GoRouter>((ref) {
-  final authState = ref.watch(authProvider);
+  final refreshNotifier = _GoRouterRefreshNotifier(ref);
+  ref.onDispose(() => refreshNotifier.dispose());
 
   return GoRouter(
     initialLocation: '/home',
+    refreshListenable: refreshNotifier,
     redirect: (context, state) {
+      final authState = ref.read(authProvider);
       final isAuthenticated = authState.isAuthenticated;
       final isInitialized = authState.isInitialized;
       final isLoading = authState.isLoading;
@@ -43,7 +65,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
 
       // If authenticated and trying to access login, go to home
       if (isAuthenticated && state.matchedLocation.startsWith('/login')) {
-        return '/';
+        return '/home';
       }
 
       // No redirect needed
