@@ -10,6 +10,8 @@ import 'package:mychanic/models/requests/tsb_request.dart';
 import 'package:mychanic/models/responses/tsb_response.dart';
 import 'package:mychanic/models/requests/initial_hypotheses_request.dart';
 import 'package:mychanic/models/responses/initial_hypotheses_response.dart';
+import 'package:mychanic/models/requests/generate_test_request.dart';
+import 'package:mychanic/models/responses/generate_test_response.dart';
 
 class RealDiagnosticAIService implements DiagnosticAIService {
   RealDiagnosticAIService();
@@ -39,6 +41,15 @@ class RealDiagnosticAIService implements DiagnosticAIService {
     required String hypothesisName,
     required Vehicle vehicle,
     required List<String> priorTests,
+  }) async {
+    throw UnimplementedError('Real AI service not yet implemented');
+  }
+
+  @override
+  Future<GenerateTestResponse> generateTestFromRequest(
+    GenerateTestRequest request, {
+    required String sessionId,
+    required String parentId,
   }) async {
     throw UnimplementedError('Real AI service not yet implemented');
   }

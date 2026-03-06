@@ -12,6 +12,8 @@ import 'package:mychanic/models/requests/tsb_request.dart';
 import 'package:mychanic/models/responses/tsb_response.dart';
 import 'package:mychanic/models/requests/initial_hypotheses_request.dart';
 import 'package:mychanic/models/responses/initial_hypotheses_response.dart';
+import 'package:mychanic/models/requests/generate_test_request.dart';
+import 'package:mychanic/models/responses/generate_test_response.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:math';
 
@@ -227,6 +229,23 @@ class MockDiagnosticAIService implements DiagnosticAIService {
         createdAt: DateTime.now(),
       );
     }
+  }
+
+  @override
+  Future<GenerateTestResponse> generateTestFromRequest(
+    GenerateTestRequest request, {
+    required String sessionId,
+    required String parentId,
+  }) async {
+    await _simulateDelay();
+
+    final response = GenerateTestResponse.withHardcodedData(
+      sessionId: sessionId,
+      parentId: parentId,
+      hypothesisName: request.selectedHypothesis.name,
+    );
+
+    return response;
   }
 
   @override
