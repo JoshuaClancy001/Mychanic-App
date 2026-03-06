@@ -3,6 +3,7 @@ import 'package:mychanic/models/decision_tree/decision_root_node.dart';
 import 'package:mychanic/models/decision_tree/diagnosis_node.dart';
 import 'package:mychanic/models/decision_tree/hypothesis_options_node.dart';
 import 'package:mychanic/models/decision_tree/hypothesis_selected_node.dart';
+import 'package:mychanic/models/decision_tree/initial_questions_node.dart';
 import 'package:mychanic/models/decision_tree/test_node.dart';
 import 'package:mychanic/models/decision_tree/test_result_node.dart';
 import 'package:mychanic/models/decision_tree/user_prompt_node.dart';
@@ -35,7 +36,6 @@ abstract class DecisionNode {
 
   bool canBranchFrom();
 
-
   void removeChild(String childId) {
     children.removeWhere((child) => child.id == childId);
   }
@@ -45,7 +45,9 @@ abstract class DecisionNode {
   }
 
   factory DecisionNode.fromJson(Map<String, dynamic> json) {
-    final type = NodeType.values.firstWhere((t) => t.toString() == 'NodeType.${json['type']}');
+    final type = NodeType.values.firstWhere(
+      (t) => t.toString() == 'NodeType.${json['type']}',
+    );
     switch (type) {
       case NodeType.root:
         return RootNode.fromJson(json);
@@ -57,17 +59,14 @@ abstract class DecisionNode {
         return TestNode.fromJson(json);
       case NodeType.testResult:
         return TestResultNode.fromJson(json);
+      case NodeType.initialQuestions:
+        return InitialQuestionsNode.fromJson(json);
       case NodeType.userPrompt:
         return UserPromptNode.fromJson(json);
       case NodeType.aiGeneratedOptions:
         return AIGeneratedOptionsNode.fromJson(json);
       case NodeType.diagnosis:
-        return DiagnosisNode.fromJson(json);  
+        return DiagnosisNode.fromJson(json);
+    }
   }
-  }
-
-
-
-
-
 }

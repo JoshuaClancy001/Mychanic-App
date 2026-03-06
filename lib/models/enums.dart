@@ -4,12 +4,11 @@ enum SessionStatus {
   cancelled;
 
   String toJson() => name;
-  
+
   static SessionStatus fromJson(String json) {
     return SessionStatus.values.firstWhere((e) => e.name == json);
   }
 }
-
 
 enum NodeType {
   root,
@@ -17,6 +16,7 @@ enum NodeType {
   hypothesisSelected,
   test,
   testResult,
+  initialQuestions,
   userPrompt,
   aiGeneratedOptions,
   diagnosis;
@@ -31,7 +31,7 @@ enum StepStatus {
   skipped;
 
   String toJson() => name;
-  
+
   static StepStatus fromJson(String json) {
     return StepStatus.values.firstWhere((e) => e.name == json);
   }
@@ -43,7 +43,7 @@ enum FeedbackType {
   veryHelpful;
 
   String toJson() => name;
-  
+
   static FeedbackType fromJson(String json) {
     return FeedbackType.values.firstWhere((e) => e.name == json);
   }
@@ -56,7 +56,7 @@ enum SyncStatus {
   localOnly;
 
   String toJson() => name;
-  
+
   static SyncStatus fromJson(String json) {
     return SyncStatus.values.firstWhere((e) => e.name == json);
   }
@@ -69,7 +69,7 @@ enum UserRole {
   technician;
 
   String toJson() => name;
-  
+
   static UserRole fromJson(String json) {
     return UserRole.values.firstWhere((e) => e.name == json);
   }
@@ -90,7 +90,12 @@ enum UserRole {
       case UserRole.admin:
         return ['all'];
       case UserRole.manager:
-        return ['view_sessions', 'create_sessions', 'manage_users', 'view_analytics'];
+        return [
+          'view_sessions',
+          'create_sessions',
+          'manage_users',
+          'view_analytics',
+        ];
       case UserRole.technician:
         return ['view_sessions', 'create_sessions'];
     }
@@ -104,7 +109,7 @@ enum AuthStatus {
   error;
 
   String toJson() => name;
-  
+
   static AuthStatus fromJson(String json) {
     return AuthStatus.values.firstWhere((e) => e.name == json);
   }
@@ -117,7 +122,7 @@ enum ShopStatus {
   pending;
 
   String toJson() => name;
-  
+
   static ShopStatus fromJson(String json) {
     return ShopStatus.values.firstWhere((e) => e.name == json);
   }

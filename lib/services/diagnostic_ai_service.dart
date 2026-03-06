@@ -7,6 +7,8 @@ import 'package:mychanic/models/decision_tree/ai_generate_options_node.dart';
 import 'package:mychanic/models/vehicle.dart';
 import 'package:mychanic/models/requests/tsb_request.dart';
 import 'package:mychanic/models/responses/tsb_response.dart';
+import 'package:mychanic/models/requests/initial_hypotheses_request.dart';
+import 'package:mychanic/models/responses/initial_hypotheses_response.dart';
 
 /// Represents the AI's analysis of a test result
 class TestResultAnalysis {
@@ -24,9 +26,7 @@ class TestResultAnalysis {
   });
 }
 
-/// Abstract interface for diagnostic AI services
 abstract class DiagnosticAIService {
-  /// Generate initial hypothesis options based on vehicle info, symptoms, and DTC codes
   Future<List<Hypothesis>> generateInitialHypotheses({
     required Vehicle vehicle,
     required List<String> dtcCodes,
@@ -34,7 +34,10 @@ abstract class DiagnosticAIService {
     Map<String, String>? additionalContext,
   });
 
-  /// Generate a test to verify or rule out a hypothesis
+  Future<InitialHypothesesResponse> generateInitialHypothesesFromRequest(
+    InitialHypothesesRequest request,
+  );
+
   Future<TestNode> generateTest({
     required String sessionId,
     required String parentId,
@@ -44,7 +47,6 @@ abstract class DiagnosticAIService {
     required List<String> priorTests,
   });
 
-  /// Analyze a test result and determine next steps
   Future<TestResultAnalysis> analyzeTestResult({
     required String hypothesisName,
     required String testInstruction,
@@ -54,7 +56,6 @@ abstract class DiagnosticAIService {
     required int currentConfidence,
   });
 
-  /// Generate a diagnosis with repair steps based on confirmed hypothesis
   Future<DiagnosisNode> generateDiagnosis({
     required String sessionId,
     required String parentId,
@@ -64,7 +65,6 @@ abstract class DiagnosticAIService {
     required List<String> testResults,
   });
 
-  /// Generate options based on a user's open-ended question or prompt
   Future<List<String>> generateOptionsFromPrompt({
     required String userPrompt,
     required Vehicle vehicle,
@@ -72,7 +72,6 @@ abstract class DiagnosticAIService {
     required List<String> context,
   });
 
-  /// Generate new hypotheses when pivoting from a failed hypothesis
   Future<List<Hypothesis>> generatePivotHypotheses({
     required Vehicle vehicle,
     required List<String> dtcCodes,
@@ -82,8 +81,6 @@ abstract class DiagnosticAIService {
     required List<String> testResults,
   });
 
-  /// Generate a complete example diagnostic tree (for mock/testing)
-  /// Returns a RootNode with complete tree structure demonstrating all node types
   Future<RootNode> generateCompleteExampleTree({
     required String sessionId,
     required Vehicle vehicle,
@@ -91,7 +88,6 @@ abstract class DiagnosticAIService {
     required String symptoms,
   });
 
-  /// Generate a user prompt node asking for additional information
   Future<UserPromptNode> generateUserPrompt({
     required String sessionId,
     required String parentId,
@@ -99,7 +95,6 @@ abstract class DiagnosticAIService {
     required int testsCompletedCount,
   });
 
-  /// Generate AI options from user's response to a prompt
   Future<AIGeneratedOptionsNode> generateAIOptions({
     required String sessionId,
     required String parentId,
@@ -107,7 +102,6 @@ abstract class DiagnosticAIService {
     required String originalPrompt,
   });
 
-  /// Generate additional hypotheses based on user's additional context
   Future<List<Hypothesis>> generateAdditionalHypotheses({
     required Vehicle vehicle,
     required List<String> dtcCodes,
@@ -116,7 +110,6 @@ abstract class DiagnosticAIService {
     required String additionalContext,
   });
 
-  /// Generate a custom test based on user's specific request
   Future<TestNode> generateCustomTest({
     required String sessionId,
     required String parentId,
@@ -126,17 +119,11 @@ abstract class DiagnosticAIService {
     required List<String> priorTests,
   });
 
-  /// Get a general AI response to a user question without generating options
   Future<String> getGeneralResponse({
     required String sessionId,
     required String userQuestion,
     required String context,
   });
 
-  /// Get Technical Service Bulletins (TSBs) relevant to the diagnostic context
-  /// 
-  /// Takes a [TSBRequest] containing the vehicle info, DTC codes, symptoms, and context,
-  /// and returns a [TSBResponse] with a list of relevant Technical Service Bulletins
-  /// that can be displayed to the user.
   Future<TSBResponse> getTechnicalServiceBulletins(TSBRequest request);
 }

@@ -6,6 +6,7 @@ import 'package:mychanic/models/decision_tree/hypothesis_options_node.dart';
 import 'package:mychanic/models/decision_tree/hypothesis_selected_node.dart';
 import 'package:mychanic/models/decision_tree/test_node.dart';
 import 'package:mychanic/models/decision_tree/test_result_node.dart';
+import 'package:mychanic/models/decision_tree/initial_questions_node.dart';
 import 'package:mychanic/models/decision_tree/user_prompt_node.dart';
 import 'package:mychanic/models/decision_tree/ai_generate_options_node.dart';
 import 'package:mychanic/models/decision_tree/diagnosis_node.dart';
@@ -157,6 +158,19 @@ class _DiagnosticTreeViewScreenState
                             Icons.medical_services,
                             'Diagnosis',
                             AppTheme.successGreen,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    // Row 4
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildLegendItem(
+                            Icons.list_alt,
+                            'Initial Questions',
+                            const Color(0xFF6366F1),
                           ),
                         ),
                       ],
@@ -410,6 +424,8 @@ class _DiagnosticTreeViewScreenState
       return (Icons.hub, AppTheme.techBlue, 'Hypothesis Options');
     } else if (node is HypothesisSelectedNode) {
       return (Icons.check_circle, AppTheme.dtcCode, 'Selected Hypothesis');
+    } else if (node is InitialQuestionsNode) {
+      return (Icons.list_alt, const Color(0xFF6366F1), 'Initial Questions');
     } else if (node is TestNode) {
       return (Icons.science, AppTheme.warningOrange, 'Test');
     } else if (node is TestResultNode) {
@@ -429,6 +445,8 @@ class _DiagnosticTreeViewScreenState
       return '${node.options.length} options';
     } else if (node is HypothesisSelectedNode) {
       return node.selectedName;
+    } else if (node is InitialQuestionsNode) {
+      return 'Initial diagnostic questions';
     } else if (node is TestNode) {
       return node.instruction;
     } else if (node is TestResultNode) {

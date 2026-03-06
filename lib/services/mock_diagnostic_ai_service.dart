@@ -10,7 +10,10 @@ import 'package:mychanic/models/vehicle.dart';
 import 'package:mychanic/services/diagnostic_ai_service.dart';
 import 'package:mychanic/models/requests/tsb_request.dart';
 import 'package:mychanic/models/responses/tsb_response.dart';
+import 'package:mychanic/models/requests/initial_hypotheses_request.dart';
+import 'package:mychanic/models/responses/initial_hypotheses_response.dart';
 import 'package:uuid/uuid.dart';
+import 'dart:math';
 
 /// Mock implementation of DiagnosticAIService for testing without AI API calls
 ///
@@ -63,7 +66,7 @@ class MockDiagnosticAIService implements DiagnosticAIService {
 
     // Mock hypotheses based on common scenarios
     // The additionalContext from follow-up questions is incorporated in a real AI scenario
-    return [
+    final hypotheses = [
       Hypothesis(
         id: _uuid.v4(),
         name: 'Faulty Mass Airflow Sensor',
@@ -98,6 +101,11 @@ class MockDiagnosticAIService implements DiagnosticAIService {
         difficulty: DifficultyLevel.easy,
       ),
     ];
+
+    // Shuffle the hypotheses randomly
+    hypotheses.shuffle(Random());
+
+    return hypotheses;
   }
 
   @override
@@ -483,7 +491,7 @@ class MockDiagnosticAIService implements DiagnosticAIService {
     await _simulateDelay();
 
     // Generate alternative hypotheses
-    return [
+    final hypotheses = [
       Hypothesis(
         id: _uuid.v4(),
         name: 'Faulty Engine Control Module',
@@ -515,6 +523,11 @@ class MockDiagnosticAIService implements DiagnosticAIService {
         difficulty: DifficultyLevel.moderate,
       ),
     ];
+
+    // Shuffle the hypotheses randomly
+    hypotheses.shuffle(Random());
+
+    return hypotheses;
   }
 
   @override
@@ -1614,6 +1627,20 @@ class MockDiagnosticAIService implements DiagnosticAIService {
     // In the future, this would call the AI with request.systemPrompt and request.userPrompt
     return TSBResponse.withHardcodedData(
       rawContent: 'Mock TSB data - using hardcoded bulletins',
+      generatedAt: DateTime.now(),
+    );
+  }
+
+  @override
+  Future<InitialHypothesesResponse> generateInitialHypothesesFromRequest(
+    InitialHypothesesRequest request,
+  ) async {
+    await _simulateDelay();
+
+    // Return hardcoded hypotheses for now
+    // In the future, this would call the AI with request.systemPrompt and request.userPrompt
+    return InitialHypothesesResponse.withHardcodedData(
+      rawContent: 'Mock hypothesis data - using hardcoded hypotheses',
       generatedAt: DateTime.now(),
     );
   }

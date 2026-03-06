@@ -249,11 +249,6 @@ class _HypothesisCard extends StatelessWidget {
                     label: '${hypothesis.estimatedTimeMinutes} min',
                     color: AppTheme.primaryColor,
                   ),
-                  _InfoChip(
-                    icon: _getDifficultyIcon(hypothesis.difficulty),
-                    label: _getDifficultyLabel(hypothesis.difficulty),
-                    color: _getDifficultyColor(hypothesis.difficulty),
-                  ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -298,39 +293,6 @@ class _HypothesisCard extends StatelessWidget {
     if (confidence >= 70) return AppTheme.successGreen;
     if (confidence >= 50) return AppTheme.warningOrange;
     return AppTheme.mediumGray;
-  }
-
-  IconData _getDifficultyIcon(DifficultyLevel difficulty) {
-    switch (difficulty) {
-      case DifficultyLevel.easy:
-        return Icons.sentiment_satisfied;
-      case DifficultyLevel.moderate:
-        return Icons.sentiment_neutral;
-      case DifficultyLevel.complex:
-        return Icons.sentiment_dissatisfied;
-    }
-  }
-
-  String _getDifficultyLabel(DifficultyLevel difficulty) {
-    switch (difficulty) {
-      case DifficultyLevel.easy:
-        return 'Easy';
-      case DifficultyLevel.moderate:
-        return 'Moderate';
-      case DifficultyLevel.complex:
-        return 'Complex';
-    }
-  }
-
-  Color _getDifficultyColor(DifficultyLevel difficulty) {
-    switch (difficulty) {
-      case DifficultyLevel.easy:
-        return AppTheme.successGreen;
-      case DifficultyLevel.moderate:
-        return AppTheme.warningOrange;
-      case DifficultyLevel.complex:
-        return AppTheme.errorRed;
-    }
   }
 }
 

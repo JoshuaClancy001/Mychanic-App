@@ -8,6 +8,7 @@ import 'package:mychanic/models/decision_tree/test_result_node.dart';
 import 'package:mychanic/models/decision_tree/user_prompt_node.dart';
 import 'package:mychanic/models/decision_tree/ai_generate_options_node.dart';
 import 'package:mychanic/models/decision_tree/diagnosis_node.dart';
+import 'package:mychanic/models/decision_tree/initial_questions_node.dart';
 import 'package:mychanic/models/vehicle.dart';
 import 'package:mychanic/services/diagnostic_ai_provider.dart';
 import 'package:mychanic/models/requests/tsb_request.dart';
@@ -94,14 +95,6 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
 
     try {
       final sessionId = _uuid.v4();
-      final aiService = DiagnosticAIProvider.getService();
-
-      // Generate initial hypotheses
-      final hypotheses = await aiService.generateInitialHypotheses(
-        vehicle: vehicle,
-        dtcCodes: dtcCodes,
-        symptoms: symptoms,
-      );
 
       // Create root node
       final rootId = _uuid.v4();
@@ -115,29 +108,12 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         children: [],
       );
 
-      // Create hypothesis options node
-      final hypothesesNode = HypothesisOptionsNode(
+      // Create initial follow-up questions node (don't generate hypotheses yet)
+      final followUpNode = InitialQuestionsNode(
         id: _uuid.v4(),
         sessionId: sessionId,
         parentId: rootId,
-        options: hypotheses,
-        source: HypothesisSource.aiInitial,
         createdAt: DateTime.now(),
-      );
-
-      root.addChild(hypothesesNode);
-
-      // Create initial follow-up questions node
-      final followUpNode = UserPromptNode(
-        id: _uuid.v4(),
-        sessionId: sessionId,
-        parentId: rootId,
-        promptText: 'Initial Questions',
-        createdAt: DateTime.now(),
-        context: PromptContext(
-          testsCompleted: 0,
-          source: PromptSource.general,
-        ),
       );
 
       root.addChild(followUpNode);
@@ -200,6 +176,33 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     Hypothesis selectedHypothesis,
     HypothesisOptionsNode parentNode,
   ) async {
+    // Check if this hypothesis was already selected before
+    HypothesisSelectedNode? existingSelectedNode;
+    try {
+      existingSelectedNode = parentNode.children
+          .whereType<HypothesisSelectedNode>()
+          .firstWhere((node) => node.selectedOptionId == selectedHypothesis.id);
+    } catch (e) {
+      // Not found, will create new node
+    }
+
+    if (existingSelectedNode != null && existingSelectedNode.children.isNotEmpty) {
+      // Navigate to the existing test node instead of creating a new one
+      final existingTest = existingSelectedNode.children.first;
+
+      // Push current node to history before navigating
+      final newHistory = state.currentNode != null
+          ? [...state.navigationHistory, state.currentNode!]
+          : state.navigationHistory;
+
+      state = state.copyWith(
+        currentNode: existingTest,
+        navigationHistory: newHistory,
+        isLoading: false,
+      );
+      return;
+    }
+
     state = state.copyWith(isLoading: true, error: null);
 
     try {
@@ -730,7 +733,7 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
   }
 
   /// Get cached Technical Service Bulletins for this session
-  /// 
+  ///
   /// Returns the TSBs that were fetched when follow-up questions were submitted.
   /// Does not make a new API call - uses the cached response from session start.
   TSBResponse? getTechnicalServiceBulletins() {
@@ -837,7 +840,9 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         followUpAnswers: answers,
       );
 
-      final tsbResponse = await aiService.getTechnicalServiceBulletins(tsbRequest);
+      final tsbResponse = await aiService.getTechnicalServiceBulletins(
+        tsbRequest,
+      );
 
       state = updatedState.copyWith(
         followUpAnswers: answers,

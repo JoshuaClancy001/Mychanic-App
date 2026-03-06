@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mychanic/models/decision_tree/user_prompt_node.dart';
+import 'package:mychanic/models/decision_tree/initial_questions_node.dart';
 import 'package:mychanic/providers/diagnostic_session_provider.dart';
 import 'package:mychanic/utils/app_theme.dart';
 
 /// Screen for collecting follow-up information before generating hypotheses
 class FollowUpQuestionsScreen extends ConsumerStatefulWidget {
-  final UserPromptNode node;
+  final InitialQuestionsNode node;
 
   const FollowUpQuestionsScreen({super.key, required this.node});
 
@@ -15,7 +15,8 @@ class FollowUpQuestionsScreen extends ConsumerStatefulWidget {
       _FollowUpQuestionsScreenState();
 }
 
-class _FollowUpQuestionsScreenState extends ConsumerState<FollowUpQuestionsScreen> {
+class _FollowUpQuestionsScreenState
+    extends ConsumerState<FollowUpQuestionsScreen> {
   // Controllers for the two follow-up questions
   late final TextEditingController _question1Controller;
   late final TextEditingController _question2Controller;
@@ -104,16 +105,10 @@ class _FollowUpQuestionsScreenState extends ConsumerState<FollowUpQuestionsScree
         // Header
         Container(
           padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppTheme.mychanicBlue,
-          ),
+          decoration: BoxDecoration(color: AppTheme.mychanicBlue),
           child: Row(
             children: [
-              const Icon(
-                Icons.quiz,
-                color: Colors.white,
-                size: 32,
-              ),
+              const Icon(Icons.quiz, color: Colors.white, size: 32),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -129,10 +124,7 @@ class _FollowUpQuestionsScreenState extends ConsumerState<FollowUpQuestionsScree
                     ),
                     const Text(
                       'Share your observations and available tools',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.white70,
-                      ),
+                      style: TextStyle(fontSize: 14, color: Colors.white70),
                     ),
                   ],
                 ),
@@ -146,6 +138,7 @@ class _FollowUpQuestionsScreenState extends ConsumerState<FollowUpQuestionsScree
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Question 1
@@ -160,10 +153,7 @@ class _FollowUpQuestionsScreenState extends ConsumerState<FollowUpQuestionsScree
                 const SizedBox(height: 8),
                 const Text(
                   'Describe any preliminary checks you\'ve performed, observations you\'ve made, or components you\'ve already ruled out.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: AppTheme.mediumGray,
-                  ),
+                  style: TextStyle(fontSize: 14, color: AppTheme.mediumGray),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -171,7 +161,8 @@ class _FollowUpQuestionsScreenState extends ConsumerState<FollowUpQuestionsScree
                   minLines: 3,
                   maxLines: 5,
                   decoration: InputDecoration(
-                    hintText: 'e.g., Battery voltage is good, no leaks visible, starter works fine...',
+                    hintText:
+                        'e.g., Battery voltage is good, no leaks visible, starter works fine...',
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -192,10 +183,7 @@ class _FollowUpQuestionsScreenState extends ConsumerState<FollowUpQuestionsScree
                 const SizedBox(height: 8),
                 const Text(
                   'List the diagnostic tools and equipment you have available to help investigate this issue.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: AppTheme.mediumGray,
-                  ),
+                  style: TextStyle(fontSize: 14, color: AppTheme.mediumGray),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -203,7 +191,8 @@ class _FollowUpQuestionsScreenState extends ConsumerState<FollowUpQuestionsScree
                   minLines: 3,
                   maxLines: 5,
                   decoration: InputDecoration(
-                    hintText: 'e.g., Digital multimeter, OBD2 scanner, fuel pressure gauge...',
+                    hintText:
+                        'e.g., Digital multimeter, OBD2 scanner, fuel pressure gauge...',
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -214,7 +203,10 @@ class _FollowUpQuestionsScreenState extends ConsumerState<FollowUpQuestionsScree
 
                 // Info box
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: AppTheme.backgroundGray,
                     borderRadius: BorderRadius.circular(8),
@@ -225,9 +217,9 @@ class _FollowUpQuestionsScreenState extends ConsumerState<FollowUpQuestionsScree
                       Icon(
                         Icons.info_outline,
                         color: AppTheme.mychanicBlue,
-                        size: 20,
+                        size: 18,
                       ),
-                      SizedBox(width: 12),
+                      SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'Your observations and available tools will help tailor the diagnostic approach.',
@@ -256,7 +248,9 @@ class _FollowUpQuestionsScreenState extends ConsumerState<FollowUpQuestionsScree
               ElevatedButton(
                 onPressed: bothAnswered ? _submitAnswers : null,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: bothAnswered ? AppTheme.mychanicBlue : AppTheme.lightGray,
+                  backgroundColor: bothAnswered
+                      ? AppTheme.mychanicBlue
+                      : AppTheme.lightGray,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
@@ -266,10 +260,7 @@ class _FollowUpQuestionsScreenState extends ConsumerState<FollowUpQuestionsScree
                 ),
                 child: const Text(
                   'Generate Hypotheses',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
               ),
               const SizedBox(height: 12),
@@ -278,9 +269,7 @@ class _FollowUpQuestionsScreenState extends ConsumerState<FollowUpQuestionsScree
                 onPressed: _skipQuestions,
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  side: const BorderSide(
-                    color: AppTheme.mediumGray,
-                  ),
+                  side: const BorderSide(color: AppTheme.mediumGray),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),

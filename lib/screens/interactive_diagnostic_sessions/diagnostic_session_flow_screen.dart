@@ -7,6 +7,7 @@ import 'package:mychanic/models/decision_tree/test_node.dart';
 import 'package:mychanic/models/decision_tree/user_prompt_node.dart';
 import 'package:mychanic/models/decision_tree/ai_generate_options_node.dart';
 import 'package:mychanic/models/decision_tree/diagnosis_node.dart';
+import 'package:mychanic/models/decision_tree/initial_questions_node.dart';
 import 'package:mychanic/providers/diagnostic_session_provider.dart';
 import 'package:mychanic/screens/interactive_diagnostic_sessions/follow_up_questions_screen.dart';
 import 'package:mychanic/screens/interactive_diagnostic_sessions/user_prompt_screen.dart';
@@ -67,9 +68,7 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
             onPressed: () => _showGeneralQuestionSheet(context, ref),
           ),
           if (sessionState.currentNode != null &&
-              !(sessionState.currentNode is UserPromptNode &&
-                  (sessionState.currentNode as UserPromptNode).promptText ==
-                      'Initial Questions'))
+              sessionState.currentNode is! InitialQuestionsNode)
             IconButton(
               icon: const Icon(Icons.library_books),
               tooltip: 'View TSBs',
@@ -120,13 +119,10 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
       return HypothesisSelectionScreen(node: node);
     } else if (node is TestNode) {
       return TestExecutionScreen(node: node);
+    } else if (node is InitialQuestionsNode) {
+      return FollowUpQuestionsScreen(node: node);
     } else if (node is UserPromptNode) {
-      // Check if this is the initial follow-up questions node
-      if (node.promptText == 'Initial Questions') {
-        return FollowUpQuestionsScreen(node: node);
-      } else {
-        return UserPromptScreen(node: node);
-      }
+      return UserPromptScreen(node: node);
     } else if (node is AIGeneratedOptionsNode) {
       return AIOptionsScreen(node: node);
     } else if (node is DiagnosisNode) {
