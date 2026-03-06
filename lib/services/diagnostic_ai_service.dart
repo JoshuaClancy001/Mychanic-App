@@ -29,6 +29,7 @@ abstract class DiagnosticAIService {
     required Vehicle vehicle,
     required List<String> dtcCodes,
     required String symptoms,
+    Map<String, String>? additionalContext,
   });
 
   /// Generate a test to verify or rule out a hypothesis

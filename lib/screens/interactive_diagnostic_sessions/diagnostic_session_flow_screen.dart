@@ -8,9 +8,10 @@ import 'package:mychanic/models/decision_tree/user_prompt_node.dart';
 import 'package:mychanic/models/decision_tree/ai_generate_options_node.dart';
 import 'package:mychanic/models/decision_tree/diagnosis_node.dart';
 import 'package:mychanic/providers/diagnostic_session_provider.dart';
+import 'package:mychanic/screens/interactive_diagnostic_sessions/follow_up_questions_screen.dart';
+import 'package:mychanic/screens/interactive_diagnostic_sessions/user_prompt_screen.dart';
 import 'package:mychanic/screens/interactive_diagnostic_sessions/hypothesis_selection_screen.dart';
 import 'package:mychanic/screens/interactive_diagnostic_sessions/test_execution_screen.dart';
-import 'package:mychanic/screens/interactive_diagnostic_sessions/user_prompt_screen.dart';
 import 'package:mychanic/screens/interactive_diagnostic_sessions/ai_options_screen.dart';
 import 'package:mychanic/screens/interactive_diagnostic_sessions/diagnosis_result_screen.dart';
 import 'package:mychanic/utils/app_theme.dart';
@@ -116,7 +117,12 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
     } else if (node is TestNode) {
       return TestExecutionScreen(node: node);
     } else if (node is UserPromptNode) {
-      return UserPromptScreen(node: node);
+      // Check if this is the initial follow-up questions node
+      if (node.promptText == 'Initial Questions') {
+        return FollowUpQuestionsScreen(node: node);
+      } else {
+        return UserPromptScreen(node: node);
+      }
     } else if (node is AIGeneratedOptionsNode) {
       return AIOptionsScreen(node: node);
     } else if (node is DiagnosisNode) {

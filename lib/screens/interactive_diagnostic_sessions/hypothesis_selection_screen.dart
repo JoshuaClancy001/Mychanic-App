@@ -77,7 +77,7 @@ class _HypothesisSelectionScreenState
               ),
               const SizedBox(height: 12),
               const Text(
-                'Based on the symptoms and diagnostic codes, here are the most likely causes:',
+                'Based on the car, symptoms, and diagnostic codes, here are the most likely causes:',
                 style: TextStyle(fontSize: 14, color: Colors.black87),
               ),
             ],

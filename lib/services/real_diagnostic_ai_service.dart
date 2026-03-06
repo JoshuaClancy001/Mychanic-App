@@ -22,12 +22,14 @@ class RealDiagnosticAIService implements DiagnosticAIService {
     required Vehicle vehicle,
     required List<String> dtcCodes,
     required String symptoms,
+    Map<String, String>? additionalContext,
   }) async {
     // TODO: Implement real AI call
     // 1. Format prompt with vehicle info, DTC codes, and symptoms
-    // 2. Call AI API to generate hypotheses
-    // 3. Parse response into Hypothesis objects
-    // 4. Return sorted by confidence
+    // 2. Include additional context (follow-up answers) if provided
+    // 3. Call AI API to generate hypotheses
+    // 4. Parse response into Hypothesis objects
+    // 5. Return sorted by confidence
 
     throw UnimplementedError('Real AI service not yet implemented');
   }

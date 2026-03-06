@@ -22,6 +22,7 @@ class DiagnosticSessionState {
   final String symptoms;
   final bool isLoading;
   final String? error;
+  final Map<String, String> followUpAnswers;
 
   /// Navigation history stack - tracks nodes user has visited
   final List<DecisionNode> navigationHistory;
@@ -35,6 +36,7 @@ class DiagnosticSessionState {
     this.symptoms = '',
     this.isLoading = false,
     this.error,
+    this.followUpAnswers = const {},
     this.navigationHistory = const [],
   });
 
@@ -47,6 +49,7 @@ class DiagnosticSessionState {
     String? symptoms,
     bool? isLoading,
     String? error,
+    Map<String, String>? followUpAnswers,
     List<DecisionNode>? navigationHistory,
   }) {
     return DiagnosticSessionState(
@@ -58,6 +61,7 @@ class DiagnosticSessionState {
       symptoms: symptoms ?? this.symptoms,
       isLoading: isLoading ?? this.isLoading,
       error: error,
+      followUpAnswers: followUpAnswers ?? this.followUpAnswers,
       navigationHistory: navigationHistory ?? this.navigationHistory,
     );
   }
@@ -115,10 +119,25 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
 
       root.addChild(hypothesesNode);
 
+      // Create initial follow-up questions node
+      final followUpNode = UserPromptNode(
+        id: _uuid.v4(),
+        sessionId: sessionId,
+        parentId: rootId,
+        promptText: 'Initial Questions',
+        createdAt: DateTime.now(),
+        context: PromptContext(
+          testsCompleted: 0,
+          source: PromptSource.general,
+        ),
+      );
+
+      root.addChild(followUpNode);
+
       state = state.copyWith(
         sessionId: sessionId,
         rootNode: root,
-        currentNode: hypothesesNode,
+        currentNode: followUpNode,
         vehicle: vehicle,
         dtcCodes: dtcCodes,
         symptoms: symptoms,
@@ -758,6 +777,52 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
   void confirmDiagnosis(DiagnosisNode diagnosis) {
     diagnosis.confirm();
     state = state.copyWith(rootNode: state.rootNode);
+  }
+
+  /// Handle follow-up question answers and generate hypotheses
+  Future<void> submitFollowUpAnswers({
+    required Map<String, String> answers,
+  }) async {
+    state = state.copyWith(isLoading: true, error: null);
+
+    try {
+      final aiService = DiagnosticAIProvider.getService();
+
+      // Store the follow-up answers
+      final updatedState = state.copyWith(followUpAnswers: answers);
+
+      // Generate initial hypotheses with follow-up context
+      final hypotheses = await aiService.generateInitialHypotheses(
+        vehicle: updatedState.vehicle!,
+        dtcCodes: updatedState.dtcCodes,
+        symptoms: updatedState.symptoms,
+        additionalContext: answers, // Pass answers as context
+      );
+
+      // Create hypothesis options node as child of current follow-up node
+      final hypothesesNode = HypothesisOptionsNode(
+        id: _uuid.v4(),
+        sessionId: updatedState.sessionId!,
+        parentId: updatedState.currentNode!.id,
+        options: hypotheses,
+        source: HypothesisSource.aiInitial,
+        createdAt: DateTime.now(),
+      );
+
+      // Add to current node's children
+      updatedState.currentNode!.addChild(hypothesesNode);
+
+      state = updatedState.copyWith(
+        followUpAnswers: answers,
+        currentNode: hypothesesNode,
+        isLoading: false,
+      );
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        error: 'Failed to process follow-up answers: $e',
+      );
+    }
   }
 
   /// Mark repair as completed

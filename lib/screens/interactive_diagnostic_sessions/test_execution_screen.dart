@@ -63,39 +63,6 @@ class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
         );
   }
 
-  void _skipTest() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Skip This Test?'),
-        content: const Text(
-          'Skipping tests may reduce diagnostic accuracy. Are you sure?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              widget.node.skipped = true;
-              widget.node.skipReason = 'User skipped';
-              Navigator.pop(context);
-              // For now, just mark as complete with no result
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(const SnackBar(content: Text('Test skipped')));
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.warningOrange,
-            ),
-            child: const Text('Skip'),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _requestDifferentTest() {
     if (_requestController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -261,14 +228,6 @@ class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: TextButton(
-                      onPressed: _skipTest,
-                      child: const Text('Skip This Test'),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
                 ],
 
                 // Record results section (if started)
@@ -391,52 +350,6 @@ class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                  ),
-                ],
-
-                // Request different test input
-                if (_testStarted && !isCompleted) ...[
-                  const SizedBox(height: 24),
-                  const Divider(),
-                  const SizedBox(height: 16),
-                  const Text(
-                    '🔄 This test doesn\'t seem right?',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _requestController,
-                    decoration: const InputDecoration(
-                      hintText: 'Explain what you want to test instead...',
-                      hintStyle: TextStyle(fontSize: 14),
-                      border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.all(12),
-                    ),
-                    maxLines: 2,
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: _isRequestingNewTest
-                          ? null
-                          : _requestDifferentTest,
-                      icon: _isRequestingNewTest
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.autorenew),
-                      label: Text(
-                        _isRequestingNewTest
-                            ? 'Generating...'
-                            : 'Generate Different Test',
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.all(12),
                       ),
                     ),
                   ),

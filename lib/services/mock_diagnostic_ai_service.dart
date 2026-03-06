@@ -55,10 +55,12 @@ class MockDiagnosticAIService implements DiagnosticAIService {
     required Vehicle vehicle,
     required List<String> dtcCodes,
     required String symptoms,
+    Map<String, String>? additionalContext,
   }) async {
     await _simulateDelay();
 
     // Mock hypotheses based on common scenarios
+    // The additionalContext from follow-up questions is incorporated in a real AI scenario
     return [
       Hypothesis(
         id: _uuid.v4(),
@@ -66,7 +68,8 @@ class MockDiagnosticAIService implements DiagnosticAIService {
         confidence: 75,
         reasoning:
             'P0101 code indicates MAF sensor circuit range/performance issue. '
-            'Symptoms of rough idle and poor acceleration align with MAF failure.',
+            'Symptoms of rough idle and poor acceleration align with MAF failure.'
+            '${additionalContext != null ? ' Additional context considered.' : ''}',
         estimatedTimeMinutes: 30,
         difficulty: DifficultyLevel.easy,
       ),
@@ -76,7 +79,8 @@ class MockDiagnosticAIService implements DiagnosticAIService {
         confidence: 65,
         reasoning:
             'Rough idle and lean codes can indicate unmetered air entering engine. '
-            'Check for cracked hoses or intake manifold gasket leak.',
+            'Check for cracked hoses or intake manifold gasket leak.'
+            '${additionalContext != null ? ' Additional context considered.' : ''}',
         estimatedTimeMinutes: 45,
         difficulty: DifficultyLevel.moderate,
       ),
@@ -86,7 +90,8 @@ class MockDiagnosticAIService implements DiagnosticAIService {
         confidence: 50,
         reasoning:
             'Carbon buildup on throttle body can cause idle issues and trigger MAF codes. '
-            'Less likely but worth checking if other tests are negative.',
+            'Less likely but worth checking if other tests are negative.'
+            '${additionalContext != null ? ' Additional context considered.' : ''}',
         estimatedTimeMinutes: 20,
         difficulty: DifficultyLevel.easy,
       ),
