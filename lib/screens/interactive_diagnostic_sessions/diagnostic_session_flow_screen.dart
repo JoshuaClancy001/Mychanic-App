@@ -66,6 +66,11 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
             onPressed: () => _showGeneralQuestionSheet(context, ref),
           ),
           IconButton(
+            icon: const Icon(Icons.library_books),
+            tooltip: 'View TSBs',
+            onPressed: () => _showTSBLinksSheet(context),
+          ),
+          IconButton(
             icon: const Icon(Icons.account_tree),
             tooltip: 'View Tree',
             onPressed: () {
@@ -355,6 +360,159 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
               ),
             );
           },
+        );
+      },
+    );
+  }
+
+  void _showTSBLinksSheet(BuildContext context) {
+    // Hardcoded TSB links for now
+    final tsbLinks = [
+      {
+        'title': 'Honda Civic Engine Rough Idle TSB',
+        'number': 'TSB-2015-001',
+        'url': 'https://example.com/tsb/2015-001',
+      },
+      {
+        'title': 'MAF Sensor Circuit Performance Issues',
+        'number': 'TSB-P0101-002',
+        'url': 'https://example.com/tsb/p0101-002',
+      },
+      {
+        'title': 'Fuel System Lean Condition Diagnosis',
+        'number': 'TSB-P0171-003',
+        'url': 'https://example.com/tsb/p0171-003',
+      },
+      {
+        'title': 'Intake Manifold Gasket Leak Inspection',
+        'number': 'TSB-2015-004',
+        'url': 'https://example.com/tsb/2015-004',
+      },
+      {
+        'title': 'Vacuum System Leak Detection Procedure',
+        'number': 'TSB-2015-005',
+        'url': 'https://example.com/tsb/2015-005',
+      },
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return Padding(
+          padding: const EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 20,
+            bottom: 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.library_books, color: Color(0xFFDB2777)),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'Technical Service Bulletins (TSBs)',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(sheetContext),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Manufacturer bulletins related to common issues and solutions for this vehicle.',
+                style: TextStyle(fontSize: 13, color: AppTheme.mediumGray),
+              ),
+              const SizedBox(height: 16),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: tsbLinks.length,
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final tsb = tsbLinks[index];
+                    return GestureDetector(
+                      onTap: () {
+                        // TODO: Open URL in browser or display full TSB content
+                        ScaffoldMessenger.of(sheetContext).showSnackBar(
+                          SnackBar(
+                            content: Text('Opening: ${tsb['number']}'),
+                            backgroundColor: AppTheme.primaryColor,
+                          ),
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: AppTheme.mediumGray.withOpacity(0.3),
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tsb['number']!,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFFDB2777),
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              tsb['title']!,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.link,
+                                  size: 16,
+                                  color: Color(0xFFDB2777),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    tsb['url']!,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Color(0xFFDB2777),
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
