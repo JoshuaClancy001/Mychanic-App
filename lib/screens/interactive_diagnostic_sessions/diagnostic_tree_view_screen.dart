@@ -317,14 +317,18 @@ class _DiagnosticTreeViewScreenState
     Color color,
     String label,
   ) {
+    final isRootNode = node is RootNode;
+
     return InkWell(
       borderRadius: BorderRadius.circular(12),
-      onTap: () {
-        ref
-            .read(diagnosticSessionProvider.notifier)
-            .navigateToNode(node, pushToHistory: true);
-        Navigator.pop(context);
-      },
+      onTap: isRootNode
+          ? null
+          : () {
+              ref
+                  .read(diagnosticSessionProvider.notifier)
+                  .navigateToNode(node, pushToHistory: true);
+              Navigator.pop(context);
+            },
       child: Container(
         width: 200,
         padding: const EdgeInsets.all(12),

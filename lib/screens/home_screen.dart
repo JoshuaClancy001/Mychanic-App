@@ -10,7 +10,6 @@ import '../utils/app_router.dart';
 import '../utils/app_theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/session_history_provider.dart';
-import '../providers/language_provider.dart';
 import '../models/diagnostic_session.dart';
 import '../models/enums.dart';
 
@@ -77,164 +76,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     } else {
       return '${date.month}/${date.day}/${date.year}';
     }
-  }
-
-  void _showSettingsMenu(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.95),
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(20),
-            topRight: Radius.circular(20),
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Handle bar
-              Container(
-                margin: const EdgeInsets.only(top: 12, bottom: 8),
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              // Title
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-                child: Text(
-                  l10n.settings,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.charcoal,
-                  ),
-                ),
-              ),
-              const Divider(height: 24, thickness: 0.5),
-
-              // Menu items
-              _IOSMenuTile(
-                icon: Icons.language,
-                title: l10n.language,
-                onTap: () {
-                  Navigator.pop(context);
-                  _showLanguageDialog(context);
-                },
-              ),
-              const Divider(height: 1, thickness: 0.5),
-              _IOSMenuTile(
-                icon: Icons.info_outline,
-                title: l10n.about,
-                onTap: () {
-                  Navigator.pop(context);
-                  _showAboutDialog(context);
-                },
-              ),
-              const Divider(height: 1, thickness: 0.5),
-              _IOSMenuTile(
-                icon: Icons.logout,
-                title: l10n.logout,
-                isDestructive: true,
-                onTap: () {
-                  Navigator.pop(context);
-                  _handleLogout();
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showLanguageDialog(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final currentLocale = ref.read(languageProvider);
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.selectLanguage),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            RadioListTile<String>(
-              title: Text(l10n.english),
-              value: 'en',
-              groupValue: currentLocale.languageCode,
-              onChanged: (value) {
-                if (value != null) {
-                  ref
-                      .read(languageProvider.notifier)
-                      .setLanguage(Locale(value));
-                  Navigator.pop(context);
-                }
-              },
-            ),
-            RadioListTile<String>(
-              title: Text(l10n.spanish),
-              value: 'es',
-              groupValue: currentLocale.languageCode,
-              onChanged: (value) {
-                if (value != null) {
-                  ref
-                      .read(languageProvider.notifier)
-                      .setLanguage(Locale(value));
-                  Navigator.pop(context);
-                }
-              },
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(l10n.cancel),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showAboutDialog(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.aboutMychanic),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.version),
-            const SizedBox(height: 8),
-            Text(l10n.aiPoweredDiagnostic),
-            const SizedBox(height: 16),
-            Text(
-              l10n.copyright,
-              style: const TextStyle(fontSize: 12, color: AppTheme.mediumGray),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(l10n.close),
-          ),
-        ],
-      ),
-    );
   }
 
   void _showFeedbackDialog(BuildContext context) async {
@@ -364,18 +205,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
   }
 
-  void _handleLogout() async {
-    await ref.read(authProvider.notifier).signOut();
-    if (mounted) {
-      context.go('/login');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final currentUser = ref.watch(currentUserProvider);
-    final currentShop = ref.watch(currentShopProvider);
     final historyState = ref.watch(sessionHistoryProvider);
 
     final recentSessions = historyState.sessions
@@ -394,16 +227,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         foregroundColor: Colors.white,
         elevation: 0,
         automaticallyImplyLeading: false, // Remove default back button
-        leading: Padding(
-          padding: const EdgeInsets.only(
-            left: 8.0,
-          ), // Align with button padding
-          child: IconButton(
-            icon: const Icon(Icons.settings, color: Colors.white, size: 28),
-            onPressed: () => _showSettingsMenu(context),
-            tooltip: l10n.settingsTooltip,
-          ),
-        ),
       ),
       body: Stack(
         children: [
@@ -750,41 +573,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
-  Widget _buildStatCard({
-    required IconData icon,
-    required String label,
-    required String value,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.lightGray),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 30),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 12, color: AppTheme.mediumGray),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildQuickActionTile({
     required IconData icon,
     required String title,
@@ -815,34 +603,3 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 }
 
-class _IOSMenuTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
-  final bool isDestructive;
-
-  const _IOSMenuTile({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-    this.isDestructive = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(
-        icon,
-        color: isDestructive ? AppTheme.errorRed : AppTheme.charcoal,
-      ),
-      title: Text(
-        title,
-        style: TextStyle(
-          color: isDestructive ? AppTheme.errorRed : AppTheme.charcoal,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      onTap: onTap,
-    );
-  }
-}
