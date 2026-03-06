@@ -81,9 +81,6 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
             onSelected: (value) {
               if (value == 'reset') {
                 _showResetConfirmation(context, ref);
-              } else if (value == 'home') {
-                ref.read(diagnosticSessionProvider.notifier).resetSession();
-                context.go('/');
               }
             },
             itemBuilder: (context) => [
@@ -94,16 +91,6 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
                     Icon(Icons.refresh),
                     SizedBox(width: 8),
                     Text('Reset Session'),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'home',
-                child: Row(
-                  children: [
-                    Icon(Icons.home),
-                    SizedBox(width: 8),
-                    Text('Exit to Home'),
                   ],
                 ),
               ),
