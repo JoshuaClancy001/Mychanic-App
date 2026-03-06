@@ -6,6 +6,8 @@ import 'package:mychanic/models/decision_tree/user_prompt_node.dart';
 import 'package:mychanic/models/decision_tree/ai_generate_options_node.dart';
 import 'package:mychanic/models/vehicle.dart';
 import 'package:mychanic/services/diagnostic_ai_service.dart';
+import 'package:mychanic/models/requests/tsb_request.dart';
+import 'package:mychanic/models/responses/tsb_response.dart';
 
 /// Real implementation of DiagnosticAIService using AI API
 /// TODO: Implement with actual AI service (OpenAI, Anthropic, etc.)
@@ -212,6 +214,18 @@ class RealDiagnosticAIService implements DiagnosticAIService {
     // 2. Call AI API to generate informational response
     // 3. Parse response as plain text
     // 4. Return response string
+
+    throw UnimplementedError('Real AI service not yet implemented');
+  }
+
+  @override
+  Future<TSBResponse> getTechnicalServiceBulletins(TSBRequest request) async {
+    // TODO: Implement real AI call
+    // 1. Build prompts from request (systemPrompt and userPrompt)
+    // 2. Call AI API with the TSBRequest parameters
+    // 3. Parse JSON response into TechnicalServiceBulletin objects
+    // 4. Return TSBResponse with the bulletins list
+    // 5. Handle errors and return TSBResponse with error set if needed
 
     throw UnimplementedError('Real AI service not yet implemented');
   }

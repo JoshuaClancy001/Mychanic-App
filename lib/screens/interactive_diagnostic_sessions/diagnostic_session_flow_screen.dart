@@ -66,11 +66,15 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
             tooltip: 'Ask a General Question',
             onPressed: () => _showGeneralQuestionSheet(context, ref),
           ),
-          IconButton(
-            icon: const Icon(Icons.library_books),
-            tooltip: 'View TSBs',
-            onPressed: () => _showTSBLinksSheet(context),
-          ),
+          if (sessionState.currentNode != null &&
+              !(sessionState.currentNode is UserPromptNode &&
+                  (sessionState.currentNode as UserPromptNode).promptText ==
+                      'Initial Questions'))
+            IconButton(
+              icon: const Icon(Icons.library_books),
+              tooltip: 'View TSBs',
+              onPressed: () => _showTSBLinksSheet(context, ref),
+            ),
           IconButton(
             icon: const Icon(Icons.account_tree),
             tooltip: 'View Tree',
@@ -358,35 +362,10 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
     );
   }
 
-  void _showTSBLinksSheet(BuildContext context) {
-    // Hardcoded TSB links for now
-    final tsbLinks = [
-      {
-        'title': 'Honda Civic Engine Rough Idle TSB',
-        'number': 'TSB-2015-001',
-        'url': 'https://example.com/tsb/2015-001',
-      },
-      {
-        'title': 'MAF Sensor Circuit Performance Issues',
-        'number': 'TSB-P0101-002',
-        'url': 'https://example.com/tsb/p0101-002',
-      },
-      {
-        'title': 'Fuel System Lean Condition Diagnosis',
-        'number': 'TSB-P0171-003',
-        'url': 'https://example.com/tsb/p0171-003',
-      },
-      {
-        'title': 'Intake Manifold Gasket Leak Inspection',
-        'number': 'TSB-2015-004',
-        'url': 'https://example.com/tsb/2015-004',
-      },
-      {
-        'title': 'Vacuum System Leak Detection Procedure',
-        'number': 'TSB-2015-005',
-        'url': 'https://example.com/tsb/2015-005',
-      },
-    ];
+  void _showTSBLinksSheet(BuildContext context, WidgetRef ref) {
+    final sessionState = ref.read(diagnosticSessionProvider);
+    final tsbResponse = sessionState.tsbResponse;
+    final tsbLinks = tsbResponse?.tsbs ?? [];
 
     showModalBottomSheet(
       context: context,
@@ -444,7 +423,7 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
                         // TODO: Open URL in browser or display full TSB content
                         ScaffoldMessenger.of(sheetContext).showSnackBar(
                           SnackBar(
-                            content: Text('Opening: ${tsb['number']}'),
+                            content: Text('Opening: ${tsb.number}'),
                             backgroundColor: AppTheme.primaryColor,
                           ),
                         );
@@ -461,7 +440,7 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              tsb['number']!,
+                              tsb.number,
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: Color(0xFFDB2777),
@@ -470,7 +449,7 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              tsb['title']!,
+                              tsb.title,
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -487,7 +466,7 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
-                                    tsb['url']!,
+                                    tsb.url,
                                     style: const TextStyle(
                                       fontSize: 12,
                                       color: Color(0xFFDB2777),

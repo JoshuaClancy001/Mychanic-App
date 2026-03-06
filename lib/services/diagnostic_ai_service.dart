@@ -5,6 +5,8 @@ import 'package:mychanic/models/decision_tree/decision_root_node.dart';
 import 'package:mychanic/models/decision_tree/user_prompt_node.dart';
 import 'package:mychanic/models/decision_tree/ai_generate_options_node.dart';
 import 'package:mychanic/models/vehicle.dart';
+import 'package:mychanic/models/requests/tsb_request.dart';
+import 'package:mychanic/models/responses/tsb_response.dart';
 
 /// Represents the AI's analysis of a test result
 class TestResultAnalysis {
@@ -130,4 +132,11 @@ abstract class DiagnosticAIService {
     required String userQuestion,
     required String context,
   });
+
+  /// Get Technical Service Bulletins (TSBs) relevant to the diagnostic context
+  /// 
+  /// Takes a [TSBRequest] containing the vehicle info, DTC codes, symptoms, and context,
+  /// and returns a [TSBResponse] with a list of relevant Technical Service Bulletins
+  /// that can be displayed to the user.
+  Future<TSBResponse> getTechnicalServiceBulletins(TSBRequest request);
 }

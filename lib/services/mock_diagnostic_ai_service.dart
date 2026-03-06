@@ -8,6 +8,8 @@ import 'package:mychanic/models/decision_tree/user_prompt_node.dart';
 import 'package:mychanic/models/decision_tree/ai_generate_options_node.dart';
 import 'package:mychanic/models/vehicle.dart';
 import 'package:mychanic/services/diagnostic_ai_service.dart';
+import 'package:mychanic/models/requests/tsb_request.dart';
+import 'package:mychanic/models/responses/tsb_response.dart';
 import 'package:uuid/uuid.dart';
 
 /// Mock implementation of DiagnosticAIService for testing without AI API calls
@@ -1602,5 +1604,17 @@ class MockDiagnosticAIService implements DiagnosticAIService {
     } else {
       return 'Based on your question about "$userQuestion": In the context of $context, continue following the diagnostic procedure. Each test result helps narrow down the possible causes. Document your findings and proceed systematically through the diagnostic tree.';
     }
+  }
+
+  @override
+  Future<TSBResponse> getTechnicalServiceBulletins(TSBRequest request) async {
+    await _simulateDelay();
+
+    // Return hardcoded TSBs for now
+    // In the future, this would call the AI with request.systemPrompt and request.userPrompt
+    return TSBResponse.withHardcodedData(
+      rawContent: 'Mock TSB data - using hardcoded bulletins',
+      generatedAt: DateTime.now(),
+    );
   }
 }

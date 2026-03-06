@@ -10,6 +10,8 @@ import 'package:mychanic/models/decision_tree/ai_generate_options_node.dart';
 import 'package:mychanic/models/decision_tree/diagnosis_node.dart';
 import 'package:mychanic/models/vehicle.dart';
 import 'package:mychanic/services/diagnostic_ai_provider.dart';
+import 'package:mychanic/models/requests/tsb_request.dart';
+import 'package:mychanic/models/responses/tsb_response.dart';
 import 'package:uuid/uuid.dart';
 
 /// State for the current diagnostic session
@@ -27,6 +29,9 @@ class DiagnosticSessionState {
   /// Navigation history stack - tracks nodes user has visited
   final List<DecisionNode> navigationHistory;
 
+  /// Cached TSB response for this session
+  final TSBResponse? tsbResponse;
+
   DiagnosticSessionState({
     this.sessionId,
     this.rootNode,
@@ -38,6 +43,7 @@ class DiagnosticSessionState {
     this.error,
     this.followUpAnswers = const {},
     this.navigationHistory = const [],
+    this.tsbResponse,
   });
 
   DiagnosticSessionState copyWith({
@@ -51,6 +57,7 @@ class DiagnosticSessionState {
     String? error,
     Map<String, String>? followUpAnswers,
     List<DecisionNode>? navigationHistory,
+    TSBResponse? tsbResponse,
   }) {
     return DiagnosticSessionState(
       sessionId: sessionId ?? this.sessionId,
@@ -63,6 +70,7 @@ class DiagnosticSessionState {
       error: error,
       followUpAnswers: followUpAnswers ?? this.followUpAnswers,
       navigationHistory: navigationHistory ?? this.navigationHistory,
+      tsbResponse: tsbResponse ?? this.tsbResponse,
     );
   }
 
@@ -721,6 +729,14 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     }
   }
 
+  /// Get cached Technical Service Bulletins for this session
+  /// 
+  /// Returns the TSBs that were fetched when follow-up questions were submitted.
+  /// Does not make a new API call - uses the cached response from session start.
+  TSBResponse? getTechnicalServiceBulletins() {
+    return state.tsbResponse;
+  }
+
   /// Handle custom user input at any time (DEPRECATED - use node-specific methods)
   /// Creates a branch from current node with user's observation/question
   Future<void> handleCustomUserInput(String userInput) async {
@@ -812,9 +828,21 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       // Add to current node's children
       updatedState.currentNode!.addChild(hypothesesNode);
 
+      // Fetch TSBs now that the session is officially starting
+      final tsbRequest = TSBRequest(
+        vehicle: updatedState.vehicle!,
+        dtcCodes: updatedState.dtcCodes,
+        symptoms: updatedState.symptoms,
+        model: 'gpt-4', // TODO: Make configurable
+        followUpAnswers: answers,
+      );
+
+      final tsbResponse = await aiService.getTechnicalServiceBulletins(tsbRequest);
+
       state = updatedState.copyWith(
         followUpAnswers: answers,
         currentNode: hypothesesNode,
+        tsbResponse: tsbResponse,
         isLoading: false,
       );
     } catch (e) {
