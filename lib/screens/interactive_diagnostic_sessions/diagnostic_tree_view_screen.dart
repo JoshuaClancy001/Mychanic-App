@@ -333,7 +333,8 @@ class _DiagnosticTreeViewScreenState
   ) {
     final isRootNode = node is RootNode;
     final isHypothesisSelected = node is HypothesisSelectedNode;
-    final isNonClickable = isRootNode || isHypothesisSelected;
+    final isTestResult = node is TestResultNode;
+    final isNonClickable = isRootNode || isHypothesisSelected || isTestResult;
 
     return InkWell(
       borderRadius: BorderRadius.circular(12),

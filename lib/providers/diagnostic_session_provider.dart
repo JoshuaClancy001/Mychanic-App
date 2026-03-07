@@ -193,7 +193,8 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
 
       parentNode.addChild(selectedNode);
 
-      // Generate first test
+      // Generate first test — attach to selectedNode so the test is a child
+      // of the HypothesisSelectedNode, not a sibling of it.
       final aiService = DiagnosticAIProvider.getService();
       final testResponse = await aiService.generateTestFromRequest(
         GenerateTestRequest(
@@ -282,7 +283,7 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
           );
 
         case TestAnalysisDecision.continueTesting:
-          // Auto-generate a follow-up test and navigate to it
+          // Auto-generate a follow-up test — child of testResultNode.
           final testResponse = await aiService.generatePivotTestFromRequest(
             GeneratePivotTestRequest(
               vehicle: state.vehicle!,
@@ -307,7 +308,7 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
           );
 
         case TestAnalysisDecision.pivot:
-          // Auto-generate new hypotheses and navigate to them
+          // Auto-generate new hypotheses — child of testResultNode.
           final pivotResponse = await aiService
               .generatePivotHypothesisFromRequest(
                 GeneratePivotHypothesisRequest(
@@ -358,13 +359,15 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       final parent = _findParent(promptNode);
       if (promptNode.context.source == PromptSource.test ||
           parent is TestNode) {
-        // Generate a new test based on the user's context
+        // Generate a new test — attach as child of the UserPromptNode so the
+        // tree reads: TestNode → UserPromptNode → NewTestNode.
         state = state.copyWith(isLoading: false);
         await generateAlternativeTest(
           currentTestNode: parent is TestNode
               ? parent
               : (state.currentNode as TestNode),
           userRequest: userResponse,
+          attachToNode: promptNode,
         );
         return;
       }
@@ -634,19 +637,28 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     navigateToNode(promptNode, pushToHistory: true);
   }
 
-  /// Generate an alternative test based on user request
+  /// Generate an alternative test based on user request.
+  /// If [attachToNode] is provided the new test is added as its child;
+  /// otherwise it falls back to a sibling of [currentTestNode].
   Future<void> generateAlternativeTest({
     required TestNode currentTestNode,
     required String userRequest,
+    DecisionNode? attachToNode,
   }) async {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
       final aiService = DiagnosticAIProvider.getService();
-      final parentNode = _findParent(currentTestNode);
 
-      if (parentNode == null) {
-        throw Exception('Cannot find parent node');
+      // Prefer the explicit attachment node (e.g. the UserPromptNode that
+      // triggered this call); fall back to parent of the current test.
+      final DecisionNode parent;
+      if (attachToNode != null) {
+        parent = attachToNode;
+      } else {
+        final p = _findParent(currentTestNode);
+        if (p == null) throw Exception('Cannot find parent node');
+        parent = p;
       }
 
       final pivotTestResponse = await aiService.generatePivotTestFromRequest(
@@ -661,12 +673,11 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
           model: 'gpt-4',
         ),
         sessionId: state.sessionId!,
-        parentId: parentNode.id,
+        parentId: parent.id,
       );
       final alternativeTest = pivotTestResponse.test;
 
-      // Add the alternative test as a sibling to current test
-      parentNode.addChild(alternativeTest);
+      parent.addChild(alternativeTest);
 
       state = state.copyWith(
         rootNode: state.rootNode,
@@ -746,6 +757,13 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
   /// Confirm diagnosis
   void confirmDiagnosis(DiagnosisNode diagnosis) {
     diagnosis.confirm();
+    state = state.copyWith(rootNode: state.rootNode);
+  }
+
+  /// Save the diagnosis to the record and mark the repair as attempted in one step.
+  void closeSession(DiagnosisNode diagnosis) {
+    diagnosis.confirm();
+    diagnosis.markRepairCompleted();
     state = state.copyWith(rootNode: state.rootNode);
   }
 

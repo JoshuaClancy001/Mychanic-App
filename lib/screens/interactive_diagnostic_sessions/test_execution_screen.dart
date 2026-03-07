@@ -17,10 +17,8 @@ class TestExecutionScreen extends ConsumerStatefulWidget {
 
 class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
   final _notesController = TextEditingController();
-  final _requestController = TextEditingController();
   final _customFindingsController = TextEditingController();
   bool _testStarted = false;
-  bool _isRequestingNewTest = false;
 
   @override
   void initState() {
@@ -36,7 +34,6 @@ class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
   @override
   void dispose() {
     _notesController.dispose();
-    _requestController.dispose();
     _customFindingsController.dispose();
     super.dispose();
   }
@@ -60,37 +57,6 @@ class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
               ? null
               : _notesController.text.trim(),
         );
-  }
-
-  void _requestDifferentTest() {
-    if (_requestController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please explain what test you want')),
-      );
-      return;
-    }
-
-    setState(() => _isRequestingNewTest = true);
-
-    ref
-        .read(diagnosticSessionProvider.notifier)
-        .generateAlternativeTest(
-          currentTestNode: widget.node,
-          userRequest: _requestController.text.trim(),
-        )
-        .then((_) {
-          setState(() => _isRequestingNewTest = false);
-          _requestController.clear();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Alternative test generated!')),
-          );
-        })
-        .catchError((error) {
-          setState(() => _isRequestingNewTest = false);
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Error: $error')));
-        });
   }
 
   void _submitCustomFindings() {
@@ -221,6 +187,77 @@ class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
                 ),
                 const SizedBox(height: 16),
 
+                // Completed test — allow user to change their result
+                if (isCompleted) ...[
+                  const Divider(),
+                  const SizedBox(height: 16),
+                  const Row(
+                    children: [
+                      Icon(Icons.redo, color: AppTheme.warningOrange),
+                      SizedBox(width: 8),
+                      Text(
+                        'Choose a Different Result',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'If you selected the wrong result, pick a new one below:',
+                    style: TextStyle(fontSize: 14, color: AppTheme.mediumGray),
+                  ),
+                  const SizedBox(height: 16),
+                  ...widget.node.possibleResults.map((result) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            // Reset completion so the provider re-runs analysis
+                            widget.node.completedAt = null;
+                            _recordResult(result);
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.warningOrange,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.all(16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                result.text,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              if (result.interpretation != null) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  result.interpretation!,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.white70,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+
                 // Start test button (if not started)
                 if (!_testStarted && !isCompleted) ...[
                   SizedBox(
@@ -340,7 +377,9 @@ class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: hasCustomFindings ? _submitCustomFindings : null,
+                      onPressed: hasCustomFindings
+                          ? _submitCustomFindings
+                          : null,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.warningOrange,
                         disabledBackgroundColor: AppTheme.lightGray,
