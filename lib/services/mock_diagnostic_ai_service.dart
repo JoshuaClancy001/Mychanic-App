@@ -14,6 +14,10 @@ import 'package:mychanic/models/requests/initial_hypotheses_request.dart';
 import 'package:mychanic/models/responses/initial_hypotheses_response.dart';
 import 'package:mychanic/models/requests/generate_test_request.dart';
 import 'package:mychanic/models/responses/generate_test_response.dart';
+import 'package:mychanic/models/requests/ai_general_question_request.dart';
+import 'package:mychanic/models/responses/ai_general_question_response.dart';
+import 'package:mychanic/models/requests/test_analysis_request.dart';
+import 'package:mychanic/models/responses/test_analysis_response.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:math';
 
@@ -58,74 +62,22 @@ class MockDiagnosticAIService implements DiagnosticAIService {
   }
 
   @override
-  Future<List<Hypothesis>> generateInitialHypotheses({
-    required Vehicle vehicle,
-    required List<String> dtcCodes,
-    required String symptoms,
-    Map<String, String>? additionalContext,
-  }) async {
-    await _simulateDelay();
-
-    // Mock hypotheses based on common scenarios
-    // The additionalContext from follow-up questions is incorporated in a real AI scenario
-    final hypotheses = [
-      Hypothesis(
-        id: _uuid.v4(),
-        name: 'Faulty Mass Airflow Sensor',
-        confidence: 75,
-        reasoning:
-            'P0101 code indicates MAF sensor circuit range/performance issue. '
-            'Symptoms of rough idle and poor acceleration align with MAF failure.'
-            '${additionalContext != null ? ' Additional context considered.' : ''}',
-        estimatedTimeMinutes: 30,
-        difficulty: DifficultyLevel.easy,
-      ),
-      Hypothesis(
-        id: _uuid.v4(),
-        name: 'Vacuum Leak in Intake System',
-        confidence: 65,
-        reasoning:
-            'Rough idle and lean codes can indicate unmetered air entering engine. '
-            'Check for cracked hoses or intake manifold gasket leak.'
-            '${additionalContext != null ? ' Additional context considered.' : ''}',
-        estimatedTimeMinutes: 45,
-        difficulty: DifficultyLevel.moderate,
-      ),
-      Hypothesis(
-        id: _uuid.v4(),
-        name: 'Dirty Throttle Body',
-        confidence: 50,
-        reasoning:
-            'Carbon buildup on throttle body can cause idle issues and trigger MAF codes. '
-            'Less likely but worth checking if other tests are negative.'
-            '${additionalContext != null ? ' Additional context considered.' : ''}',
-        estimatedTimeMinutes: 20,
-        difficulty: DifficultyLevel.easy,
-      ),
-    ];
-
-    // Shuffle the hypotheses randomly
-    hypotheses.shuffle(Random());
-
-    return hypotheses;
-  }
-
-  @override
-  Future<TestNode> generateTest({
+  Future<GenerateTestResponse> generateTestFromRequest(
+    GenerateTestRequest request, {
     required String sessionId,
     required String parentId,
-    required String hypothesisId,
-    required String hypothesisName,
-    required Vehicle vehicle,
-    required List<String> priorTests,
   }) async {
     await _simulateDelay();
 
-    // Generate different tests based on hypothesis
-    if (hypothesisName.toLowerCase().contains('maf') ||
-        hypothesisName.toLowerCase().contains('mass airflow')) {
-      return TestNode(
-        id: _uuid.v4(),
+    // Generate hardcoded test based on hypothesis name
+    final testId = _uuid.v4();
+    final hypothesisName = request.selectedHypothesis.name.toLowerCase();
+
+    late TestNode testNode;
+    if (hypothesisName.contains('maf') ||
+        hypothesisName.contains('mass airflow')) {
+      testNode = TestNode(
+        id: testId,
         sessionId: sessionId,
         parentId: parentId,
         instruction: 'Inspect MAF Sensor and Wiring',
@@ -137,165 +89,298 @@ class MockDiagnosticAIService implements DiagnosticAIService {
             '5. Reconnect and check for proper seating',
         toolsRequired: ['Flashlight', 'Basic hand tools'],
         safetyWarnings: [
-          'Engine must be OFF and cool',
-          'Do not touch sensor element with fingers',
+          'Ensure engine is cool before touching components',
+          'Disconnect negative battery terminal first',
         ],
         possibleResults: [
           TestResult(
             id: _uuid.v4(),
-            text: 'MAF sensor is visibly dirty or contaminated',
-            interpretation: 'Likely cause - cleaning or replacement needed',
+            text: 'MAF sensor is dirty or contaminated',
+            interpretation:
+                'Clean or replace MAF sensor. Do not touch the sensor element with bare hands.',
           ),
           TestResult(
             id: _uuid.v4(),
-            text: 'MAF sensor appears clean, wiring is intact',
-            interpretation: 'Further electrical testing needed',
+            text: 'Wiring connections are loose or corroded',
+            interpretation: 'Clean connections and ensure proper contact.',
           ),
           TestResult(
             id: _uuid.v4(),
-            text: 'Wiring harness shows damage or corrosion',
-            interpretation: 'Wiring repair needed before sensor replacement',
+            text: 'MAF sensor and wiring appear normal',
+            interpretation:
+                'May indicate electrical/software issue. Proceed to sensor replacement test.',
           ),
         ],
         estimatedTimeMinutes: 15,
         createdAt: DateTime.now(),
       );
-    } else if (hypothesisName.toLowerCase().contains('vacuum')) {
-      return TestNode(
-        id: _uuid.v4(),
+    } else if (hypothesisName.contains('vacuum')) {
+      testNode = TestNode(
+        id: testId,
         sessionId: sessionId,
         parentId: parentId,
-        instruction: 'Visual and Audible Vacuum Leak Check',
+        instruction: 'Check for Vacuum Leaks',
         details:
-            '1. Start engine and let idle\n'
-            '2. Listen for hissing sounds around intake manifold\n'
-            '3. Visually inspect all vacuum hoses for cracks or disconnections\n'
-            '4. Check intake manifold gasket areas for leaks\n'
-            '5. Optional: Use carburetor cleaner spray test (spray around suspected areas - RPM change indicates leak)',
-        toolsRequired: ['Flashlight', 'Optional: Carburetor cleaner spray'],
+            '1. Start engine and listen for hissing sounds\n'
+            '2. Visually inspect vacuum hoses for cracks or splits\n'
+            '3. Check intake manifold gasket for leaks (look for oil seepage)\n'
+            '4. Apply soapy water to suspected leak areas while engine runs\n'
+            '5. Bubbles indicate a leak location',
+        toolsRequired: ['Spray bottle', 'Soap', 'Flashlight'],
         safetyWarnings: [
-          'Keep hands away from moving parts',
-          'If using spray, avoid ignition sources',
-          'Work in well-ventilated area',
+          'Keep hands and loose clothing away from moving engine parts',
+          'Ensure proper ventilation',
         ],
         possibleResults: [
           TestResult(
             id: _uuid.v4(),
-            text: 'Hissing sound detected, cracked hose found',
-            interpretation: 'Vacuum leak confirmed - replace damaged hose',
+            text: 'Vacuum leak found in hoses',
+            interpretation: 'Replace damaged vacuum hoses.',
           ),
           TestResult(
             id: _uuid.v4(),
-            text: 'No obvious leaks detected',
-            interpretation: 'May need smoke test for hidden leaks',
+            text: 'Intake manifold gasket appears to be leaking',
+            interpretation: 'Schedule intake manifold gasket replacement.',
           ),
           TestResult(
             id: _uuid.v4(),
-            text: 'Intake manifold gasket area shows signs of leak',
-            interpretation: 'Manifold gasket replacement needed',
+            text: 'No visible leaks found',
+            interpretation:
+                'Leak may be internal or intermittent. Consider scope test.',
           ),
         ],
         estimatedTimeMinutes: 20,
         createdAt: DateTime.now(),
       );
     } else {
-      // Default generic test
-      return TestNode(
-        id: _uuid.v4(),
+      testNode = TestNode(
+        id: testId,
         sessionId: sessionId,
         parentId: parentId,
-        instruction: 'Inspect Throttle Body',
+        instruction: 'Perform Visual and Physical Inspection',
         details:
-            '1. Remove engine cover if present\n'
-            '2. Locate throttle body\n'
-            '3. Remove air intake tube\n'
-            '4. Shine flashlight into throttle body\n'
-            '5. Check for carbon buildup on throttle plate and bore',
-        toolsRequired: ['Flashlight', 'Screwdriver or socket set'],
-        safetyWarnings: ['Engine OFF', 'Allow engine to cool'],
+            '1. Inspect component for obvious damage or wear\n'
+            '2. Check connections and mounting\n'
+            '3. Test operation if applicable\n'
+            '4. Document findings with photos if possible\n'
+            '5. Note any unusual wear patterns or anomalies',
+        toolsRequired: ['Flashlight', 'Multimeter (optional)'],
+        safetyWarnings: [
+          'Ensure engine is off before starting inspection',
+          'Allow engine to cool if recently running',
+        ],
         possibleResults: [
           TestResult(
             id: _uuid.v4(),
-            text: 'Heavy carbon buildup visible',
-            interpretation: 'Throttle body cleaning needed',
+            text: 'Component is damaged and needs replacement',
+            interpretation: 'Order replacement part.',
           ),
           TestResult(
             id: _uuid.v4(),
-            text: 'Throttle body is clean',
-            interpretation: 'Not the issue - check other systems',
+            text: 'Connections are loose or corroded',
+            interpretation: 'Clean and tighten connections.',
+          ),
+          TestResult(
+            id: _uuid.v4(),
+            text: 'Component appears normal',
+            interpretation: 'Issue may be elsewhere. Continue diagnosis.',
           ),
         ],
         estimatedTimeMinutes: 15,
         createdAt: DateTime.now(),
       );
     }
+
+    return GenerateTestResponse(
+      rawContent: testNode.instruction,
+      generatedAt: DateTime.now(),
+      test: testNode,
+    );
   }
 
   @override
-  Future<GenerateTestResponse> generateTestFromRequest(
-    GenerateTestRequest request, {
-    required String sessionId,
-    required String parentId,
-  }) async {
+  Future<TSBResponse> getTechnicalServiceBulletinsFromRequest(
+    TSBRequest request,
+  ) async {
     await _simulateDelay();
 
-    final response = GenerateTestResponse.withHardcodedData(
-      sessionId: sessionId,
-      parentId: parentId,
-      hypothesisName: request.selectedHypothesis.name,
-    );
+    // Generate hardcoded TSBs inline in the mock service
+    final hardcodedTSBs = [
+      TechnicalServiceBulletin(
+        title: 'Honda Civic Engine Rough Idle TSB',
+        number: 'TSB-2015-001',
+        url: 'https://example.com/tsb/2015-001',
+      ),
+      TechnicalServiceBulletin(
+        title: 'MAF Sensor Circuit Performance Issues',
+        number: 'TSB-P0101-002',
+        url: 'https://example.com/tsb/p0101-002',
+      ),
+      TechnicalServiceBulletin(
+        title: 'Fuel System Lean Condition Diagnosis',
+        number: 'TSB-P0171-003',
+        url: 'https://example.com/tsb/p0171-003',
+      ),
+      TechnicalServiceBulletin(
+        title: 'Intake Manifold Gasket Leak Inspection',
+        number: 'TSB-2015-004',
+        url: 'https://example.com/tsb/2015-004',
+      ),
+      TechnicalServiceBulletin(
+        title: 'Vacuum System Leak Detection Procedure',
+        number: 'TSB-2015-005',
+        url: 'https://example.com/tsb/2015-005',
+      ),
+    ];
 
-    return response;
+    return TSBResponse(
+      rawContent: 'Mock TSB data - using hardcoded bulletins',
+      tsbs: hardcodedTSBs,
+      generatedAt: DateTime.now(),
+    );
   }
 
   @override
-  Future<TestResultAnalysis> analyzeTestResult({
-    required String hypothesisName,
-    required String testInstruction,
-    required String resultText,
-    required String? resultInterpretation,
-    required String? userNotes,
-    required int currentConfidence,
-  }) async {
+  Future<InitialHypothesesResponse> generateInitialHypothesesFromRequest(
+    InitialHypothesesRequest request,
+  ) async {
+    await _simulateDelay();
+
+    // Generate hardcoded hypotheses for mock service
+    final hypotheses = [
+      Hypothesis(
+        id: _uuid.v4(),
+        name: 'Faulty Mass Airflow Sensor',
+        confidence: 75,
+        reasoning:
+            'P0101 code indicates MAF sensor circuit range/performance issue. '
+            'Symptoms of rough idle and poor acceleration align with MAF failure.',
+        estimatedTimeMinutes: 30,
+        difficulty: DifficultyLevel.easy,
+      ),
+      Hypothesis(
+        id: _uuid.v4(),
+        name: 'Vacuum Leak in Intake System',
+        confidence: 65,
+        reasoning:
+            'Rough idle and lean codes can indicate unmetered air entering engine. '
+            'Check for cracked hoses or intake manifold gasket leak.',
+        estimatedTimeMinutes: 45,
+        difficulty: DifficultyLevel.moderate,
+      ),
+      Hypothesis(
+        id: _uuid.v4(),
+        name: 'Dirty Throttle Body',
+        confidence: 50,
+        reasoning:
+            'Carbon buildup on throttle body can cause idle issues and trigger MAF codes. '
+            'Less likely but worth checking if other tests are negative.',
+        estimatedTimeMinutes: 20,
+        difficulty: DifficultyLevel.easy,
+      ),
+    ];
+
+    // Return as response (no factory - pure data container)
+    return InitialHypothesesResponse(
+      rawContent: request.userPrompt,
+      hypotheses: hypotheses,
+      generatedAt: DateTime.now(),
+    );
+  }
+
+  @override
+  Future<AIGeneralQuestionResponse> generateAIGeneralQuestionAnswerFromRequest(
+    AIGeneralQuestionRequest request,
+  ) async {
+    await _simulateDelay();
+
+    // Generate hardcoded responses based on question keywords
+    final lowerQuestion = request.userQuestion.toLowerCase();
+    late String answer;
+
+    if (lowerQuestion.contains('symptom')) {
+      answer =
+          'Symptoms are often the first indication of a vehicle malfunction. Common symptoms include check engine light, unusual noises, performance issues, or warning lights. Each symptom can be associated with multiple causes, which is why systematic testing is important.';
+    } else if (lowerQuestion.contains('test') ||
+        lowerQuestion.contains('procedure')) {
+      answer =
+          'Tests are designed to gather specific data about vehicle systems. Each test follows a defined procedure with safety precautions. Results should be interpreted against manufacturer specifications. Always use appropriate tools and follow safety guidelines.';
+    } else if (lowerQuestion.contains('hypothesis') ||
+        lowerQuestion.contains('cause')) {
+      answer =
+          'A hypothesis is an educated guess about what might be causing the vehicle\'s symptoms based on available evidence. Multiple hypotheses should be considered and tested systematically to identify the actual root cause.';
+    } else if (lowerQuestion.contains('dtc') ||
+        lowerQuestion.contains('code')) {
+      answer =
+          'Diagnostic Trouble Codes (DTCs) are alphanumeric codes generated by the vehicle\'s onboard diagnostic system when a component falls outside acceptable parameters. P codes relate to powertrain, B codes to body systems, C codes to chassis, and U codes to network/communication. The specific code number points to more detailed information.';
+    } else if (lowerQuestion.contains('safe')) {
+      answer =
+          'Safety should always be your priority. Use appropriate protective equipment, follow manufacturer procedures, disconnect battery when needed, support vehicle properly with jack stands, and maintain awareness of moving parts and fluid pressures. Never work alone on complex repairs.';
+    } else {
+      answer =
+          'Based on your question about "${request.userQuestion}": In the context of ${request.diagnosticContext}, continue following the diagnostic procedure. Each test result helps narrow down the possible causes. Document your findings and proceed systematically through the diagnostic tree.';
+    }
+
+    return AIGeneralQuestionResponse(
+      answer: answer,
+      rawContent: answer,
+      generatedAt: DateTime.now(),
+    );
+  }
+
+  @override
+  Future<TestAnalysisResponse> generateTestAnalysisFromRequest(
+    TestAnalysisRequest request,
+  ) async {
     await _simulateDelay();
 
     // Mock analysis based on result text
-    if (resultText.toLowerCase().contains('clean') ||
-        resultText.toLowerCase().contains('no') ||
-        resultText.toLowerCase().contains('not')) {
-      return TestResultAnalysis(
-        shouldPivot: true,
-        reasoning:
-            'Test result does not support the current hypothesis. '
-            'The component appears normal, suggesting we should explore alternative causes.',
-        confidenceAdjustment: -30,
-        nextStepSuggestion:
-            'Consider testing alternative hypotheses or gathering more information.',
-      );
-    } else if (resultText.toLowerCase().contains('damage') ||
-        resultText.toLowerCase().contains('crack') ||
-        resultText.toLowerCase().contains('leak') ||
-        resultText.toLowerCase().contains('dirty') ||
-        resultText.toLowerCase().contains('buildup')) {
-      return TestResultAnalysis(
-        shouldPivot: false,
-        reasoning:
-            'Test result strongly supports the current hypothesis. '
-            'Physical evidence of the suspected issue has been found.',
-        confidenceAdjustment: 20,
-        nextStepSuggestion:
-            'Proceed with repair or additional confirmation tests if needed.',
-      );
+    late bool shouldPivot;
+    late String reasoning;
+    late int confidenceAdjustment;
+    late String nextStepSuggestion;
+
+    final resultLower = request.resultText.toLowerCase();
+
+    if (resultLower.contains('clean') ||
+        resultLower.contains('no') ||
+        resultLower.contains('not')) {
+      shouldPivot = true;
+      reasoning =
+          'Test result does not support the current hypothesis. '
+          'The component appears normal, suggesting we should explore alternative causes.';
+      confidenceAdjustment = -30;
+      nextStepSuggestion =
+          'Consider testing alternative hypotheses or gathering more information.';
+    } else if (resultLower.contains('damage') ||
+        resultLower.contains('crack') ||
+        resultLower.contains('leak') ||
+        resultLower.contains('dirty') ||
+        resultLower.contains('buildup')) {
+      shouldPivot = false;
+      reasoning =
+          'Test result strongly supports the current hypothesis. '
+          'Physical evidence of the suspected issue has been found.';
+      confidenceAdjustment = 20;
+      nextStepSuggestion =
+          'Proceed with repair or additional confirmation tests if needed.';
     } else {
-      return TestResultAnalysis(
-        shouldPivot: false,
-        reasoning:
-            'Test results are inconclusive but suggest further testing along this path.',
-        confidenceAdjustment: 0,
-        nextStepSuggestion:
-            'Perform additional diagnostic test to confirm hypothesis.',
-      );
+      shouldPivot = false;
+      reasoning =
+          'Test results are inconclusive but suggest further testing along this path.';
+      confidenceAdjustment = 0;
+      nextStepSuggestion =
+          'Perform additional diagnostic test to confirm hypothesis.';
     }
+
+    return TestAnalysisResponse(
+      shouldPivot: shouldPivot,
+      reasoning: reasoning,
+      confidenceAdjustment: confidenceAdjustment,
+      nextStepSuggestion: nextStepSuggestion,
+      rawContent: reasoning,
+      generatedAt: DateTime.now(),
+    );
   }
 
   @override
@@ -1615,52 +1700,13 @@ class MockDiagnosticAIService implements DiagnosticAIService {
     required String userQuestion,
     required String context,
   }) async {
-    await _simulateDelay();
-
-    // Provide mock responses based on question keywords
-    final lowerQuestion = userQuestion.toLowerCase();
-
-    if (lowerQuestion.contains('symptom')) {
-      return 'Symptoms are often the first indication of a vehicle malfunction. Common symptoms include check engine light, unusual noises, performance issues, or warning lights. Each symptom can be associated with multiple causes, which is why systematic testing is important.';
-    } else if (lowerQuestion.contains('test') ||
-        lowerQuestion.contains('procedure')) {
-      return 'Tests are designed to gather specific data about vehicle systems. Each test follows a defined procedure with safety precautions. Results should be interpreted against manufacturer specifications. Always use appropriate tools and follow safety guidelines.';
-    } else if (lowerQuestion.contains('hypothesis') ||
-        lowerQuestion.contains('cause')) {
-      return 'A hypothesis is an educated guess about what might be causing the vehicle\'s symptoms based on available evidence. Multiple hypotheses should be considered and tested systematically to identify the actual root cause.';
-    } else if (lowerQuestion.contains('dtc') ||
-        lowerQuestion.contains('code')) {
-      return 'Diagnostic Trouble Codes (DTCs) are alphanumeric codes generated by the vehicle\'s onboard diagnostic system when a component falls outside acceptable parameters. P codes relate to powertrain, B codes to body systems, C codes to chassis, and U codes to network/communication. The specific code number points to more detailed information.';
-    } else if (lowerQuestion.contains('safe')) {
-      return 'Safety should always be your priority. Use appropriate protective equipment, follow manufacturer procedures, disconnect battery when needed, support vehicle properly with jack stands, and maintain awareness of moving parts and fluid pressures. Never work alone on complex repairs.';
-    } else {
-      return 'Based on your question about "$userQuestion": In the context of $context, continue following the diagnostic procedure. Each test result helps narrow down the possible causes. Document your findings and proceed systematically through the diagnostic tree.';
-    }
-  }
-
-  @override
-  Future<TSBResponse> getTechnicalServiceBulletins(TSBRequest request) async {
-    await _simulateDelay();
-
-    // Return hardcoded TSBs for now
-    // In the future, this would call the AI with request.systemPrompt and request.userPrompt
-    return TSBResponse.withHardcodedData(
-      rawContent: 'Mock TSB data - using hardcoded bulletins',
-      generatedAt: DateTime.now(),
+    // Delegate to new method and extract answer
+    final request = AIGeneralQuestionRequest(
+      userQuestion: userQuestion,
+      diagnosticContext: context,
+      model: 'gpt-4',
     );
-  }
-
-  @override
-  Future<InitialHypothesesResponse> generateInitialHypothesesFromRequest(
-    InitialHypothesesRequest request,
-  ) async {
-    await _simulateDelay();
-
-    // Return hardcoded hypotheses for now
-    // In the future, this would call the AI with request.systemPrompt and request.userPrompt
-    return InitialHypothesesResponse.withHardcodedData(
-      rawContent: 'Mock hypothesis data - using hardcoded hypotheses',
-      generatedAt: DateTime.now(),
-    );
+    final response = await generateAIGeneralQuestionAnswerFromRequest(request);
+    return response.answer;
   }
 }

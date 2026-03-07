@@ -12,6 +12,10 @@ import 'package:mychanic/models/requests/initial_hypotheses_request.dart';
 import 'package:mychanic/models/responses/initial_hypotheses_response.dart';
 import 'package:mychanic/models/requests/generate_test_request.dart';
 import 'package:mychanic/models/responses/generate_test_response.dart';
+import 'package:mychanic/models/requests/ai_general_question_request.dart';
+import 'package:mychanic/models/responses/ai_general_question_response.dart';
+import 'package:mychanic/models/requests/test_analysis_request.dart';
+import 'package:mychanic/models/responses/test_analysis_response.dart';
 
 class RealDiagnosticAIService implements DiagnosticAIService {
   RealDiagnosticAIService();
@@ -111,6 +115,20 @@ class RealDiagnosticAIService implements DiagnosticAIService {
   }
 
   @override
+  Future<AIGeneralQuestionResponse> generateAIGeneralQuestionAnswerFromRequest(
+    AIGeneralQuestionRequest request,
+  ) async {
+    throw UnimplementedError('Real AI service not yet implemented');
+  }
+
+  @override
+  Future<TestAnalysisResponse> generateTestAnalysisFromRequest(
+    TestAnalysisRequest request,
+  ) async {
+    throw UnimplementedError('Real AI service not yet implemented');
+  }
+
+  @override
   Future<UserPromptNode> generateUserPrompt({
     required String sessionId,
     required String parentId,
@@ -163,7 +181,9 @@ class RealDiagnosticAIService implements DiagnosticAIService {
   }
 
   @override
-  Future<TSBResponse> getTechnicalServiceBulletins(TSBRequest request) async {
+  Future<TSBResponse> getTechnicalServiceBulletinsFromRequest(
+    TSBRequest request,
+  ) async {
     throw UnimplementedError('Real AI service not yet implemented');
   }
 }

@@ -44,62 +44,26 @@ class TSBResponse extends AIResponse {
     required this.tsbs,
     required DateTime generatedAt,
     String? error,
-  }) : super(
-    rawContent: rawContent,
-    generatedAt: generatedAt,
-    error: error,
-  );
-
-  /// Create from API response with hardcoded data (for now)
-  factory TSBResponse.withHardcodedData({
-    required String rawContent,
-    required DateTime generatedAt,
-  }) {
-    final hardcodedTSBs = [
-      TechnicalServiceBulletin(
-        title: 'Honda Civic Engine Rough Idle TSB',
-        number: 'TSB-2015-001',
-        url: 'https://example.com/tsb/2015-001',
-      ),
-      TechnicalServiceBulletin(
-        title: 'MAF Sensor Circuit Performance Issues',
-        number: 'TSB-P0101-002',
-        url: 'https://example.com/tsb/p0101-002',
-      ),
-      TechnicalServiceBulletin(
-        title: 'Fuel System Lean Condition Diagnosis',
-        number: 'TSB-P0171-003',
-        url: 'https://example.com/tsb/p0171-003',
-      ),
-      TechnicalServiceBulletin(
-        title: 'Intake Manifold Gasket Leak Inspection',
-        number: 'TSB-2015-004',
-        url: 'https://example.com/tsb/2015-004',
-      ),
-      TechnicalServiceBulletin(
-        title: 'Vacuum System Leak Detection Procedure',
-        number: 'TSB-2015-005',
-        url: 'https://example.com/tsb/2015-005',
-      ),
-    ];
-
-    return TSBResponse(
-      rawContent: rawContent,
-      tsbs: hardcodedTSBs,
-      generatedAt: generatedAt,
-    );
-  }
+  }) : super(rawContent: rawContent, generatedAt: generatedAt, error: error);
 
   /// Create from JSON array (for API response parsing)
   factory TSBResponse.fromJson(Map<String, dynamic> json) {
-    final tsbList = (json['tsbs'] as List<dynamic>?)
-        ?.map((item) => TechnicalServiceBulletin.fromJson(item as Map<String, dynamic>))
-        .toList() ?? [];
+    final tsbList =
+        (json['tsbs'] as List<dynamic>?)
+            ?.map(
+              (item) => TechnicalServiceBulletin.fromJson(
+                item as Map<String, dynamic>,
+              ),
+            )
+            .toList() ??
+        [];
 
     return TSBResponse(
       rawContent: json['rawContent'] as String? ?? '',
       tsbs: tsbList,
-      generatedAt: DateTime.parse(json['generatedAt'] as String? ?? DateTime.now().toIso8601String()),
+      generatedAt: DateTime.parse(
+        json['generatedAt'] as String? ?? DateTime.now().toIso8601String(),
+      ),
       error: json['error'] as String?,
     );
   }

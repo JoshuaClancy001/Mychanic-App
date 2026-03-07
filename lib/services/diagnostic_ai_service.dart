@@ -11,6 +11,10 @@ import 'package:mychanic/models/requests/initial_hypotheses_request.dart';
 import 'package:mychanic/models/responses/initial_hypotheses_response.dart';
 import 'package:mychanic/models/requests/generate_test_request.dart';
 import 'package:mychanic/models/responses/generate_test_response.dart';
+import 'package:mychanic/models/requests/ai_general_question_request.dart';
+import 'package:mychanic/models/responses/ai_general_question_response.dart';
+import 'package:mychanic/models/requests/test_analysis_request.dart';
+import 'package:mychanic/models/responses/test_analysis_response.dart';
 
 /// Represents the AI's analysis of a test result
 class TestResultAnalysis {
@@ -29,41 +33,42 @@ class TestResultAnalysis {
 }
 
 abstract class DiagnosticAIService {
-  Future<List<Hypothesis>> generateInitialHypotheses({
-    required Vehicle vehicle,
-    required List<String> dtcCodes,
-    required String symptoms,
-    Map<String, String>? additionalContext,
-  });
-
+  /// Generate initial hypotheses from request/response pattern
   Future<InitialHypothesesResponse> generateInitialHypothesesFromRequest(
     InitialHypothesesRequest request,
   );
 
-  Future<TestNode> generateTest({
-    required String sessionId,
-    required String parentId,
-    required String hypothesisId,
-    required String hypothesisName,
-    required Vehicle vehicle,
-    required List<String> priorTests,
-  });
-
+  /// Generate diagnostic test from request/response pattern
   Future<GenerateTestResponse> generateTestFromRequest(
     GenerateTestRequest request, {
     required String sessionId,
     required String parentId,
   });
 
-  Future<TestResultAnalysis> analyzeTestResult({
-    required String hypothesisName,
-    required String testInstruction,
-    required String resultText,
-    required String? resultInterpretation,
-    required String? userNotes,
-    required int currentConfidence,
+  /// Get Technical Service Bulletins from request
+  Future<TSBResponse> getTechnicalServiceBulletinsFromRequest(
+    TSBRequest request,
+  );
+
+  /// Generate complete example tree for demonstration
+  Future<RootNode> generateCompleteExampleTree({
+    required String sessionId,
+    required Vehicle vehicle,
+    required List<String> dtcCodes,
+    required String symptoms,
   });
 
+  /// Generate answer to a general diagnostic question from request/response pattern
+  Future<AIGeneralQuestionResponse> generateAIGeneralQuestionAnswerFromRequest(
+    AIGeneralQuestionRequest request,
+  );
+
+  /// Analyze a test result from request/response pattern
+  Future<TestAnalysisResponse> generateTestAnalysisFromRequest(
+    TestAnalysisRequest request,
+  );
+
+  // TODO: Migrate these old methods to Request/Response pattern
   Future<DiagnosisNode> generateDiagnosis({
     required String sessionId,
     required String parentId,
@@ -87,13 +92,6 @@ abstract class DiagnosticAIService {
     required String failedHypothesis,
     required List<String> testsPerformed,
     required List<String> testResults,
-  });
-
-  Future<RootNode> generateCompleteExampleTree({
-    required String sessionId,
-    required Vehicle vehicle,
-    required List<String> dtcCodes,
-    required String symptoms,
   });
 
   Future<UserPromptNode> generateUserPrompt({
@@ -127,11 +125,11 @@ abstract class DiagnosticAIService {
     required List<String> priorTests,
   });
 
+  // TODO: Migrate to generateAIGeneralQuestionAnswer()
+  @Deprecated('Use generateAIGeneralQuestionAnswer() instead')
   Future<String> getGeneralResponse({
     required String sessionId,
     required String userQuestion,
     required String context,
   });
-
-  Future<TSBResponse> getTechnicalServiceBulletins(TSBRequest request);
 }

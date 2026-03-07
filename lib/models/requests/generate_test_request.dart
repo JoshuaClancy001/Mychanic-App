@@ -33,7 +33,8 @@ class GenerateTestRequest extends AIRequest {
     required super.model,
     this.additionalContext,
     this.priorTests = const [],
-    super.temperature = 0.5, // Lower temperature for more focused test generation
+    super.temperature =
+        0.5, // Lower temperature for more focused test generation
     super.maxTokens,
   });
 
@@ -79,8 +80,9 @@ class GenerateTestRequest extends AIRequest {
 
     buffer.writeln('');
     buffer.writeln(
-        'Generate a specific test with clear instructions, safety warnings, required tools, and '
-        'possible outcomes.');
+      'Generate a specific test with clear instructions, safety warnings, required tools, and '
+      'possible outcomes.',
+    );
 
     return buffer.toString();
   }
