@@ -107,7 +107,8 @@ class DiagnosticSessionState {
   }
 
   /// Check if can go back in navigation history
-  bool get canGoBack => navigationHistory.isNotEmpty;
+  bool get canGoBack =>
+      navigationHistory.isNotEmpty || pendingTestResultNode != null;
 }
 
 /// Notifier for managing diagnostic session
@@ -122,7 +123,11 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     required List<String> dtcCodes,
     required String symptoms,
   }) async {
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(
+      isLoading: true,
+      error: null,
+      clearPendingAnalysis: true,
+    );
 
     try {
       final sessionId = _uuid.v4();
@@ -157,11 +162,13 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         dtcCodes: dtcCodes,
         symptoms: symptoms,
         isLoading: false,
+        clearPendingAnalysis: true,
       );
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
         error: 'Failed to start session: $e',
+        clearPendingAnalysis: true,
       );
     }
   }
@@ -265,12 +272,72 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         ),
       );
 
-      // Store analysis — user picks next step from TestAnalysisResultScreen
-      state = state.copyWith(
-        pendingTestResultNode: testResultNode,
-        pendingAnalysis: analysis,
-        isLoading: false,
-      );
+      switch (analysis.decision) {
+        case TestAnalysisDecision.readyForDiagnosis:
+          // Show DiagnosisRecommendationScreen — user confirms before finalising
+          state = state.copyWith(
+            pendingTestResultNode: testResultNode,
+            pendingAnalysis: analysis,
+            isLoading: false,
+          );
+
+        case TestAnalysisDecision.continueTesting:
+          // Auto-generate a follow-up test and navigate to it
+          final testResponse = await aiService.generatePivotTestFromRequest(
+            GeneratePivotTestRequest(
+              vehicle: state.vehicle!,
+              dtcCodes: state.dtcCodes,
+              symptoms: state.symptoms,
+              hypothesisName: _getCurrentHypothesisName(),
+              priorTests: _getTestHistory(),
+              priorResults: _getResultHistory(),
+              model: 'gpt-4',
+            ),
+            sessionId: state.sessionId!,
+            parentId: testResultNode.id,
+          );
+          testResultNode.addChild(testResponse.test);
+          final newHistoryContinue = state.currentNode != null
+              ? [...state.navigationHistory, state.currentNode!]
+              : state.navigationHistory;
+          state = state.copyWith(
+            currentNode: testResponse.test,
+            navigationHistory: newHistoryContinue,
+            isLoading: false,
+          );
+
+        case TestAnalysisDecision.pivot:
+          // Auto-generate new hypotheses and navigate to them
+          final pivotResponse = await aiService
+              .generatePivotHypothesisFromRequest(
+                GeneratePivotHypothesisRequest(
+                  vehicle: state.vehicle!,
+                  symptoms: state.symptoms,
+                  dtcCodes: state.dtcCodes,
+                  failedHypothesis: _getCurrentHypothesisName(),
+                  testsPerformed: _getTestHistory(),
+                  testResults: _getResultHistory(),
+                  model: 'gpt-4',
+                ),
+              );
+          final pivotNode = HypothesisOptionsNode(
+            id: _uuid.v4(),
+            sessionId: state.sessionId!,
+            parentId: testResultNode.id,
+            options: pivotResponse.hypotheses,
+            source: HypothesisSource.aiPivot,
+            createdAt: DateTime.now(),
+          );
+          testResultNode.addChild(pivotNode);
+          final newHistoryPivot = state.currentNode != null
+              ? [...state.navigationHistory, state.currentNode!]
+              : state.navigationHistory;
+          state = state.copyWith(
+            currentNode: pivotNode,
+            navigationHistory: newHistoryPivot,
+            isLoading: false,
+          );
+      }
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
@@ -414,6 +481,12 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
 
   /// Go back to previous node in navigation history
   bool goBack() {
+    // If the recommendation screen is showing, dismiss it (clear pending analysis)
+    if (state.pendingTestResultNode != null) {
+      state = state.copyWith(clearPendingAnalysis: true);
+      return true;
+    }
+
     if (state.navigationHistory.isEmpty) {
       return false; // No history to go back to
     }

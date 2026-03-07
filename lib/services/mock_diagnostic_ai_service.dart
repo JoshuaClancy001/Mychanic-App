@@ -443,7 +443,6 @@ class MockDiagnosticAIService implements DiagnosticAIService {
   ) async {
     await _simulateDelay();
 
-    // Mock analysis based on result text - determine which path to take
     late TestAnalysisDecision decision;
     late String reasoning;
     late int confidenceAdjustment;
@@ -451,49 +450,51 @@ class MockDiagnosticAIService implements DiagnosticAIService {
 
     final resultLower = request.resultText.toLowerCase();
 
-    // Option 3: PIVOT - Results don't support hypothesis
-    if (resultLower.contains('clean') ||
-        resultLower.contains('no') ||
-        resultLower.contains('not') ||
-        resultLower.contains('normal') ||
-        resultLower.contains('appears normal')) {
+    // --- PIVOT (2nd / middle option) ---
+    // Unique phrases that only appear in middle results across all mock tests:
+    // 'appear normal', 'no visible', 'low fuel pressure detected', 'fouled', 'erratic'
+    if (resultLower.contains('appear normal') ||
+        resultLower.contains('no visible') ||
+        resultLower.contains('low fuel pressure detected') ||
+        resultLower.contains('fouled') ||
+        resultLower.contains('erratic')) {
       decision = TestAnalysisDecision.pivot;
       reasoning =
           'Test result does not support the current hypothesis. '
-          'The component appears normal, indicating we should explore alternative causes.';
+          'The evidence points away from this path — exploring alternative causes is the best next step.';
       confidenceAdjustment = -30;
       nextStepSuggestion =
-          'Pivoting to alternative hypotheses based on test results.';
-    }
-    // Option 2: READY FOR DIAGNOSIS - Strong evidence + high confidence
-    // (Mechanic decides if they want to diagnose, test more, or pivot)
-    else if ((resultLower.contains('damage') ||
-            resultLower.contains('crack') ||
-            resultLower.contains('leak') ||
-            resultLower.contains('dirty') ||
-            resultLower.contains('buildup') ||
-            resultLower.contains('contamination') ||
-            resultLower.contains('stuck') ||
-            resultLower.contains('failed') ||
-            resultLower.contains('confirmed')) &&
-        (request.currentConfidence + 20 > 75)) {
+          'Consider pivoting to alternative hypotheses based on these findings.';
+
+    // --- READY FOR DIAGNOSIS (3rd / bottom option) ---
+    // Unique phrases that only appear in last results across all mock tests:
+    // 'dirty or contaminated', 'significant vacuum leak', 'visibly damaged',
+    // 'low flow', 'resistance out of range', 'voltage missing'
+    } else if (resultLower.contains('dirty or contaminated') ||
+        resultLower.contains('significant vacuum leak') ||
+        resultLower.contains('visibly damaged') ||
+        resultLower.contains('low flow') ||
+        resultLower.contains('resistance out of range') ||
+        resultLower.contains('voltage missing')) {
       decision = TestAnalysisDecision.readyForDiagnosis;
       reasoning =
-          'Test results strongly support the current hypothesis with physical evidence. '
-          'You\'re ready to diagnose, but can run more tests or try a different hypothesis if needed.';
+          'Test results provide strong physical evidence supporting the current hypothesis. '
+          'You have enough information to confirm a diagnosis.';
       confidenceAdjustment = 25;
       nextStepSuggestion =
-          'Consider the evidence and choose your next action: diagnose, test more, or pivot.';
-    }
-    // Option 1: CONTINUE TESTING - Supporting or inconclusive results
-    else {
+          'The evidence supports a confirmed diagnosis — proceed when ready.';
+
+    // --- CONTINUE TESTING (1st / top option) ---
+    // Covers: 'loose or corroded', 'source unclear', 'within spec',
+    //         'within specification', 'within normal range'
+    } else {
       decision = TestAnalysisDecision.continueTesting;
       reasoning =
-          'Test results suggest further investigation along this diagnostic path. '
-          'More testing will help confirm or refine the hypothesis.';
-      confidenceAdjustment = request.currentConfidence > 60 ? 10 : 5;
+          'Test results are partially consistent with the current hypothesis '
+          'but are not yet conclusive. Additional testing will help confirm the diagnosis.';
+      confidenceAdjustment = 10;
       nextStepSuggestion =
-          'Perform additional diagnostic test to confirm the hypothesis.';
+          'Run another diagnostic test to gather more supporting evidence.';
     }
 
     return TestAnalysisResponse(

@@ -112,22 +112,7 @@ class DiagnosisRecommendationScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 16),
 
-                // Option 1: Mark as Completed
-                _buildOptionButton(
-                  context,
-                  ref,
-                  icon: Icons.check_circle,
-                  title: 'Mark as Completed',
-                  description:
-                      'Generate the final diagnosis and mark as confirmed',
-                  color: AppTheme.successGreen,
-                  onTap: () => ref
-                      .read(diagnosticSessionProvider.notifier)
-                      .generateAndConfirmDiagnosis(),
-                ),
-                const SizedBox(height: 12),
-
-                // Option 2: Keep Testing
+                // Option 1: Keep Testing
                 _buildOptionButton(
                   context,
                   ref,
@@ -142,17 +127,33 @@ class DiagnosisRecommendationScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12),
 
-                // Option 3: New Hypotheses
+                // Option 2: New Hypotheses
                 _buildOptionButton(
                   context,
                   ref,
                   icon: Icons.swap_horiz,
                   title: 'New Hypotheses',
-                  description: 'Explore different possible causes for the issue',
+                  description:
+                      'Explore different possible causes for the issue',
                   color: AppTheme.warningOrange,
                   onTap: () => ref
                       .read(diagnosticSessionProvider.notifier)
                       .generateHypothesesFromAnalysis(),
+                ),
+                const SizedBox(height: 12),
+
+                // Option 3: Mark as Completed
+                _buildOptionButton(
+                  context,
+                  ref,
+                  icon: Icons.check_circle,
+                  title: 'Mark as Completed',
+                  description:
+                      'Generate the final diagnosis and mark as confirmed',
+                  color: AppTheme.successGreen,
+                  onTap: () => ref
+                      .read(diagnosticSessionProvider.notifier)
+                      .generateAndConfirmDiagnosis(),
                 ),
               ],
             ),
