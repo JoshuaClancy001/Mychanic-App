@@ -15,6 +15,7 @@ import 'package:mychanic/screens/interactive_diagnostic_sessions/hypothesis_sele
 import 'package:mychanic/screens/interactive_diagnostic_sessions/test_execution_screen.dart';
 import 'package:mychanic/screens/interactive_diagnostic_sessions/ai_options_screen.dart';
 import 'package:mychanic/screens/interactive_diagnostic_sessions/diagnosis_result_screen.dart';
+import 'package:mychanic/screens/interactive_diagnostic_sessions/diagnosis_recommendation_screen.dart';
 import 'package:mychanic/utils/app_theme.dart';
 
 /// Main orchestrator screen that shows the appropriate content based on current node type
@@ -104,29 +105,42 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
       ),
       body: sessionState.isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _buildCurrentNodeContent(context, sessionState.currentNode),
+          : _buildCurrentNodeContent(context, ref, sessionState),
       bottomNavigationBar: _buildBottomInfo(context, sessionState),
     );
   }
 
-  Widget _buildCurrentNodeContent(BuildContext context, DecisionNode? node) {
-    if (node == null) {
+  Widget _buildCurrentNodeContent(
+    BuildContext context,
+    WidgetRef ref,
+    DiagnosticSessionState sessionState,
+  ) {
+    // Pending analysis overrides normal node routing — go straight to confirm screen
+    if (sessionState.pendingTestResultNode != null) {
+      return DiagnosisRecommendationScreen(
+        testResultNode: sessionState.pendingTestResultNode!,
+        analysis: sessionState.pendingAnalysis!,
+      );
+    }
+
+    final currentNode = sessionState.currentNode;
+    if (currentNode == null) {
       return const Center(child: Text('No current node'));
     }
 
     // Route to appropriate screen based on node type
-    if (node is HypothesisOptionsNode) {
-      return HypothesisSelectionScreen(node: node);
-    } else if (node is TestNode) {
-      return TestExecutionScreen(node: node);
-    } else if (node is InitialQuestionsNode) {
-      return FollowUpQuestionsScreen(node: node);
-    } else if (node is UserPromptNode) {
-      return UserPromptScreen(node: node);
-    } else if (node is AIGeneratedOptionsNode) {
-      return AIOptionsScreen(node: node);
-    } else if (node is DiagnosisNode) {
-      return DiagnosisResultScreen(node: node);
+    if (currentNode is HypothesisOptionsNode) {
+      return HypothesisSelectionScreen(node: currentNode);
+    } else if (currentNode is TestNode) {
+      return TestExecutionScreen(node: currentNode);
+    } else if (currentNode is InitialQuestionsNode) {
+      return FollowUpQuestionsScreen(node: currentNode);
+    } else if (currentNode is UserPromptNode) {
+      return UserPromptScreen(node: currentNode);
+    } else if (currentNode is AIGeneratedOptionsNode) {
+      return AIOptionsScreen(node: currentNode);
+    } else if (currentNode is DiagnosisNode) {
+      return DiagnosisResultScreen(node: currentNode);
     } else {
       return Center(
         child: Column(
@@ -135,12 +149,12 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
             Icon(Icons.check_circle, size: 64, color: AppTheme.successGreen),
             const SizedBox(height: 16),
             Text(
-              'Node type: ${node.type.name}',
+              'Node type: ${currentNode.type.name}',
               style: const TextStyle(fontSize: 18),
             ),
             const SizedBox(height: 8),
             Text(
-              node.getLabel(),
+              currentNode.getLabel(),
               style: const TextStyle(fontSize: 16, color: AppTheme.mediumGray),
             ),
           ],

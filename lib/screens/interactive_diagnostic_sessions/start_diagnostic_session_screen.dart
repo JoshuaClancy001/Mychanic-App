@@ -26,7 +26,6 @@ class _StartDiagnosticSessionScreenState
   final _symptomsController = TextEditingController();
 
   final List<String> _dtcCodes = [];
-  bool _useExampleTree = false;
 
   @override
   void initState() {
@@ -88,25 +87,14 @@ class _StartDiagnosticSessionScreenState
 
     final symptoms = _symptomsController.text.trim();
 
-    if (_useExampleTree) {
-      // Load the complete example tree
-      await ref
-          .read(diagnosticSessionProvider.notifier)
-          .loadExampleTree(
-            vehicle: vehicle,
-            dtcCodes: _dtcCodes,
-            symptoms: symptoms,
-          );
-    } else {
-      // Start a new session step by step
-      await ref
-          .read(diagnosticSessionProvider.notifier)
-          .startNewSession(
-            vehicle: vehicle,
-            dtcCodes: _dtcCodes,
-            symptoms: symptoms,
-          );
-    }
+    // Start a new session
+    await ref
+        .read(diagnosticSessionProvider.notifier)
+        .startNewSession(
+          vehicle: vehicle,
+          dtcCodes: _dtcCodes,
+          symptoms: symptoms,
+        );
 
     if (mounted && ref.read(diagnosticSessionProvider).sessionId != null) {
       context.push('/interactive-diagnostic-flow');
@@ -163,17 +151,6 @@ class _StartDiagnosticSessionScreenState
                                   ),
                                 ),
                               ],
-                            ),
-                            const SizedBox(height: 8),
-                            SwitchListTile(
-                              title: const Text('Load Complete Example Tree'),
-                              subtitle: const Text(
-                                'Pre-load a full diagnostic flow with all node types',
-                              ),
-                              value: _useExampleTree,
-                              onChanged: (value) {
-                                setState(() => _useExampleTree = value);
-                              },
                             ),
                           ],
                         ),
@@ -348,9 +325,7 @@ class _StartDiagnosticSessionScreenState
                           const Icon(Icons.play_arrow),
                           const SizedBox(width: 8),
                           Text(
-                            _useExampleTree
-                                ? 'Load Example & Start'
-                                : 'Start Diagnostic Session',
+                            'Start Diagnostic Session',
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,

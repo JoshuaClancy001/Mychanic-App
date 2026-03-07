@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mychanic/models/decision_tree/initial_questions_node.dart';
 import 'package:mychanic/providers/diagnostic_session_provider.dart';
+import 'package:mychanic/services/diagnostic_ai_provider.dart';
+import 'package:mychanic/models/requests/follow_up_questions_request.dart';
+import 'package:mychanic/models/responses/follow_up_questions_response.dart';
 import 'package:mychanic/utils/app_theme.dart';
 
 /// Screen for collecting follow-up information before generating hypotheses
@@ -17,52 +20,48 @@ class FollowUpQuestionsScreen extends ConsumerStatefulWidget {
 
 class _FollowUpQuestionsScreenState
     extends ConsumerState<FollowUpQuestionsScreen> {
-  // Controllers for the two follow-up questions
-  late final TextEditingController _question1Controller;
-  late final TextEditingController _question2Controller;
+  late Future<FollowUpQuestionsResponse> _questionsFuture;
+  final Map<String, String?> _answers = {};
 
   @override
   void initState() {
     super.initState();
-    _question1Controller = TextEditingController();
-    _question2Controller = TextEditingController();
-
-    // Add listeners to rebuild when text changes
-    _question1Controller.addListener(() {
-      setState(() {});
-    });
-    _question2Controller.addListener(() {
-      setState(() {});
-    });
+    _loadQuestions();
   }
 
-  @override
-  void dispose() {
-    _question1Controller.dispose();
-    _question2Controller.dispose();
-    super.dispose();
+  void _loadQuestions() {
+    final sessionState = ref.read(diagnosticSessionProvider);
+    final aiService = DiagnosticAIProvider.getService();
+
+    _questionsFuture = aiService.generateFollowUpQuestionsFromRequest(
+      FollowUpQuestionsRequest(
+        vehicle: sessionState.vehicle!,
+        symptoms: sessionState.symptoms,
+        dtcCodes: sessionState.dtcCodes,
+        model: 'gpt-4',
+      ),
+    );
   }
 
-  void _submitAnswers() {
-    final answer1 = _question1Controller.text.trim();
-    final answer2 = _question2Controller.text.trim();
-
-    if (answer1.isEmpty || answer2.isEmpty) {
+  void _submitAnswers(List<FollowUpQuestion> questions) {
+    // Check if all questions are answered
+    if (questions.any((q) => _answers[q.answerKey] == null)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please answer both questions')),
+        const SnackBar(content: Text('Please answer all three questions')),
       );
       return;
+    }
+
+    // Build the answers map from the dynamic questions
+    final answersMap = <String, String>{};
+    for (final question in questions) {
+      answersMap[question.answerKey] = _answers[question.answerKey] ?? '';
     }
 
     // Submit the follow-up answers
     ref
         .read(diagnosticSessionProvider.notifier)
-        .submitFollowUpAnswers(
-          answers: {
-            'mechanic_observations': answer1,
-            'available_tools': answer2,
-          },
-        );
+        .submitFollowUpAnswers(answers: answersMap);
   }
 
   void _skipQuestions() {
@@ -86,12 +85,7 @@ class _FollowUpQuestionsScreenState
               // Continue with empty answers
               ref
                   .read(diagnosticSessionProvider.notifier)
-                  .submitFollowUpAnswers(
-                    answers: {
-                      'mechanic_observations': '',
-                      'available_tools': '',
-                    },
-                  );
+                  .submitFollowUpAnswers(answers: {}); 
             },
             child: const Text(
               'Continue Without Answers',
@@ -105,9 +99,43 @@ class _FollowUpQuestionsScreenState
 
   @override
   Widget build(BuildContext context) {
-    final answer1 = _question1Controller.text.trim();
-    final answer2 = _question2Controller.text.trim();
-    final bothAnswered = answer1.isNotEmpty && answer2.isNotEmpty;
+    return FutureBuilder<FollowUpQuestionsResponse>(
+      future: _questionsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.error, size: 48, color: AppTheme.warningOrange),
+                  const SizedBox(height: 16),
+                  const Text('Failed to load diagnostic questions'),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () {
+                      setState(() {
+                        _loadQuestions();
+                      });
+                    },
+                    child: const Text('Try Again'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        final response = snapshot.data!;
+        final questions = response.questions;
+        final allAnswered = questions.every((q) => _answers[q.answerKey] != null);
+
     return Column(
       children: [
         // Header
@@ -131,7 +159,7 @@ class _FollowUpQuestionsScreenState
                       ),
                     ),
                     const Text(
-                      'Share your observations and available tools',
+                      'Answer 3 quick questions',
                       style: TextStyle(fontSize: 14, color: Colors.white70),
                     ),
                   ],
@@ -149,64 +177,26 @@ class _FollowUpQuestionsScreenState
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Question 1
-                const Text(
-                  'Question 1: What Have You Already Observed or Checked?',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.charcoal,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Describe any preliminary checks you\'ve performed, observations you\'ve made, or components you\'ve already ruled out.',
-                  style: TextStyle(fontSize: 14, color: AppTheme.mediumGray),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _question1Controller,
-                  minLines: 3,
-                  maxLines: 5,
-                  decoration: InputDecoration(
-                    hintText:
-                        'e.g., Battery voltage is good, no leaks visible, starter works fine...',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
+                // Render all questions dynamically
+                ...questions.asMap().entries.map((entry) {
+                  final index = entry.key + 1;
+                  final question = entry.value;
+                  return Padding(
+                    padding: EdgeInsets.only(
+                      bottom: index < questions.length ? 24 : 0,
                     ),
-                    contentPadding: const EdgeInsets.all(12),
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // Question 2
-                const Text(
-                  'Question 2: What Diagnostic Equipment Do You Have Available?',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.charcoal,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'List the diagnostic tools and equipment you have available to help investigate this issue.',
-                  style: TextStyle(fontSize: 14, color: AppTheme.mediumGray),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _question2Controller,
-                  minLines: 3,
-                  maxLines: 5,
-                  decoration: InputDecoration(
-                    hintText:
-                        'e.g., Digital multimeter, OBD2 scanner, fuel pressure gauge...',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
+                    child: _buildQuestion(
+                      questionNum: index,
+                      question: question,
+                      selectedAnswer: _answers[question.answerKey],
+                      onChanged: (value) {
+                        setState(() {
+                          _answers[question.answerKey] = value;
+                        });
+                      },
                     ),
-                    contentPadding: const EdgeInsets.all(12),
-                  ),
-                ),
+                  );
+                }).toList(),
                 const SizedBox(height: 24),
 
                 // Info box
@@ -230,7 +220,7 @@ class _FollowUpQuestionsScreenState
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Your observations and available tools will help tailor the diagnostic approach.',
+                          'Your answers will help tailor the diagnostic approach.',
                           style: TextStyle(
                             fontSize: 13,
                             color: AppTheme.mediumGray,
@@ -254,9 +244,9 @@ class _FollowUpQuestionsScreenState
             children: [
               // Primary button - generate hypotheses
               ElevatedButton(
-                onPressed: bothAnswered ? _submitAnswers : null,
+                onPressed: allAnswered ? () => _submitAnswers(questions) : null,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: bothAnswered
+                  backgroundColor: allAnswered
                       ? AppTheme.mychanicBlue
                       : AppTheme.lightGray,
                   foregroundColor: Colors.white,
@@ -294,6 +284,56 @@ class _FollowUpQuestionsScreenState
             ],
           ),
         ),
+      ],
+    );
+      },
+    );
+  }
+
+  Widget _buildQuestion({
+    required int questionNum,
+    required FollowUpQuestion question,
+    required String? selectedAnswer,
+    required Function(String?) onChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Question $questionNum: ${question.question}',
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: AppTheme.charcoal,
+          ),
+        ),
+        const SizedBox(height: 12),
+        ...question.options.map((option) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Container(
+              decoration: BoxDecoration(
+                color: selectedAnswer == option
+                    ? AppTheme.mychanicBlue.withOpacity(0.1)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: selectedAnswer == option
+                      ? AppTheme.mychanicBlue
+                      : AppTheme.lightGray,
+                ),
+              ),
+              child: RadioListTile<String>(
+                value: option,
+                groupValue: selectedAnswer,
+                onChanged: onChanged,
+                title: Text(option),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                activeColor: AppTheme.mychanicBlue,
+              ),
+            ),
+          );
+        }).toList(),
       ],
     );
   }
