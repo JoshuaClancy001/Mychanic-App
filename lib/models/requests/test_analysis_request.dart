@@ -17,9 +17,6 @@ class TestAnalysisRequest extends AIRequest {
   /// The interpretation of the result (optional)
   final String? resultInterpretation;
 
-  /// Any additional notes from the user (optional)
-  final String? userNotes;
-
   /// Current confidence level in the hypothesis (0-100)
   final int currentConfidence;
 
@@ -28,7 +25,6 @@ class TestAnalysisRequest extends AIRequest {
     required this.testInstruction,
     required this.resultText,
     this.resultInterpretation,
-    this.userNotes,
     required this.currentConfidence,
     required String model,
     double temperature = 0.5,
@@ -46,7 +42,6 @@ class TestAnalysisRequest extends AIRequest {
       'Test: $testInstruction\n'
       'Result: $resultText\n'
       '${resultInterpretation != null ? "Interpretation: $resultInterpretation\n" : ""}'
-      '${userNotes != null ? "Notes: $userNotes\n" : ""}'
       'Current confidence: $currentConfidence%\n\n'
       'Should we pivot to a different hypothesis or continue with this one?';
 }

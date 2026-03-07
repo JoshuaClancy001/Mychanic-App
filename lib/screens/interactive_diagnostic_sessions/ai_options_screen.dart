@@ -112,12 +112,23 @@ class AIOptionsScreen extends ConsumerWidget {
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
                       onTap: () {
-                        ref
-                            .read(diagnosticSessionProvider.notifier)
-                            .selectAIOption(
-                              optionsNode: node,
-                              selectedOption: option,
-                            );
+                        if (node.isDiagnosisRecommendation) {
+                          // Handle diagnosis recommendation options
+                          ref
+                              .read(diagnosticSessionProvider.notifier)
+                              .selectDiagnosisRecommendation(
+                                recommendationNode: node,
+                                selectedAction: option,
+                              );
+                        } else {
+                          // Handle regular AI options
+                          ref
+                              .read(diagnosticSessionProvider.notifier)
+                              .selectAIOption(
+                                optionsNode: node,
+                                selectedOption: option,
+                              );
+                        }
                       },
                       child: Padding(
                         padding: const EdgeInsets.all(16),

@@ -16,22 +16,6 @@ import 'package:mychanic/models/responses/ai_general_question_response.dart';
 import 'package:mychanic/models/requests/test_analysis_request.dart';
 import 'package:mychanic/models/responses/test_analysis_response.dart';
 
-/// Represents the AI's analysis of a test result
-class TestResultAnalysis {
-  final bool shouldPivot;
-  final String reasoning;
-  final int
-  confidenceAdjustment; // +/- percentage to adjust hypothesis confidence
-  final String? nextStepSuggestion;
-
-  TestResultAnalysis({
-    required this.shouldPivot,
-    required this.reasoning,
-    this.confidenceAdjustment = 0,
-    this.nextStepSuggestion,
-  });
-}
-
 abstract class DiagnosticAIService {
   /// Generate initial hypotheses from request/response pattern
   Future<InitialHypothesesResponse> generateInitialHypothesesFromRequest(

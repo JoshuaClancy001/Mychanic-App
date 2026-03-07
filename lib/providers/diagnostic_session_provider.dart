@@ -17,6 +17,7 @@ import 'package:mychanic/models/requests/initial_hypotheses_request.dart';
 import 'package:mychanic/models/requests/generate_test_request.dart';
 import 'package:mychanic/models/requests/ai_general_question_request.dart';
 import 'package:mychanic/models/requests/test_analysis_request.dart';
+import 'package:mychanic/models/responses/test_analysis_response.dart';
 import 'package:uuid/uuid.dart';
 
 /// State for the current diagnostic session
@@ -307,7 +308,6 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         testInstruction: testNode.instruction,
         resultText: selectedText,
         resultInterpretation: interpretation,
-        userNotes: notes,
         currentConfidence: _getCurrentConfidence(),
         model: 'gpt-4',
       );
@@ -316,83 +316,109 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         analysisRequest,
       );
 
-      // Decide next action based on analysis
-      if (analysisResponse.shouldPivot) {
-        // Generate pivot hypotheses
-        final pivotHypotheses = await aiService.generatePivotHypotheses(
-          vehicle: state.vehicle!,
-          dtcCodes: state.dtcCodes,
-          symptoms: state.symptoms,
-          failedHypothesis: _getCurrentHypothesisName(),
-          testsPerformed: _getTestHistory(),
-          testResults: _getResultHistory(),
-        );
+      // Route based on analysis decision
+      switch (analysisResponse.decision) {
+        case TestAnalysisDecision.pivot:
+          // Option 3: PIVOT - Results don't match hypothesis
+          // Generate alternative hypotheses for the user to choose from
+          final pivotHypotheses = await aiService.generatePivotHypotheses(
+            vehicle: state.vehicle!,
+            dtcCodes: state.dtcCodes,
+            symptoms: state.symptoms,
+            failedHypothesis: _getCurrentHypothesisName(),
+            testsPerformed: _getTestHistory(),
+            testResults: _getResultHistory(),
+          );
 
-        final pivotNode = HypothesisOptionsNode(
-          id: _uuid.v4(),
-          sessionId: state.sessionId!,
-          parentId: testResultNode.id,
-          options: pivotHypotheses,
-          source: HypothesisSource.aiPivot,
-          createdAt: DateTime.now(),
-        );
+          final pivotNode = HypothesisOptionsNode(
+            id: _uuid.v4(),
+            sessionId: state.sessionId!,
+            parentId: testResultNode.id,
+            options: pivotHypotheses,
+            source: HypothesisSource.aiPivot,
+            createdAt: DateTime.now(),
+          );
 
-        testResultNode.addChild(pivotNode);
+          testResultNode.addChild(pivotNode);
 
-        // Push current node to history
-        final newHistory = state.currentNode != null
-            ? [...state.navigationHistory, state.currentNode!]
-            : state.navigationHistory;
+          // Push current node to history
+          final newHistory = state.currentNode != null
+              ? [...state.navigationHistory, state.currentNode!]
+              : state.navigationHistory;
 
-        state = state.copyWith(
-          currentNode: pivotNode,
-          navigationHistory: newHistory,
-          isLoading: false,
-        );
-      } else if (analysisResponse.confidenceAdjustment > 15) {
-        // High confidence - generate diagnosis
-        final diagnosis = await aiService.generateDiagnosis(
-          sessionId: state.sessionId!,
-          parentId: testResultNode.id,
-          hypothesisName: _getCurrentHypothesisName(),
-          vehicle: state.vehicle!,
-          testsPerformed: _getTestHistory(),
-          testResults: _getResultHistory(),
-        );
+          state = state.copyWith(
+            currentNode: pivotNode,
+            navigationHistory: newHistory,
+            isLoading: false,
+          );
+          break;
 
-        testResultNode.addChild(diagnosis);
+        case TestAnalysisDecision.readyForDiagnosis:
+          // Option 2: READY FOR DIAGNOSIS - AI recommends but mechanic chooses
+          // Show recommendation card with three mechanic action options
+          final recommendationNode = AIGeneratedOptionsNode(
+            id: _uuid.v4(),
+            sessionId: state.sessionId!,
+            parentId: testResultNode.id,
+            prompt: analysisResponse.reasoning,
+            options: [
+              'Mark as Diagnosed',
+              'Run another test',
+              'Generate New Hypothesis',
+            ],
+            isDiagnosisRecommendation: true,
+            createdAt: DateTime.now(),
+          );
 
-        // Push current node to history
-        final newHistory = state.currentNode != null
-            ? [...state.navigationHistory, state.currentNode!]
-            : state.navigationHistory;
+          testResultNode.addChild(recommendationNode);
 
-        state = state.copyWith(
-          currentNode: diagnosis,
-          navigationHistory: newHistory,
-          isLoading: false,
-        );
-      } else {
-        // Inconclusive - ask user for more info
-        final userPrompt = await aiService.generateUserPrompt(
-          sessionId: state.sessionId!,
-          parentId: testResultNode.id,
-          currentContext: _getCurrentHypothesisName(),
-          testsCompletedCount: _getTestHistory().length,
-        );
+          // Push current node to history
+          final newHistory = state.currentNode != null
+              ? [...state.navigationHistory, state.currentNode!]
+              : state.navigationHistory;
 
-        testResultNode.addChild(userPrompt);
+          state = state.copyWith(
+            currentNode: recommendationNode,
+            navigationHistory: newHistory,
+            isLoading: false,
+          );
+          break;
 
-        // Push current node to history
-        final newHistory = state.currentNode != null
-            ? [...state.navigationHistory, state.currentNode!]
-            : state.navigationHistory;
+        case TestAnalysisDecision.continueTesting:
+          // Option 1: CONTINUE TESTING - Most common path
+          // Generate the next test to perform
+          final nextTest = await aiService.generateTestFromRequest(
+            GenerateTestRequest(
+              selectedHypothesis: Hypothesis(
+                id: _uuid.v4(),
+                name: _getCurrentHypothesisName(),
+                confidence: _getCurrentConfidence(),
+                reasoning: 'Continuing diagnosis on current hypothesis',
+                estimatedTimeMinutes: 30,
+                difficulty: DifficultyLevel.moderate,
+              ),
+              vehicle: state.vehicle!,
+              dtcCodes: state.dtcCodes,
+              symptoms: state.symptoms,
+              model: 'gpt-4',
+            ),
+            sessionId: state.sessionId!,
+            parentId: testResultNode.id,
+          );
 
-        state = state.copyWith(
-          currentNode: userPrompt,
-          navigationHistory: newHistory,
-          isLoading: false,
-        );
+          testResultNode.addChild(nextTest.test);
+
+          // Push current node to history
+          final newHistory = state.currentNode != null
+              ? [...state.navigationHistory, state.currentNode!]
+              : state.navigationHistory;
+
+          state = state.copyWith(
+            currentNode: nextTest.test,
+            navigationHistory: newHistory,
+            isLoading: false,
+          );
+          break;
       }
     } catch (e) {
       state = state.copyWith(
@@ -559,6 +585,116 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       state = state.copyWith(
         isLoading: false,
         error: 'Failed to generate test: $e',
+      );
+    }
+  }
+
+  /// Handle mechanic's choice from the diagnosis recommendation card
+  /// Options: 'Mark as Diagnosed', 'Run another test', 'Generate New Hypothesis'
+  Future<void> selectDiagnosisRecommendation({
+    required AIGeneratedOptionsNode recommendationNode,
+    required String selectedAction,
+  }) async {
+    state = state.copyWith(isLoading: true, error: null);
+
+    try {
+      final aiService = DiagnosticAIProvider.getService();
+
+      if (selectedAction == 'Mark as Diagnosed') {
+        // Generate the diagnosis
+        final diagnosis = await aiService.generateDiagnosis(
+          sessionId: state.sessionId!,
+          parentId: recommendationNode.id,
+          hypothesisName: _getCurrentHypothesisName(),
+          vehicle: state.vehicle!,
+          testsPerformed: _getTestHistory(),
+          testResults: _getResultHistory(),
+        );
+
+        recommendationNode.addChild(diagnosis);
+
+        // Push current node to history
+        final newHistory = state.currentNode != null
+            ? [...state.navigationHistory, state.currentNode!]
+            : state.navigationHistory;
+
+        state = state.copyWith(
+          currentNode: diagnosis,
+          navigationHistory: newHistory,
+          isLoading: false,
+        );
+      } else if (selectedAction == 'Run another test') {
+        // Generate the next test
+        final nextTest = await aiService.generateTestFromRequest(
+          GenerateTestRequest(
+            selectedHypothesis: Hypothesis(
+              id: _uuid.v4(),
+              name: _getCurrentHypothesisName(),
+              confidence: _getCurrentConfidence(),
+              reasoning: 'Continuing diagnosis on current hypothesis',
+              estimatedTimeMinutes: 30,
+              difficulty: DifficultyLevel.moderate,
+            ),
+            vehicle: state.vehicle!,
+            dtcCodes: state.dtcCodes,
+            symptoms: state.symptoms,
+            model: 'gpt-4',
+            additionalContext: state.followUpAnswers,
+            priorTests: _getTestHistory(),
+          ),
+          sessionId: state.sessionId!,
+          parentId: recommendationNode.id,
+        );
+
+        recommendationNode.addChild(nextTest.test);
+
+        // Push current node to history
+        final newHistory = state.currentNode != null
+            ? [...state.navigationHistory, state.currentNode!]
+            : state.navigationHistory;
+
+        state = state.copyWith(
+          currentNode: nextTest.test,
+          navigationHistory: newHistory,
+          isLoading: false,
+        );
+      } else if (selectedAction == 'Generate New Hypothesis') {
+        // Generate pivot hypotheses
+        final pivotHypotheses = await aiService.generatePivotHypotheses(
+          vehicle: state.vehicle!,
+          dtcCodes: state.dtcCodes,
+          symptoms: state.symptoms,
+          failedHypothesis: _getCurrentHypothesisName(),
+          testsPerformed: _getTestHistory(),
+          testResults: _getResultHistory(),
+        );
+
+        final pivotNode = HypothesisOptionsNode(
+          id: _uuid.v4(),
+          sessionId: state.sessionId!,
+          parentId: recommendationNode.id,
+          options: pivotHypotheses,
+          source: HypothesisSource.aiPivot,
+          createdAt: DateTime.now(),
+        );
+
+        recommendationNode.addChild(pivotNode);
+
+        // Push current node to history
+        final newHistory = state.currentNode != null
+            ? [...state.navigationHistory, state.currentNode!]
+            : state.navigationHistory;
+
+        state = state.copyWith(
+          currentNode: pivotNode,
+          navigationHistory: newHistory,
+          isLoading: false,
+        );
+      }
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        error: 'Failed to handle diagnosis recommendation: $e',
       );
     }
   }

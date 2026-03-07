@@ -4,6 +4,7 @@ import 'package:mychanic/models/enums.dart';
 class AIGeneratedOptionsNode extends DecisionNode {
   final String prompt;
   final List<String> options;
+  final bool isDiagnosisRecommendation;
 
   AIGeneratedOptionsNode({
     required super.id,
@@ -13,9 +14,8 @@ class AIGeneratedOptionsNode extends DecisionNode {
     required this.options,
     required super.createdAt,
     super.children,
-  }) : super(
-          type: NodeType.aiGeneratedOptions,
-        );
+    this.isDiagnosisRecommendation = false,
+  }) : super(type: NodeType.aiGeneratedOptions);
 
   @override
   String getLabel() => prompt;
@@ -25,15 +25,16 @@ class AIGeneratedOptionsNode extends DecisionNode {
 
   @override
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'sessionId': sessionId,
-        'parentId': parentId,
-        'type': type.toJsonString(),
-        'prompt': prompt,
-        'options': options,
-        'children': children,
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'sessionId': sessionId,
+    'parentId': parentId,
+    'type': type.toJsonString(),
+    'prompt': prompt,
+    'options': options,
+    'isDiagnosisRecommendation': isDiagnosisRecommendation,
+    'children': children,
+    'createdAt': createdAt.toIso8601String(),
+  };
 
   factory AIGeneratedOptionsNode.fromJson(Map<String, dynamic> json) =>
       AIGeneratedOptionsNode(
@@ -42,6 +43,7 @@ class AIGeneratedOptionsNode extends DecisionNode {
         parentId: json['parentId'],
         prompt: json['prompt'],
         options: List<String>.from(json['options']),
+        isDiagnosisRecommendation: json['isDiagnosisRecommendation'] ?? false,
         createdAt: DateTime.parse(json['createdAt']),
         children: List<DecisionNode>.from(json['children'] ?? []),
       );

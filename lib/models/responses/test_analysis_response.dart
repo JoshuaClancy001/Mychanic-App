@@ -1,12 +1,24 @@
 import 'package:mychanic/models/responses/ai_response.dart';
 
+/// Enum representing the decision after analyzing a test result
+enum TestAnalysisDecision {
+  /// Results support hypothesis but more testing needed (most common path)
+  continueTesting,
+
+  /// Results strongly support hypothesis, high confidence - AI recommends but mechanic decides
+  readyForDiagnosis,
+
+  /// Results contradict hypothesis - need to pivot to different hypothesis
+  pivot,
+}
+
 /// Response containing an analysis of a test result
 ///
 /// Contains the AI's analysis of whether the test result supports or contradicts
 /// the current hypothesis, and recommendations for next steps.
 class TestAnalysisResponse extends AIResponse {
-  /// Whether the test result suggests pivoting to a different hypothesis
-  final bool shouldPivot;
+  /// The decision on how to proceed after analyzing the test result
+  final TestAnalysisDecision decision;
 
   /// The reasoning behind the analysis
   final String reasoning;
@@ -18,7 +30,7 @@ class TestAnalysisResponse extends AIResponse {
   final String? nextStepSuggestion;
 
   TestAnalysisResponse({
-    required this.shouldPivot,
+    required this.decision,
     required this.reasoning,
     required this.confidenceAdjustment,
     this.nextStepSuggestion,
@@ -31,18 +43,25 @@ class TestAnalysisResponse extends AIResponse {
     'rawContent': rawContent,
     'generatedAt': generatedAt.toIso8601String(),
     'error': error,
-    'shouldPivot': shouldPivot,
+    'decision': decision.toString(),
     'reasoning': reasoning,
     'confidenceAdjustment': confidenceAdjustment,
     'nextStepSuggestion': nextStepSuggestion,
   };
 
   factory TestAnalysisResponse.fromJson(Map<String, dynamic> json) {
+    final decisionStr =
+        json['decision'] as String? ?? 'TestAnalysisDecision.continueTesting';
+    final decision = TestAnalysisDecision.values.firstWhere(
+      (d) => d.toString() == decisionStr,
+      orElse: () => TestAnalysisDecision.continueTesting,
+    );
+
     return TestAnalysisResponse(
       rawContent: json['rawContent'] ?? '',
       generatedAt: DateTime.parse(json['generatedAt'] as String),
       error: json['error'] as String?,
-      shouldPivot: json['shouldPivot'] as bool? ?? false,
+      decision: decision,
       reasoning: json['reasoning'] ?? '',
       confidenceAdjustment: json['confidenceAdjustment'] as int? ?? 0,
       nextStepSuggestion: json['nextStepSuggestion'] as String?,

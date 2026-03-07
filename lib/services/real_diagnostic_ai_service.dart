@@ -59,18 +59,12 @@ class RealDiagnosticAIService implements DiagnosticAIService {
   }
 
   @override
-  Future<TestResultAnalysis> analyzeTestResult({
-    required String hypothesisName,
-    required String testInstruction,
-    required String resultText,
-    required String? resultInterpretation,
-    required String? userNotes,
-    required int currentConfidence,
-  }) async {
+  Future<TestAnalysisResponse> generateTestAnalysisFromRequest(
+    TestAnalysisRequest request,
+  ) async {
     throw UnimplementedError('Real AI service not yet implemented');
   }
 
-  @override
   Future<DiagnosisNode> generateDiagnosis({
     required String sessionId,
     required String parentId,
@@ -117,13 +111,6 @@ class RealDiagnosticAIService implements DiagnosticAIService {
   @override
   Future<AIGeneralQuestionResponse> generateAIGeneralQuestionAnswerFromRequest(
     AIGeneralQuestionRequest request,
-  ) async {
-    throw UnimplementedError('Real AI service not yet implemented');
-  }
-
-  @override
-  Future<TestAnalysisResponse> generateTestAnalysisFromRequest(
-    TestAnalysisRequest request,
   ) async {
     throw UnimplementedError('Real AI service not yet implemented');
   }

@@ -18,7 +18,7 @@ class TestExecutionScreen extends ConsumerStatefulWidget {
 class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
   final _notesController = TextEditingController();
   final _requestController = TextEditingController();
-  TestResult? _selectedResult;
+  final _customFindingsController = TextEditingController();
   bool _testStarted = false;
   bool _isRequestingNewTest = false;
 
@@ -26,12 +26,18 @@ class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
   void initState() {
     super.initState();
     _testStarted = widget.node.startedAt != null;
+
+    // Add listeners to rebuild when custom findings text changes
+    _customFindingsController.addListener(() {
+      setState(() {});
+    });
   }
 
   @override
   void dispose() {
     _notesController.dispose();
     _requestController.dispose();
+    _customFindingsController.dispose();
     super.dispose();
   }
 
@@ -42,21 +48,14 @@ class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
     });
   }
 
-  void _recordResult() {
-    if (_selectedResult == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a test result')),
-      );
-      return;
-    }
-
+  void _recordResult(TestResult result) {
     ref
         .read(diagnosticSessionProvider.notifier)
         .recordTestResult(
           testNode: widget.node,
-          selectedResultId: _selectedResult!.id,
-          selectedText: _selectedResult!.text,
-          interpretation: _selectedResult!.interpretation,
+          selectedResultId: result.id,
+          selectedText: result.text,
+          interpretation: result.interpretation,
           notes: _notesController.text.trim().isEmpty
               ? null
               : _notesController.text.trim(),
@@ -94,9 +93,31 @@ class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
         });
   }
 
+  void _submitCustomFindings() {
+    if (_customFindingsController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please describe your findings')),
+      );
+      return;
+    }
+
+    ref
+        .read(diagnosticSessionProvider.notifier)
+        .recordTestResult(
+          testNode: widget.node,
+          selectedResultId: 'custom',
+          selectedText: _customFindingsController.text.trim(),
+          interpretation: 'Custom finding submitted for analysis',
+          notes: _notesController.text.trim().isEmpty
+              ? null
+              : _notesController.text.trim(),
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isCompleted = widget.node.completedAt != null;
+    final hasCustomFindings = _customFindingsController.text.trim().isNotEmpty;
 
     return Column(
       children: [
@@ -217,7 +238,7 @@ class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
                           Icon(Icons.play_arrow),
                           SizedBox(width: 8),
                           Text(
-                            'Start Test',
+                            'Record Findings',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -233,79 +254,53 @@ class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
                 // Record results section (if started)
                 if (_testStarted && !isCompleted) ...[
                   const Text(
-                    'Record Your Results',
+                    'What Did You Find?',
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 12),
                   const Text(
-                    'What did you find?',
+                    'Select the result that matches what you found:',
                     style: TextStyle(fontSize: 14, color: AppTheme.mediumGray),
                   ),
                   const SizedBox(height: 16),
 
-                  // Possible results
+                  // Possible results as action buttons
                   ...widget.node.possibleResults.map((result) {
-                    final isSelected = _selectedResult?.id == result.id;
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      color: isSelected
-                          ? AppTheme.techBlue.withOpacity(0.1)
-                          : null,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: BorderSide(
-                          color: isSelected
-                              ? AppTheme.techBlue
-                              : AppTheme.lightGray,
-                          width: isSelected ? 2 : 1,
-                        ),
-                      ),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: () {
-                          setState(() {
-                            _selectedResult = result;
-                          });
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Row(
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () => _recordResult(result),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.successGreen,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.all(16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                isSelected
-                                    ? Icons.radio_button_checked
-                                    : Icons.radio_button_unchecked,
-                                color: isSelected
-                                    ? AppTheme.primaryColor
-                                    : AppTheme.mediumGray,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      result.text,
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: isSelected
-                                            ? FontWeight.bold
-                                            : FontWeight.normal,
-                                      ),
-                                    ),
-                                    if (result.interpretation != null) ...[
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        result.interpretation!,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppTheme.mediumGray,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
+                              Text(
+                                result.text,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
+                              if (result.interpretation != null) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  result.interpretation!,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.white70,
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -314,38 +309,56 @@ class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
                   }),
                   const SizedBox(height: 16),
 
-                  // Additional notes
-                  TextField(
-                    controller: _notesController,
-                    decoration: const InputDecoration(
-                      labelText: 'Additional Notes (Optional)',
-                      hintText: 'Any additional observations...',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.note),
-                    ),
-                    maxLines: 3,
+                  // Divider
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Divider(),
                   ),
-                  const SizedBox(height: 16),
 
-                  // Record button
+                  // Custom findings section
+                  const Text(
+                    'None of the Above?',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'If your findings don\'t match the options above, describe them here for analysis:',
+                    style: TextStyle(fontSize: 14, color: AppTheme.mediumGray),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _customFindingsController,
+                    decoration: const InputDecoration(
+                      labelText: 'Your Findings',
+                      hintText: 'Describe what you found during the test...',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.edit),
+                    ),
+                    maxLines: 4,
+                  ),
+                  const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: _selectedResult != null ? _recordResult : null,
+                      onPressed: hasCustomFindings ? _submitCustomFindings : null,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.successGreen,
+                        backgroundColor: AppTheme.warningOrange,
+                        disabledBackgroundColor: AppTheme.lightGray,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.all(16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                       child: const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.save),
+                          Icon(Icons.send),
                           SizedBox(width: 8),
                           Text(
-                            'Record Result',
+                            'Submit for Analysis',
                             style: TextStyle(
-                              fontSize: 18,
+                              fontSize: 16,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -360,7 +373,7 @@ class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
         ),
 
         // Generate New Test Button
-        if (!isCompleted)
+        if (!_testStarted && !isCompleted)
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(

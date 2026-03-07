@@ -26,6 +26,14 @@ class _FollowUpQuestionsScreenState
     super.initState();
     _question1Controller = TextEditingController();
     _question2Controller = TextEditingController();
+
+    // Add listeners to rebuild when text changes
+    _question1Controller.addListener(() {
+      setState(() {});
+    });
+    _question2Controller.addListener(() {
+      setState(() {});
+    });
   }
 
   @override

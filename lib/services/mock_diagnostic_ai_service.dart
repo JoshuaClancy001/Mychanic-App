@@ -95,20 +95,21 @@ class MockDiagnosticAIService implements DiagnosticAIService {
         possibleResults: [
           TestResult(
             id: _uuid.v4(),
-            text: 'MAF sensor is dirty or contaminated',
-            interpretation:
-                'Clean or replace MAF sensor. Do not touch the sensor element with bare hands.',
-          ),
-          TestResult(
-            id: _uuid.v4(),
             text: 'Wiring connections are loose or corroded',
-            interpretation: 'Clean connections and ensure proper contact.',
+            interpretation:
+                'Clean connections and ensure proper contact. More testing needed to confirm.',
           ),
           TestResult(
             id: _uuid.v4(),
             text: 'MAF sensor and wiring appear normal',
             interpretation:
-                'May indicate electrical/software issue. Proceed to sensor replacement test.',
+                'May indicate electrical/software issue. Check other systems.',
+          ),
+          TestResult(
+            id: _uuid.v4(),
+            text: 'MAF sensor is dirty or contaminated',
+            interpretation:
+                'Visual confirmation of contamination. Replace MAF sensor immediately.',
           ),
         ],
         estimatedTimeMinutes: 15,
@@ -134,19 +135,21 @@ class MockDiagnosticAIService implements DiagnosticAIService {
         possibleResults: [
           TestResult(
             id: _uuid.v4(),
-            text: 'Vacuum leak found in hoses',
-            interpretation: 'Replace damaged vacuum hoses.',
-          ),
-          TestResult(
-            id: _uuid.v4(),
-            text: 'Intake manifold gasket appears to be leaking',
-            interpretation: 'Schedule intake manifold gasket replacement.',
-          ),
-          TestResult(
-            id: _uuid.v4(),
-            text: 'No visible leaks found',
+            text: 'Hissing sound detected but source unclear',
             interpretation:
-                'Leak may be internal or intermittent. Consider scope test.',
+                'Partial leak found. Need to identify exact location before repair.',
+          ),
+          TestResult(
+            id: _uuid.v4(),
+            text: 'No visible leaks detected',
+            interpretation:
+                'Vacuum system appears sealed. Investigate other causes.',
+          ),
+          TestResult(
+            id: _uuid.v4(),
+            text: 'Significant vacuum leak found at intake manifold',
+            interpretation:
+                'Confirmed major leak. Gasket replacement needed immediately.',
           ),
         ],
         estimatedTimeMinutes: 20,
@@ -172,18 +175,20 @@ class MockDiagnosticAIService implements DiagnosticAIService {
         possibleResults: [
           TestResult(
             id: _uuid.v4(),
-            text: 'Component is damaged and needs replacement',
-            interpretation: 'Order replacement part.',
-          ),
-          TestResult(
-            id: _uuid.v4(),
             text: 'Connections are loose or corroded',
-            interpretation: 'Clean and tighten connections.',
+            interpretation:
+                'Clean and tighten connections. Verify with additional testing.',
           ),
           TestResult(
             id: _uuid.v4(),
             text: 'Component appears normal',
-            interpretation: 'Issue may be elsewhere. Continue diagnosis.',
+            interpretation: 'Issue may be elsewhere. Check other systems.',
+          ),
+          TestResult(
+            id: _uuid.v4(),
+            text: 'Component is visibly damaged and needs replacement',
+            interpretation:
+                'Physical damage confirmed. Order replacement part and complete repair.',
           ),
         ],
         estimatedTimeMinutes: 15,
@@ -334,47 +339,61 @@ class MockDiagnosticAIService implements DiagnosticAIService {
   ) async {
     await _simulateDelay();
 
-    // Mock analysis based on result text
-    late bool shouldPivot;
+    // Mock analysis based on result text - determine which path to take
+    late TestAnalysisDecision decision;
     late String reasoning;
     late int confidenceAdjustment;
     late String nextStepSuggestion;
 
     final resultLower = request.resultText.toLowerCase();
 
+    // Option 3: PIVOT - Results don't support hypothesis
     if (resultLower.contains('clean') ||
         resultLower.contains('no') ||
-        resultLower.contains('not')) {
-      shouldPivot = true;
+        resultLower.contains('not') ||
+        resultLower.contains('normal') ||
+        resultLower.contains('appears normal')) {
+      decision = TestAnalysisDecision.pivot;
       reasoning =
           'Test result does not support the current hypothesis. '
-          'The component appears normal, suggesting we should explore alternative causes.';
+          'The component appears normal, indicating we should explore alternative causes.';
       confidenceAdjustment = -30;
       nextStepSuggestion =
-          'Consider testing alternative hypotheses or gathering more information.';
-    } else if (resultLower.contains('damage') ||
-        resultLower.contains('crack') ||
-        resultLower.contains('leak') ||
-        resultLower.contains('dirty') ||
-        resultLower.contains('buildup')) {
-      shouldPivot = false;
+          'Pivoting to alternative hypotheses based on test results.';
+    }
+    // Option 2: READY FOR DIAGNOSIS - Strong evidence + high confidence
+    // (Mechanic decides if they want to diagnose, test more, or pivot)
+    else if ((resultLower.contains('damage') ||
+            resultLower.contains('crack') ||
+            resultLower.contains('leak') ||
+            resultLower.contains('dirty') ||
+            resultLower.contains('buildup') ||
+            resultLower.contains('contamination') ||
+            resultLower.contains('stuck') ||
+            resultLower.contains('failed') ||
+            resultLower.contains('confirmed')) &&
+        (request.currentConfidence + 20 > 75)) {
+      decision = TestAnalysisDecision.readyForDiagnosis;
       reasoning =
-          'Test result strongly supports the current hypothesis. '
-          'Physical evidence of the suspected issue has been found.';
-      confidenceAdjustment = 20;
+          'Test results strongly support the current hypothesis with physical evidence. '
+          'You\'re ready to diagnose, but can run more tests or try a different hypothesis if needed.';
+      confidenceAdjustment = 25;
       nextStepSuggestion =
-          'Proceed with repair or additional confirmation tests if needed.';
-    } else {
-      shouldPivot = false;
+          'Consider the evidence and choose your next action: diagnose, test more, or pivot.';
+    }
+    // Option 1: CONTINUE TESTING - Supporting or inconclusive results
+    else {
+      decision = TestAnalysisDecision.continueTesting;
       reasoning =
-          'Test results are inconclusive but suggest further testing along this path.';
-      confidenceAdjustment = 0;
+          'Test results suggest further investigation along this diagnostic path. '
+          'More testing will help confirm or refine the hypothesis.';
+      confidenceAdjustment = request.currentConfidence > 60 ? 10 : 5;
       nextStepSuggestion =
-          'Perform additional diagnostic test to confirm hypothesis.';
+          'Perform additional diagnostic test to confirm the hypothesis.';
     }
 
     return TestAnalysisResponse(
-      shouldPivot: shouldPivot,
+      decision: decision,
       reasoning: reasoning,
       confidenceAdjustment: confidenceAdjustment,
       nextStepSuggestion: nextStepSuggestion,
@@ -750,18 +769,20 @@ class MockDiagnosticAIService implements DiagnosticAIService {
       possibleResults: [
         TestResult(
           id: _uuid.v4(),
-          text: 'MAF sensor is visibly dirty or contaminated',
-          interpretation: 'Likely cause - cleaning or replacement needed',
+          text: 'Wiring shows corrosion or damage',
+          interpretation:
+              'Wiring issue found. Repair or replace wiring harness and continue testing.',
         ),
         TestResult(
           id: _uuid.v4(),
           text: 'MAF sensor appears clean, wiring is intact, voltage normal',
-          interpretation: 'MAF sensor likely okay - investigate other causes',
+          interpretation: 'MAF sensor likely okay - investigate other causes.',
         ),
         TestResult(
           id: _uuid.v4(),
-          text: 'Wiring shows corrosion or damage',
-          interpretation: 'Repair or replace wiring harness',
+          text: 'MAF sensor is visibly dirty or contaminated',
+          interpretation:
+              'Confirmed contamination - cleaning or replacement needed immediately.',
         ),
       ],
       estimatedTimeMinutes: 20,
@@ -805,18 +826,21 @@ class MockDiagnosticAIService implements DiagnosticAIService {
       possibleResults: [
         TestResult(
           id: _uuid.v4(),
-          text: 'Found significant vacuum leak at intake manifold',
-          interpretation: 'Major leak found - this is likely the primary cause',
-        ),
-        TestResult(
-          id: _uuid.v4(),
           text: 'Found small vacuum leak at PCV hose',
-          interpretation: 'Minor leak found - may be contributing factor',
+          interpretation:
+              'Minor leak found. Fix and continue testing to confirm hypothesis.',
         ),
         TestResult(
           id: _uuid.v4(),
           text: 'No vacuum leaks detected',
-          interpretation: 'Vacuum system appears sealed - look elsewhere',
+          interpretation:
+              'Vacuum system appears sealed. Investigate other causes.',
+        ),
+        TestResult(
+          id: _uuid.v4(),
+          text: 'Found significant vacuum leak at intake manifold',
+          interpretation:
+              'Major leak confirmed. Gasket replacement needed immediately.',
         ),
       ],
       estimatedTimeMinutes: 25,
@@ -896,18 +920,21 @@ class MockDiagnosticAIService implements DiagnosticAIService {
       possibleResults: [
         TestResult(
           id: _uuid.v4(),
-          text: 'Fuel trims are within normal range (-5% to +5%)',
-          interpretation: 'Fuel system compensating properly',
-        ),
-        TestResult(
-          id: _uuid.v4(),
           text: 'Fuel trims showing lean condition (+15% to +20%)',
-          interpretation: 'Engine running lean - adding extra fuel',
+          interpretation:
+              'Engine running lean - more investigation needed before diagnosis.',
         ),
         TestResult(
           id: _uuid.v4(),
-          text: 'Fuel trims showing rich condition (-15% to -20%)',
-          interpretation: 'Engine running rich - removing fuel',
+          text: 'Fuel trims are within normal range (-5% to +5%)',
+          interpretation:
+              'Fuel system compensating properly - looking elsewhere for problem.',
+        ),
+        TestResult(
+          id: _uuid.v4(),
+          text: 'Fuel trims showing rich condition (-15% to -22%)',
+          interpretation:
+              'Engine running rich - confirms fuel system issue. Ready for diagnosis.',
         ),
       ],
       estimatedTimeMinutes: 15,
@@ -1008,18 +1035,21 @@ class MockDiagnosticAIService implements DiagnosticAIService {
       possibleResults: [
         TestResult(
           id: _uuid.v4(),
-          text: 'O2 sensor toggling normally (0.1-0.9V, 1-2 times per second)',
-          interpretation: 'O2 sensor functioning correctly',
+          text: 'O2 sensor showing slow response time, not toggling properly',
+          interpretation:
+              'Sensor is failing - needs replacement and further testing.',
         ),
         TestResult(
           id: _uuid.v4(),
-          text: 'O2 sensor showing slow response time, not toggling properly',
-          interpretation: 'Sensor is failing - replacement needed',
+          text: 'O2 sensor toggling normally (0.1-0.9V, 1-2 times per second)',
+          interpretation:
+              'O2 sensor functioning correctly - problem is elsewhere.',
         ),
         TestResult(
           id: _uuid.v4(),
           text: 'O2 sensor stuck at high voltage (0.8-0.9V)',
-          interpretation: 'Sensor failed, reading rich - replace immediately',
+          interpretation:
+              'Sensor failed completely - confirmed diagnosis, ready for repair.',
         ),
       ],
       estimatedTimeMinutes: 25,
