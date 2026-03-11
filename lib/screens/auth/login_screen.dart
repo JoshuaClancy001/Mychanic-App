@@ -296,7 +296,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _openWebsiteRegistration() async {
     final l10n = AppLocalizations.of(context)!;
-    final url = Uri.parse('https://mychanic-site.vercel.app/register');
+    final url = Uri.parse('https://mychanic.ai/get-started');
     try {
       if (await canLaunchUrl(url)) {
         await launchUrl(url, mode: LaunchMode.externalApplication);

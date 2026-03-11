@@ -442,6 +442,10 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
               onPressed: () => context.go('/diagnosis-setup'),
               icon: const Icon(Icons.add),
               label: Text(AppLocalizations.of(context)!.startDiagnosis),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.mychanicBlue,
+                foregroundColor: Colors.white,
+              ),
             ),
           ],
         ),
