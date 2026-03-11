@@ -13,6 +13,7 @@ import '../screens/session_history_screen.dart';
 import '../screens/comprehensive_diagnosis_setup_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/interactive_diagnostic_sessions/start_diagnostic_session_screen.dart';
+import '../screens/interactive_diagnostic_sessions/select_diagnostic_version_screen.dart';
 import '../screens/interactive_diagnostic_sessions/diagnostic_session_flow_screen.dart';
 import '../screens/interactive_diagnostic_sessions/diagnostic_tree_view_screen.dart';
 import '../screens/settings_screen.dart';
@@ -107,10 +108,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       // Protected routes with bottom navigation shell
       ShellRoute(
         builder: (context, state, child) {
-          return AppShell(
-            currentLocation: state.matchedLocation,
-            child: child,
-          );
+          return AppShell(currentLocation: state.matchedLocation, child: child);
         },
         routes: [
           GoRoute(
@@ -179,6 +177,18 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: '/start-diagnostic-session',
         name: 'start-diagnostic-session',
         builder: (context, state) => const StartDiagnosticSessionScreen(),
+      ),
+      GoRoute(
+        path: '/select-diagnostic-version',
+        name: 'select-diagnostic-version',
+        builder: (context, state) {
+          final extra = state.extra as Map<String, dynamic>?;
+          return SelectDiagnosticVersionScreen(
+            vehicle: extra?['vehicle'],
+            dtcCodes: extra?['dtcCodes'] ?? [],
+            symptoms: extra?['symptoms'] ?? '',
+          );
+        },
       ),
       GoRoute(
         path: '/interactive-diagnostic-flow',

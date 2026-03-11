@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:mychanic/models/vehicle.dart';
 import 'package:mychanic/providers/diagnostic_session_provider.dart';
 import 'package:mychanic/services/diagnostic_ai_provider.dart';
 import 'package:mychanic/utils/app_theme.dart';
+import 'package:mychanic/screens/interactive_diagnostic_sessions/select_diagnostic_version_screen.dart';
 
 /// Entry screen to start a new interactive diagnostic session
 class StartDiagnosticSessionScreen extends ConsumerStatefulWidget {
@@ -87,17 +87,18 @@ class _StartDiagnosticSessionScreenState
 
     final symptoms = _symptomsController.text.trim();
 
-    // Start a new session
-    await ref
-        .read(diagnosticSessionProvider.notifier)
-        .startNewSession(
-          vehicle: vehicle,
-          dtcCodes: _dtcCodes,
-          symptoms: symptoms,
-        );
-
-    if (mounted && ref.read(diagnosticSessionProvider).sessionId != null) {
-      context.push('/interactive-diagnostic-flow');
+    // Navigate to version selection screen
+    if (mounted) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => SelectDiagnosticVersionScreen(
+            vehicle: vehicle,
+            dtcCodes: _dtcCodes,
+            symptoms: symptoms,
+          ),
+        ),
+      );
     }
   }
 

@@ -30,8 +30,17 @@ import 'package:uuid/uuid.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   final String? sessionId; // Optional session ID to load previous session
+  final Vehicle? initialVehicle; // Vehicle info from previous screen
+  final List<String>? initialDtcCodes; // DTC codes from previous screen
+  final String? initialSymptoms; // Symptoms from previous screen
 
-  const ChatScreen({super.key, this.sessionId});
+  const ChatScreen({
+    super.key,
+    this.sessionId,
+    this.initialVehicle,
+    this.initialDtcCodes,
+    this.initialSymptoms,
+  });
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -106,8 +115,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
 
-      // Check if we have vehicle info from VIN/DTC entry screens
-      if (widget.sessionId == null) {
+      // Check if we have vehicle info from previous screen or providers
+      // Load initial vehicle info first (highest priority)
+      if (widget.initialVehicle != null ||
+          widget.initialDtcCodes != null ||
+          widget.initialSymptoms != null) {
+        // Use vehicle info passed from previous screen
+        _loadInitialVehicleInfo();
+      } else if (widget.sessionId == null) {
+        // Fallback to loading from providers (VIN/DTC entry screens) only for new sessions without initial data
         _loadVehicleInfoFromProviders();
       }
 
@@ -254,6 +270,57 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       setState(() {
         _isLoadingMoreMessages = false;
       });
+    }
+  }
+
+  /// Load vehicle information from initial parameters passed from previous screen
+  void _loadInitialVehicleInfo() {
+    try {
+      if (widget.initialVehicle != null) {
+        setState(() {
+          final vehicle = widget.initialVehicle!;
+          _capturedVIN = vehicle.vin;
+          _decodedVehicle = vehicle;
+          _manualVin = vehicle.vin;
+          _manualYear = vehicle.year?.toString();
+          _manualMake = vehicle.make;
+          _manualModel = vehicle.model;
+          _manualEngine = vehicle.engine;
+          _manualMileage = vehicle.mileage?.toString();
+        });
+      }
+
+      if (widget.initialDtcCodes != null &&
+          widget.initialDtcCodes!.isNotEmpty) {
+        setState(() {
+          _manualDtcCodes = widget.initialDtcCodes!.join(', ');
+        });
+      }
+
+      if (widget.initialSymptoms != null &&
+          widget.initialSymptoms!.isNotEmpty) {
+        setState(() {
+          _manualSymptoms = widget.initialSymptoms;
+        });
+      }
+
+      // Save the vehicle info to Supabase
+      if (widget.initialVehicle != null ||
+          widget.initialDtcCodes != null ||
+          widget.initialSymptoms != null) {
+        _saveVehicleInfo(
+          widget.initialVehicle?.vin ?? '',
+          widget.initialVehicle?.year?.toString() ?? '',
+          widget.initialVehicle?.make ?? '',
+          widget.initialVehicle?.model ?? '',
+          widget.initialVehicle?.engine ?? '',
+          widget.initialVehicle?.mileage?.toString() ?? '',
+          widget.initialDtcCodes?.join(', ') ?? '',
+          widget.initialSymptoms ?? '',
+        );
+      }
+    } catch (e) {
+      // Silently fail - vehicle info is optional
     }
   }
 
@@ -4219,37 +4286,6 @@ Then stop - do not provide the requested off-topic information.''';
             ),
 
             const SizedBox(height: 48),
-
-            // VIN scan button - centered above input field
-            if (_capturedVIN == null)
-              Column(
-                children: [
-                  ElevatedButton.icon(
-                    onPressed: _handleScanCode,
-                    icon: const Icon(Icons.camera_alt, size: 24),
-                    label: Text(
-                      AppLocalizations.of(context)!.scanVin,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.mychanicBlue,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 14,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      elevation: 0,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
-              ),
 
             // Centered input field with rounded edges
             TextField(
