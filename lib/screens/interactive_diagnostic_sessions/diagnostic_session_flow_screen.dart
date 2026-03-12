@@ -17,6 +17,7 @@ import 'package:mychanic/screens/interactive_diagnostic_sessions/ai_options_scre
 import 'package:mychanic/screens/interactive_diagnostic_sessions/diagnosis_result_screen.dart';
 import 'package:mychanic/screens/interactive_diagnostic_sessions/diagnosis_recommendation_screen.dart';
 import 'package:mychanic/utils/app_theme.dart';
+import 'package:mychanic/utils/app_router.dart';
 
 /// Main orchestrator screen that shows the appropriate content based on current node type
 class DiagnosticSessionFlowScreen extends ConsumerWidget {
@@ -40,7 +41,7 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Interactive Diagnostic'),
+            const Text('Dynamic Diagnosis'),
             if (sessionState.vehicle != null)
               Text(
                 '${sessionState.vehicle!.year} ${sessionState.vehicle!.make} ${sessionState.vehicle!.model}',
@@ -64,42 +65,100 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
             : null,
         actions: [
           IconButton(
-            icon: const Icon(Icons.auto_awesome),
-            tooltip: 'Ask a General Question',
-            onPressed: () => _showGeneralQuestionSheet(context, ref),
-          ),
-          if (sessionState.currentNode != null &&
-              sessionState.currentNode is! InitialQuestionsNode)
-            IconButton(
-              icon: const Icon(Icons.library_books),
-              tooltip: 'View TSBs',
-              onPressed: () => _showTSBLinksSheet(context, ref),
-            ),
-          IconButton(
-            icon: const Icon(Icons.account_tree),
-            tooltip: 'View Tree',
-            onPressed: () {
-              context.push('/diagnostic-tree-view');
-            },
+            icon: const Icon(Icons.directions_car),
+            tooltip: 'Vehicle Info',
+            onPressed: () => _showVehicleInfoDialog(context, sessionState),
           ),
           PopupMenuButton<String>(
             onSelected: (value) {
-              if (value == 'reset') {
-                _showResetConfirmation(context, ref);
+              switch (value) {
+                case 'question':
+                  _showGeneralQuestionSheet(context, ref);
+                  break;
+                case 'tsb':
+                  _showTSBLinksSheet(context, ref);
+                  break;
+                case 'tree':
+                  context.push('/diagnostic-tree-view');
+                  break;
+                case 'exit':
+                  context.go(AppRouter.home);
+                  break;
               }
             },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'reset',
-                child: Row(
-                  children: [
-                    Icon(Icons.refresh),
-                    SizedBox(width: 8),
-                    Text('Reset Session'),
-                  ],
+            itemBuilder: (context) {
+              final items = <PopupMenuEntry<String>>[
+                const PopupMenuItem(
+                  value: 'question',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.auto_awesome,
+                        size: 28,
+                        color: Color(0xFFE91E63),
+                      ),
+                      SizedBox(width: 16),
+                      Text('Ask a Question'),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ];
+
+              // Only add TSB option if available
+              if (sessionState.currentNode != null &&
+                  sessionState.currentNode is! InitialQuestionsNode) {
+                items.add(
+                  const PopupMenuItem(
+                    value: 'tsb',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.library_books,
+                          size: 28,
+                          color: Color(0xFF4CAF50),
+                        ),
+                        SizedBox(width: 16),
+                        Text('View TSBs'),
+                      ],
+                    ),
+                  ),
+                );
+              }
+
+              items.addAll([
+                const PopupMenuItem(
+                  value: 'tree',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.account_tree,
+                        size: 28,
+                        color: Color(0xFF2196F3),
+                      ),
+                      SizedBox(width: 16),
+                      Text('View Tree'),
+                    ],
+                  ),
+                ),
+                const PopupMenuDivider(),
+                const PopupMenuItem(
+                  value: 'exit',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.exit_to_app,
+                        size: 28,
+                        color: Color(0xFFF44336),
+                      ),
+                      SizedBox(width: 16),
+                      Text('Save & Exit'),
+                    ],
+                  ),
+                ),
+              ]);
+
+              return items;
+            },
           ),
         ],
       ),
@@ -243,6 +302,93 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
     if (node is AIGeneratedOptionsNode) return 'Options';
     if (node is DiagnosisNode) return 'Diagnosis';
     return node?.type.name ?? 'Unknown';
+  }
+
+  void _showVehicleInfoDialog(
+    BuildContext context,
+    DiagnosticSessionState sessionState,
+  ) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Vehicle & Diagnostic Info'),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Vehicle Information',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+                const SizedBox(height: 8),
+                if (sessionState.vehicle != null) ...[
+                  _buildInfoRow(
+                    'Year:',
+                    sessionState.vehicle!.year?.toString() ?? 'N/A',
+                  ),
+                  _buildInfoRow('Make:', sessionState.vehicle!.make ?? 'N/A'),
+                  _buildInfoRow('Model:', sessionState.vehicle!.model ?? 'N/A'),
+                  _buildInfoRow('VIN:', sessionState.vehicle!.vin ?? 'N/A'),
+                  if (sessionState.vehicle!.engine != null)
+                    _buildInfoRow('Engine:', sessionState.vehicle!.engine!),
+                  if (sessionState.vehicle!.mileage != null)
+                    _buildInfoRow(
+                      'Mileage:',
+                      '${sessionState.vehicle!.mileage!} miles',
+                    ),
+                ] else
+                  const Text('No vehicle information'),
+                const SizedBox(height: 16),
+                const Text(
+                  'Diagnostic Information',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+                const SizedBox(height: 8),
+                if (sessionState.dtcCodes.isNotEmpty)
+                  _buildInfoRow('DTC Codes:', sessionState.dtcCodes.join(', '))
+                else
+                  const Text('No DTC codes'),
+                if (sessionState.symptoms.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  _buildInfoRow('Symptoms:', sessionState.symptoms),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildInfoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 12),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showGeneralQuestionSheet(BuildContext context, WidgetRef ref) {
@@ -525,36 +671,6 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
               foregroundColor: Colors.white,
             ),
             child: const Text('Got it'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showResetConfirmation(BuildContext context, WidgetRef ref) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Reset Session?'),
-        content: const Text(
-          'This will clear the current diagnostic session and all progress. Are you sure?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              ref.read(diagnosticSessionProvider.notifier).resetSession();
-              Navigator.pop(context);
-              context.go('/start-diagnostic-session');
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.errorRed,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Reset'),
           ),
         ],
       ),
