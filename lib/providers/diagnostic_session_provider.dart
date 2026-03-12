@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mychanic/models/decision_tree/decision_node.dart';
 import 'package:mychanic/models/decision_tree/decision_root_node.dart';
@@ -11,6 +12,7 @@ import 'package:mychanic/models/decision_tree/diagnosis_node.dart';
 import 'package:mychanic/models/decision_tree/initial_questions_node.dart';
 import 'package:mychanic/models/vehicle.dart';
 import 'package:mychanic/services/diagnostic_ai_provider.dart';
+import 'package:mychanic/services/vehicle_repository.dart';
 import 'package:mychanic/models/requests/tsb_request.dart';
 import 'package:mychanic/models/responses/tsb_response.dart';
 import 'package:mychanic/models/requests/initial_hypotheses_request.dart';
@@ -116,6 +118,7 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
   DiagnosticSessionNotifier() : super(DiagnosticSessionState());
 
   final _uuid = const Uuid();
+  final _vehicleRepository = VehicleRepository();
 
   /// Start a new diagnostic session
   Future<void> startNewSession({
@@ -164,6 +167,9 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         isLoading: false,
         clearPendingAnalysis: true,
       );
+
+      // Upsert vehicle info to database (non-blocking)
+      unawaited(_vehicleRepository.upsertVehicle(vehicle));
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
