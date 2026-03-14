@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,8 +9,6 @@ import '../utils/app_router.dart';
 import '../utils/app_theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/session_history_provider.dart';
-import '../models/diagnostic_session.dart';
-import '../models/enums.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -60,24 +57,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     await ref.read(sessionHistoryProvider.notifier).loadSessions();
   }
 
-  String _formatTimeAgo(DateTime date) {
-    final l10n = AppLocalizations.of(context)!;
-    final now = DateTime.now();
-    final difference = now.difference(date);
-
-    if (difference.inMinutes < 1) {
-      return l10n.justNow;
-    } else if (difference.inHours < 1) {
-      return l10n.minutesAgo(difference.inMinutes);
-    } else if (difference.inHours < 24) {
-      return l10n.hoursAgo(difference.inHours);
-    } else if (difference.inDays < 7) {
-      return l10n.daysAgo(difference.inDays);
-    } else {
-      return '${date.month}/${date.day}/${date.year}';
-    }
-  }
-
   void _showFeedbackDialog(BuildContext context) async {
     final l10n = AppLocalizations.of(context)!;
     const String googleFormUrl = 'https://forms.gle/xmehKgtPiQBWwKCU8';
@@ -112,114 +91,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
   }
 
-  // Industry standard: Native delete confirmation dialog
-  void _showDeleteSessionDialog(
-    BuildContext context,
-    DiagnosticSession session,
-  ) {
-    final l10n = AppLocalizations.of(context)!;
-    final sessionTitle = session.title?.isNotEmpty == true
-        ? session.title!
-        : session.vehicle.toString();
-
-    if (Platform.isIOS) {
-      showCupertinoDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (BuildContext context) => CupertinoAlertDialog(
-          title: Text(l10n.deleteChatSession),
-          content: Text(l10n.deleteSessionConfirmation(sessionTitle)),
-          actions: [
-            CupertinoDialogAction(
-              isDefaultAction: true,
-              onPressed: () => Navigator.pop(context),
-              child: Text(l10n.cancel),
-            ),
-            CupertinoDialogAction(
-              isDestructiveAction: true,
-              onPressed: () async {
-                Navigator.pop(context);
-                await _deleteSession(session.id);
-              },
-              child: Text(l10n.delete),
-            ),
-          ],
-        ),
-      );
-    } else {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (BuildContext context) => AlertDialog(
-          title: Text(l10n.deleteChatSession),
-          content: Text(l10n.deleteSessionConfirmation(sessionTitle)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(l10n.cancel),
-            ),
-            TextButton(
-              onPressed: () async {
-                Navigator.pop(context);
-                await _deleteSession(session.id);
-              },
-              style: TextButton.styleFrom(foregroundColor: Colors.red),
-              child: Text(l10n.delete),
-            ),
-          ],
-        ),
-      );
-    }
-  }
-
-  Future<void> _deleteSession(String sessionId) async {
-    final l10n = AppLocalizations.of(context)!;
-    final success = await ref
-        .read(sessionHistoryProvider.notifier)
-        .deleteSession(sessionId);
-
-    if (mounted) {
-      if (success) {
-        // Industry standard: Native device notification
-        Fluttertoast.showToast(
-          msg: l10n.chatSessionDeleted,
-          toastLength: Toast.LENGTH_SHORT,
-          gravity: ToastGravity.BOTTOM,
-          timeInSecForIosWeb: 2,
-          backgroundColor: Colors.green,
-          textColor: Colors.white,
-          fontSize: 16.0,
-        );
-        // Refresh the session list to update statistics
-        await ref.read(sessionHistoryProvider.notifier).loadSessions();
-      } else {
-        // Industry standard: Native device notification for error
-        Fluttertoast.showToast(
-          msg: l10n.failedToDeleteSession,
-          toastLength: Toast.LENGTH_SHORT,
-          gravity: ToastGravity.BOTTOM,
-          timeInSecForIosWeb: 2,
-          backgroundColor: Colors.red,
-          textColor: Colors.white,
-          fontSize: 16.0,
-        );
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final currentUser = ref.watch(currentUserProvider);
-    final historyState = ref.watch(sessionHistoryProvider);
-
-    final recentSessions = historyState.sessions
-        .where(
-          (session) => session.status == SessionStatus.inProgress,
-        ) // Only show in-progress sessions
-        .take(3) // Show most recent 3 in-progress sessions
-        .toList();
-
     final statistics = ref.watch(sessionStatisticsProvider);
 
     return Scaffold(
@@ -308,172 +183,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   ),
                 ),
 
-                const SizedBox(height: 24),
+                const SizedBox(height: 40),
 
-                // In-progress Sessions
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n.inProgressSessions,
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.charcoal,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => context.push(AppRouter.sessionHistory),
-                        child: Text(l10n.viewAll),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-
-                if (recentSessions.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Center(
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.history,
-                            size: 66,
-                            color: AppTheme.lightGray,
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            l10n.noSessionsYet,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              color: AppTheme.mediumGray,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            l10n.startNewDiagnosticToGetGoing,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: AppTheme.mediumGray,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                else
-                  ...recentSessions.map(
-                    (session) => Container(
-                      margin: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppTheme.lightGray),
-                      ),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () {
-                          // Navigate to chat screen with session ID to resume
-                          context.go('/?sessionId=${session.id}');
-                        },
-                        onLongPress: () =>
-                            _showDeleteSessionDialog(context, session),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          leading: CircleAvatar(
-                            backgroundColor: AppTheme.mychanicBlue.withValues(
-                              alpha: 0.1,
-                            ),
-                            child: const Icon(
-                              Icons.build,
-                              color: AppTheme.mychanicBlue,
-                            ),
-                          ),
-                          title: Text(
-                            session.title?.isNotEmpty == true
-                                ? session.title!
-                                : session.vehicle.toString(),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 15,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SizedBox(height: 4),
-                              // Show vehicle info if title exists (since title shows symptoms)
-                              if (session.title?.isNotEmpty == true)
-                                Text(
-                                  session.vehicle.toString(),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 13),
-                                )
-                              // Otherwise show symptoms if available
-                              else if (session.symptoms.isNotEmpty)
-                                Text(
-                                  session.symptoms,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 13),
-                                ),
-                              const SizedBox(height: 4),
-                              Text(
-                                _formatTimeAgo(session.createdAt),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppTheme.mediumGray,
-                                ),
-                              ),
-                            ],
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                const SizedBox(height: 24),
-
-                // Quick Actions
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Text(
-                    l10n.quickActions,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.charcoal,
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-
+                // Quick Actions - Enhanced section
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Column(
                     children: [
+                      Text(
+                        l10n.quickActions,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.charcoal,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
                       _buildQuickActionTile(
-                        icon: Icons.history,
+                        icon: Icons.assessment,
                         title: l10n.sessionHistory,
                         subtitle: l10n.viewAllPastDiagnostics,
                         onTap: () => context.push(AppRouter.sessionHistory),
+                        color: AppTheme.mychanicBlue,
                       ),
                       const SizedBox(height: 12),
                       _buildQuickActionTile(
@@ -481,10 +212,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         title: l10n.sendFeedback,
                         subtitle: l10n.helpUsImprove,
                         onTap: () => _showFeedbackDialog(context),
+                        color: AppTheme.primaryColor,
                       ),
                     ],
                   ),
                 ),
+
+                const SizedBox(height: 24),
               ],
             ),
           ),
@@ -533,7 +267,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     required String title,
     required String subtitle,
     required VoidCallback onTap,
+    Color? color,
   }) {
+    final accentColor = color ?? AppTheme.primaryColor;
+    
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -543,8 +280,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: CircleAvatar(
-          backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.1),
-          child: Icon(icon, color: AppTheme.primaryColor),
+          backgroundColor: accentColor.withValues(alpha: 0.1),
+          child: Icon(icon, color: accentColor),
         ),
         title: Text(
           title,
