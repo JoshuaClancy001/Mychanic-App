@@ -3,58 +3,24 @@ import '../models/vehicle.dart';
 import 'supabase_service.dart';
 
 class VehicleRepository {
+  /// Note: Vehicle data is now stored directly in interactive_diagnostic_sessions
+  /// This repository is deprecated and kept only for backwards compatibility.
+  /// Vehicle upserts are no longer needed as vehicle data is embedded in sessions.
+
   /// Upsert vehicle into the database
-  /// Inserts new vehicle or updates existing one if VIN already exists
+  /// This is now deprecated - vehicle data is embedded in interactive_diagnostic_sessions
   /// Non-blocking: catches and logs errors without throwing
+  @deprecated
   Future<void> upsertVehicle(Vehicle vehicle) async {
-    // Skip if no VIN provided
-    if (vehicle.vin == null || vehicle.vin!.isEmpty) {
-      if (kDebugMode) {
-        print('[VehicleRepository] Skipping vehicle insert: VIN is null or empty');
-      }
-      return;
-    }
-
-    // Skip if Supabase is not available
-    if (!SupabaseService.isAvailable) {
-      if (kDebugMode) {
-        print('[VehicleRepository] Skipping vehicle insert: Supabase not available');
-      }
-      return;
-    }
-
-    try {
-      final client = SupabaseService.client;
-      final now = DateTime.now().toIso8601String();
-
-      // Prepare vehicle data for insertion
-      final vehicleData = {
-        'vin': vehicle.vin,
-        'year': vehicle.year,
-        'make': vehicle.make,
-        'model': vehicle.model,
-        'created_at': now,
-        'updated_at': now,
-      };
-
-      // Use upsert with onConflict to handle duplicate VIN
-      // If VIN exists, update year/make/model (preserving existing values if new ones are null)
-      await client
-          .from('vehicles')
-          .upsert(
-            vehicleData,
-            onConflict: 'vin',
-          )
-          .then((_) {
-            if (kDebugMode) {
-              print('[VehicleRepository] Vehicle inserted/updated: ${vehicle.vin}');
-            }
-          });
-    } catch (e) {
-      // Log error but don't throw - vehicle insertion is non-critical
-      if (kDebugMode) {
-        print('[VehicleRepository] Error upserting vehicle: $e');
-      }
+    // Skip - vehicles table no longer exists
+    // Vehicle data is now embedded directly in interactive_diagnostic_sessions
+    if (kDebugMode) {
+      print(
+        '[VehicleRepository] Vehicle upsert skipped (vehicles table deprecated)',
+      );
+      print(
+        '[VehicleRepository] Vehicle data is now embedded in interactive_diagnostic_sessions',
+      );
     }
   }
 }

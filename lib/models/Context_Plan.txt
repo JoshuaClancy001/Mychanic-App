@@ -1,0 +1,260 @@
+1. InitialHypothesesRequest (Session Start)
+Context Needed:
+
+dart
+
+
+
+{
+  vehicleInfo: {...},           // 150 tokens
+  dtcCodes: [...],              // 50 tokens
+  symptoms: "...",              // 100 tokens
+  followUpAnswers: {...}        // 100 tokens (if answered)
+}
+Total: ~400 tokens
+
+Strategy: ✅ Send full context - This is the foundation, need all details Reason: First request, sets direction for entire diagnosis Cost: ~$0.004 input
+
+2. FollowUpQuestionsRequest (Optional Context Gathering)
+Context Needed:
+
+dart
+
+
+
+{
+  vehicleInfo: {...},           // 150 tokens
+  dtcCodes: [...],              // 50 tokens
+  symptoms: "..."               // 100 tokens
+}
+Total: ~300 tokens
+
+Strategy: ✅ Send full context - Need to generate relevant questions Reason: Questions should be tailored to specific vehicle/codes Cost: ~$0.003 input
+
+3. GenerateTestRequest (First Test for Hypothesis)
+Context Needed:
+
+dart
+
+
+
+{
+  vehicleInfo: {...},           // 150 tokens
+  dtcCodes: [...],              // 50 tokens
+  symptoms: "...",              // 100 tokens (abbreviated)
+  selectedHypothesis: {         // 80 tokens
+    name: "...",
+    confidence: 68
+  }
+}
+Total: ~380 tokens
+
+Strategy: ✅ Full context minus follow-up answers Reason: Need vehicle specifics to recommend appropriate test Optimization: Shorten symptoms to 1 sentence Cost: ~$0.004 input
+
+4. TestAnalysisRequest ⭐ (After Each Test Result)
+This is where context grows!
+
+Option A: Full History (Current Path Only)
+
+dart
+
+
+
+{
+  vehicleInfo: {...},           // 150 tokens
+  dtcCodes: [...],              // 50 tokens
+  selectedHypothesis: "...",    // 30 tokens
+  currentPathTests: [           // 100 tokens per test
+    {test: "O2 upstream", result: "Slow"},
+    {test: "O2 downstream", result: "Mirroring"}
+  ]
+}
+After 3 tests: ~530 tokens After 5 tests: ~730 tokens
+
+Option B: Compressed History
+
+dart
+
+
+
+{
+  vehicleInfo: {...},           // 150 tokens
+  dtcCodes: [...],              // 50 tokens
+  selectedHypothesis: "...",    // 30 tokens
+  testSummary: "3 tests: O2 slow, downstream mirroring, cat temp low",  // 50 tokens
+  lastTest: {                   // 100 tokens
+    test: "Cat temp",
+    result: "15°F delta"
+  }
+}
+After 5 tests: ~380 tokens Savings: 350 tokens = $0.0035 per call
+
+Recommendation:
+
+First 3 tests: Use Option A (full history)
+
+After 3 tests: Use Option B (compressed)
+
+Why: First few tests build on each other closely. After 3, only recent result matters most.
+
+5. GeneratePivotHypothesisRequest (When Pivot Needed)
+Context Needed:
+
+dart
+
+
+
+{
+  vehicleInfo: {...},           // 150 tokens
+  dtcCodes: [...],              // 50 tokens
+  // Abandoned path (compressed)
+  previousPath: {               // 80 tokens
+    hypothesis: "Cat Converter",
+    testsCompleted: 3,
+    keyFindings: ["O2 sensors normal", "Cat temp normal"],
+    outcome: "Results don't match hypothesis"
+  }
+}
+Total: ~280 tokens
+
+Strategy: ✅ Compressed previous path + full vehicle context Reason: AI needs to know what was ruled out, but not every detail Cost: ~$0.003 input
+
+Optimization:
+
+dart
+
+
+
+// Instead of storing all test details:
+previousPath.keyFindings = [
+  "O2 sensors functioning normally",
+  "Cat temperature within spec"
+]
+// Not this:
+previousTests = [
+  {test: "Check O2 upstream", instruction: "...", result: "..."},
+  {test: "Check O2 downstream", instruction: "...", result: "..."},
+  // ... full details
+]
+6. GeneratePivotTestRequest (First Test for Pivot Hypothesis)
+Context Needed:
+
+dart
+
+
+
+{
+  vehicleInfo: {...},           // 150 tokens
+  dtcCodes: [...],              // 50 tokens
+  selectedHypothesis: "...",    // 30 tokens
+  // What we learned from previous path
+  ruledOut: ["Cat Converter", "O2 Sensors"]  // 20 tokens
+}
+Total: ~250 tokens
+
+Strategy: ✅ Minimal context + ruled out list Reason: Just need to know what NOT to test again Cost: ~$0.0025 input
+
+7. GenerateDiagnosisRequest (Final Diagnosis)
+Context Needed:
+
+dart
+
+
+
+{
+  vehicleInfo: {...},           // 150 tokens
+  dtcCodes: [...],              // 50 tokens
+  selectedHypothesis: "...",    // 30 tokens
+  // All tests from CURRENT path only
+  currentPathTests: [           // 100 tokens per test
+    {test: "...", result: "..."},
+    {test: "...", result: "..."},
+    {test: "...", result: "..."}
+  ]
+}
+Total: ~530 tokens (for 3 tests)
+
+Strategy: ✅ Full current path history Reason: Diagnosis must be based on all evidence from successful path Cost: ~$0.005 input
+
+Don't compress here - accuracy matters most for final diagnosis
+
+8. TSBRequest (Technical Service Bulletins)
+Context Needed:
+
+dart
+
+
+
+{
+  vehicleInfo: {                // 100 tokens (minimal)
+    year: 2015,
+    make: "Honda",
+    model: "Civic"
+  },
+  dtcCodes: [...]               // 50 tokens
+}
+Total: ~150 tokens
+
+Strategy: ✅ Minimal vehicle info + codes only Reason: TSB lookup is straightforward, doesn't need symptoms/history Cost: ~$0.0015 input
+
+9. AIGeneralQuestionRequest (Mechanic Asks Question)
+Context Needed:
+
+dart
+
+
+
+{
+  question: "How long should I watch O2 sensor?",  // 50 tokens
+  // Current context (minimal)
+  currentStep: {                // 100 tokens
+    type: "test",
+    instruction: "Check O2 sensor voltage...",
+    hypothesis: "Cat Converter"
+  }
+}
+Total: ~150 tokens
+
+Strategy: ✅ Question + current step only Reason: Most questions are about current step, not full history Cost: ~$0.0015 input
+
+Exception: If question references history ("Why did you suggest this?"), include test summary
+
+10. Generate Alternative Test Request (Not in your system yet)
+Context Needed:
+
+dart
+
+
+
+{
+  vehicleInfo: {...},           // 150 tokens
+  selectedHypothesis: "...",    // 30 tokens
+  originalTest: {               // 100 tokens
+    instruction: "...",
+    requiredTools: [...]
+  },
+  reason: "Don't have scan tool"  // 20 tokens
+}
+Total: ~300 tokens
+
+Strategy: ✅ Vehicle + hypothesis + original test + reason Reason: Need to know what to avoid and why Cost: ~$0.003 input
+
+11. User Prompt → Generate New Hypotheses (Custom Observation)
+Context Needed:
+
+dart
+
+
+
+{
+  vehicleInfo: {...},           // 150 tokens
+  dtcCodes: [...],              // 50 tokens
+  userObservation: "I found a vacuum leak",  // 50 tokens
+  // Current state (compressed)
+  currentHypothesis: "Cat Converter",  // 20 tokens
+  testsCompleted: 2,            // 10 tokens
+  keyFindings: ["O2 slow", "Downstream mirroring"]  // 30 tokens
+}
+Total: ~310 tokens
+
+Strategy: ✅ Full vehicle + prompt + compressed current state Reason: AI needs to integrate new observation with what's been learned Cost: ~$0.003 input

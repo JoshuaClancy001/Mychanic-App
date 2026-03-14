@@ -1,66 +1,60 @@
 -- ============================================================================
 -- INTERACTIVE DIAGNOSTIC SESSIONS - DECISION TREE STORAGE
 -- Date: 2026-03-11
--- Purpose: Store diagnostic decision tree sessions with separate node storage
+-- Purpose: Store diagnostic decision tree sessions with embedded vehicle data
 -- ============================================================================
 
 -- ============================================================================
 -- TABLE: interactive_diagnostic_sessions
 -- Root session metadata for interactive diagnostic flows
+-- Vehicle information is now embedded directly to avoid separate table lookup
 -- ============================================================================
 
-CREATE TABLE IF NOT EXISTS vehicles (
-    vin TEXT PRIMARY KEY,
-    year INTEGER,
-    make TEXT,
-    model TEXT,
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS interactive_diagnostic_sessions (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+CREATE TABLE interactive_diagnostic_sessions (
+  id TEXT PRIMARY KEY,
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  vehicle_vin TEXT REFERENCES vehicles(vin) ON DELETE SET NULL,
+  
+  -- Denormalized vehicle info (no redundant JSONB)
+  vin TEXT,
+  vehicle_year INTEGER,
+  vehicle_make TEXT,
+  vehicle_model TEXT,
   
   -- Diagnostic inputs
-  dtc_codes TEXT[] NOT NULL DEFAULT '{}',
+  dtc_codes JSONB NOT NULL DEFAULT '[]',
   symptoms TEXT NOT NULL,
   follow_up_answers JSONB,
   
   -- Session state
-  status TEXT NOT NULL DEFAULT 'inProgress' CHECK (status IN ('inProgress', 'completed')),
-
+  status TEXT NOT NULL DEFAULT 'inProgress' 
+    CHECK (status IN ('inProgress', 'completed', 'abandoned')),
+  
   -- Tree navigation pointers
-  root_node_id UUID,
-  final_diagnosis_id UUID,
+  root_node_id TEXT REFERENCES decision_tree_nodes(id) ON DELETE SET NULL,
+  final_diagnosis_id TEXT REFERENCES decision_tree_nodes(id) ON DELETE SET NULL,
   
-  -- Timestamps
-  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  started_at TIMESTAMP WITH TIME ZONE,
-  completed_at TIMESTAMP WITH TIME ZONE,
-  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  
-  -- Soft delete
-  deleted_at TIMESTAMP WITH TIME ZONE
+  -- Timestamps (BIGINT for Dart compatibility)
+  created_at BIGINT NOT NULL,
+  completed_at BIGINT,
+  updated_at BIGINT NOT NULL
 );
 
--- Indexes for common queries
-CREATE INDEX idx_interactive_sessions_user_id ON interactive_diagnostic_sessions(user_id);
-CREATE INDEX idx_interactive_sessions_created_at ON interactive_diagnostic_sessions(created_at);
-CREATE INDEX idx_interactive_sessions_status ON interactive_diagnostic_sessions(status);
-CREATE INDEX idx_interactive_sessions_dtc_codes ON interactive_diagnostic_sessions USING GIN(dtc_codes);
-CREATE INDEX idx_interactive_sessions_vehicle_id ON interactive_diagnostic_sessions(vehicle_id);
+-- Indexes
+CREATE INDEX idx_sessions_user ON interactive_diagnostic_sessions(user_id);
+CREATE INDEX idx_sessions_vin ON interactive_diagnostic_sessions(vin);
+CREATE INDEX idx_sessions_vehicle_make_model ON interactive_diagnostic_sessions(vehicle_make, vehicle_model);
+CREATE INDEX idx_sessions_status ON interactive_diagnostic_sessions(status);
+CREATE INDEX idx_sessions_created ON interactive_diagnostic_sessions(created_at);
 
 -- ============================================================================
 -- TABLE: decision_tree_nodes
 -- Individual diagnostic decision tree nodes - CORE TABLE
 -- Key design: One row per node, queryable, analyzable, versioned
 -- ============================================================================
-CREATE TABLE IF NOT EXISTS decision_tree_nodes (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  session_id UUID NOT NULL REFERENCES interactive_diagnostic_sessions(id) ON DELETE CASCADE,
-  parent_id UUID REFERENCES decision_tree_nodes(id) ON DELETE SET NULL,
+CREATE TABLE decision_tree_nodes (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES interactive_diagnostic_sessions(id) ON DELETE CASCADE,
+  parent_id TEXT REFERENCES decision_tree_nodes(id) ON DELETE CASCADE,
   
   -- Node classification
   node_type VARCHAR(50) NOT NULL CHECK (node_type IN (
@@ -75,35 +69,23 @@ CREATE TABLE IF NOT EXISTS decision_tree_nodes (
     'aiGeneratedOptions'
   )),
   
-  -- Node data (type-specific, serialized from Dart models)
+  -- Tree structure
+  depth INTEGER NOT NULL,
+  
+  -- Node data (type-specific)
   node_data JSONB NOT NULL,
   
-  -- Sequence in tree (for reconstruction)
-  sequence_number INTEGER,
-  
-  -- Execution metadata
-  execution_duration_ms INTEGER,
-  skipped BOOLEAN DEFAULT FALSE,
-  skip_reason TEXT,
-  
-  -- Timestamps
-  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  completed_at TIMESTAMP WITH TIME ZONE,
-  
-  -- Node-level sync
-  synced_at TIMESTAMP WITH TIME ZONE,
-  
-  -- Soft delete
-  deleted_at TIMESTAMP WITH TIME ZONE
+  -- Timestamps (as milliseconds since epoch for Dart compatibility)
+  created_at BIGINT NOT NULL,
+  computed_at BIGINT
 );
 
--- Indexes for tree reconstruction and analysis
-CREATE INDEX idx_decision_nodes_session_id ON decision_tree_nodes(session_id);
-CREATE INDEX idx_decision_nodes_parent_id ON decision_tree_nodes(parent_id);
-CREATE INDEX idx_decision_nodes_node_type ON decision_tree_nodes(node_type);
-CREATE INDEX idx_decision_nodes_created_at ON decision_tree_nodes(created_at);
-CREATE INDEX idx_decision_nodes_session_type ON decision_tree_nodes(session_id, node_type);
-CREATE INDEX idx_decision_nodes_tree_path ON decision_tree_nodes(session_id, parent_id, sequence_number);
+-- Indexes for common queries
+CREATE INDEX idx_nodes_session ON decision_tree_nodes(session_id);
+CREATE INDEX idx_nodes_parent ON decision_tree_nodes(parent_id);
+CREATE INDEX idx_nodes_session_type ON decision_tree_nodes(session_id, node_type);
+CREATE INDEX idx_nodes_session_depth ON decision_tree_nodes(session_id, depth);
+CREATE INDEX idx_nodes_created ON decision_tree_nodes(created_at);
 
 -- ============================================================================
 -- TABLE: interactive_session_tsbcache
@@ -111,16 +93,14 @@ CREATE INDEX idx_decision_nodes_tree_path ON decision_tree_nodes(session_id, par
 -- Key design: Separate table because cache is static after initial fetch
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS interactive_session_tsbcache (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  session_id UUID NOT NULL UNIQUE REFERENCES interactive_diagnostic_sessions(id) ON DELETE CASCADE,
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL UNIQUE REFERENCES interactive_diagnostic_sessions(id) ON DELETE CASCADE,
   
   -- TSB data (JSON blob is FINE here - read-only, fast, static)
   tsb_data JSONB NOT NULL,
   
   -- Cache metadata
-  cached_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  valid_until TIMESTAMP WITH TIME ZONE,
-  synced_at TIMESTAMP WITH TIME ZONE
+  cached_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX idx_tsb_cache_session_id ON interactive_session_tsbcache(session_id);

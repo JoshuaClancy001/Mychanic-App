@@ -24,7 +24,6 @@ final chatServiceProvider = Provider<ChatService>((ref) {
 /// Chat state notifier
 class ChatStateNotifier extends StateNotifier<ChatState> {
   final ChatService _chatService;
-  final _vehicleRepository = VehicleRepository();
 
   ChatStateNotifier(this._chatService) : super(ChatState.initial());
 
@@ -54,11 +53,7 @@ class ChatStateNotifier extends StateNotifier<ChatState> {
         symptoms: symptoms,
         errorMessage: null,
       );
-
-      // Upsert vehicle info to database (non-blocking)
-      if (vehicle != null) {
-        unawaited(_vehicleRepository.upsertVehicle(vehicle));
-      }
+  
     } catch (e) {
       state = state.copyWith(
         status: ChatStatus.error,

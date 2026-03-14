@@ -234,6 +234,10 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
             if (!historyState.isEmpty && !historyState.isLoading)
               _buildStatisticsBar(theme, statistics),
 
+            // Session type filter chips
+            if (!historyState.isEmpty && !historyState.isLoading)
+              _buildSessionTypeFilter(theme, historyState.sessionTypeFilter),
+
             // Content area
             Expanded(
               child: _buildContent(theme, historyState, filteredSessions),
@@ -330,6 +334,60 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
     );
   }
 
+  /// Build session type filter chips
+  Widget _buildSessionTypeFilter(
+    ThemeData theme,
+    SessionTypeFilter currentFilter,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          bottom: BorderSide(color: AppTheme.lightGray.withValues(alpha: 0.3)),
+        ),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            ...SessionTypeFilter.values.map((filter) {
+              final isSelected = filter == currentFilter;
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: FilterChip(
+                  selected: isSelected,
+                  label: Text(filter.displayName),
+                  onSelected: (selected) {
+                    if (selected) {
+                      ref
+                          .read(sessionHistoryProvider.notifier)
+                          .setSessionTypeFilter(filter);
+                    }
+                  },
+                  backgroundColor: Colors.white,
+                  selectedColor: AppTheme.primaryColor.withValues(alpha: 0.2),
+                  labelStyle: TextStyle(
+                    color: isSelected ? AppTheme.primaryColor : Colors.grey,
+                    fontWeight: isSelected
+                        ? FontWeight.w600
+                        : FontWeight.normal,
+                  ),
+                  side: BorderSide(
+                    color: isSelected
+                        ? AppTheme.primaryColor
+                        : AppTheme.lightGray.withValues(alpha: 0.5),
+                  ),
+                ),
+              );
+            }).toList(),
+            const SizedBox(width: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildStatItem({
     required IconData icon,
     required String label,
@@ -368,7 +426,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
   Widget _buildContent(
     ThemeData theme,
     SessionHistoryState historyState,
-    List<DiagnosticSession> sessions,
+    List<dynamic> sessions,
   ) {
     // Loading state
     if (historyState.isLoading) {
@@ -486,32 +544,53 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
       );
     }
 
-    // Separate in-progress and completed sessions
-    final inProgressSessions = sessions
+    // Separate chat sessions and interactive sessions
+    final chatSessions = sessions.whereType<DiagnosticSession>().toList();
+    final interactiveSessions = sessions
+        .where((s) => s is! DiagnosticSession)
+        .cast<Map<String, dynamic>>()
+        .toList();
+
+    // Separate chat in-progress and completed sessions
+    final inProgressChatSessions = chatSessions
         .where((session) => session.status == SessionStatus.inProgress)
         .toList();
-    final completedSessions = sessions
+    final completedChatSessions = chatSessions
         .where((session) => session.status != SessionStatus.inProgress)
         .toList();
 
-    // Sessions list with in-progress sessions at top
+    // Sessions list
     return CustomScrollView(
       controller: _scrollController,
       slivers: [
-        // In-progress sessions section
-        if (inProgressSessions.isNotEmpty) ...[
+        // In-progress chat sessions section
+        if (inProgressChatSessions.isNotEmpty) ...[
           SliverToBoxAdapter(
-            child: _buildInProgressSection(theme, inProgressSessions),
+            child: _buildInProgressSection(theme, inProgressChatSessions),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 16)),
         ],
 
-        // Completed sessions section
-        if (completedSessions.isNotEmpty) ...[
+        // Interactive sessions section
+        if (interactiveSessions.isNotEmpty) ...[
+          SliverToBoxAdapter(child: _buildInteractiveSectionHeader(theme)),
+          SliverList(
+            delegate: SliverChildBuilderDelegate((context, index) {
+              final session = interactiveSessions[index];
+              return _buildInteractiveSessionItem(theme, session);
+            }, childCount: interactiveSessions.length),
+          ),
+          if (completedChatSessions.isNotEmpty) ...[
+            const SliverToBoxAdapter(child: SizedBox(height: 16)),
+          ],
+        ],
+
+        // Completed chat sessions section
+        if (completedChatSessions.isNotEmpty) ...[
           SliverToBoxAdapter(child: _buildCompletedSectionHeader(theme)),
           SliverList(
             delegate: SliverChildBuilderDelegate((context, index) {
-              final session = completedSessions[index];
+              final session = completedChatSessions[index];
               if (_isEditMode) {
                 // Industry standard: Checkbox selection in edit mode
                 return CheckboxListTile(
@@ -540,7 +619,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
                   onTap: () => _navigateToSessionDetail(session),
                 );
               }
-            }, childCount: completedSessions.length),
+            }, childCount: completedChatSessions.length),
           ),
         ],
 
@@ -956,6 +1035,130 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Build header for interactive sessions section
+  Widget _buildInteractiveSectionHeader(ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Row(
+        children: [
+          Icon(
+            Icons.account_tree,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+            size: 26,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            'INTERACTIVE SESSIONS',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Build individual interactive session item
+  Widget _buildInteractiveSessionItem(
+    ThemeData theme,
+    Map<String, dynamic> session,
+  ) {
+    // Parse created_at - handle both int (milliseconds) and string formats
+    final createdAtRaw = session['created_at'];
+    final createdAt = createdAtRaw is int
+        ? DateTime.fromMillisecondsSinceEpoch(createdAtRaw)
+        : DateTime.parse(createdAtRaw as String);
+
+    final vehicle = session['vehicle'] as Map<String, dynamic>?;
+    final status = session['status'] as String?;
+    final dtcCodes = session['dtc_codes'] as List?;
+
+    String vehicleDisplay = 'No vehicle info';
+    if (vehicle != null) {
+      final year = vehicle['year'];
+      final make = vehicle['make'];
+      final model = vehicle['model'];
+
+      if (year != null && make != null && model != null) {
+        vehicleDisplay = '$year $make $model';
+      } else if (make != null && model != null) {
+        vehicleDisplay = '${make ?? ''} ${model ?? ''}'.trim();
+      } else if (make != null) {
+        vehicleDisplay = make.toString();
+      }
+    }
+
+    final dtcDisplay = dtcCodes != null && (dtcCodes as List).isNotEmpty
+        ? (dtcCodes as List).join(', ')
+        : 'No DTC codes';
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.lightGray.withValues(alpha: 0.5)),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        leading: CircleAvatar(
+          backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.2),
+          child: Icon(Icons.account_tree, color: AppTheme.primaryColor),
+        ),
+        title: Text(
+          vehicleDisplay,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text(
+          dtcDisplay,
+          style: const TextStyle(fontSize: 12),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: status == 'completed'
+                    ? AppTheme.successGreen.withValues(alpha: 0.2)
+                    : AppTheme.warningOrange.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                status ?? 'Unknown',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: status == 'completed'
+                      ? AppTheme.successGreen
+                      : AppTheme.warningOrange,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _formatTimeAgo(createdAt),
+              style: const TextStyle(fontSize: 11, color: Colors.grey),
+            ),
+          ],
+        ),
+        onTap: () {
+          // TODO: Navigate to interactive session detail/resume screen
+          Fluttertoast.showToast(
+            msg: 'Interactive session view coming soon',
+            toastLength: Toast.LENGTH_SHORT,
+          );
+        },
       ),
     );
   }

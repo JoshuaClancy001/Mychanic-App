@@ -6,7 +6,7 @@ import 'package:mychanic/models/vehicle.dart';
 /// This request is made after the user has entered:
 /// - Vehicle information (VIN/year/make/model)
 /// - DTC codes
-/// - Symptoms
+/// - Symptoms (optional)
 /// - Answers to follow-up questions (if any)
 /// 
 /// The response will return relevant manufacturer TSBs that apply to the reported issues.
@@ -17,7 +17,7 @@ class TSBRequest extends AIRequest {
   /// Error/fault codes reported by the vehicle's diagnostic system
   final List<String> dtcCodes;
 
-  /// Symptoms described by the user
+  /// Symptoms described by the user (optional)
   final String symptoms;
 
   /// Answers to follow-up questions (additional context from the user)
@@ -26,7 +26,7 @@ class TSBRequest extends AIRequest {
   TSBRequest({
     required this.vehicle,
     required this.dtcCodes,
-    required this.symptoms,
+    this.symptoms = '',
     required super.model,
     this.followUpAnswers = const {},
     super.temperature = 0.5, // Lower temperature for more focused results

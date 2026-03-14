@@ -75,14 +75,14 @@ class _VinEntryScreenState extends ConsumerState<VinEntryScreen> {
   }
 
   void _saveManualVehicle() {
-    final year = int.tryParse(_yearController.text);
+    final year = _yearController.text.trim();
     final make = _makeController.text.trim();
     final model = _modelController.text.trim();
 
-    if (year != null && make.isNotEmpty && model.isNotEmpty) {
+    if (year != '' && make.isNotEmpty && model.isNotEmpty) {
       final vehicle = Vehicle(
         vin: VinValidator.cleanVin(_vinController.text),
-        year: year,
+        year: year != null ? int.tryParse(year) : null,
         make: make,
         model: model,
       );

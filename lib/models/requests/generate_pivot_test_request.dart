@@ -16,11 +16,8 @@ class GeneratePivotTestRequest extends AIRequest {
   /// The hypothesis currently being investigated
   final String hypothesisName;
 
-  /// Tests already performed in this session (to avoid repeating)
-  final List<String> priorTests;
-
-  /// Results of the prior tests
-  final List<String> priorResults;
+  /// Tests already performed in this session with their results (test name → result)
+  final Map<String, String> priorTestsWithResults;
 
   /// Additional context or request provided by the user
   final String? userContext;
@@ -31,8 +28,7 @@ class GeneratePivotTestRequest extends AIRequest {
     required this.symptoms,
     required this.hypothesisName,
     required super.model,
-    this.priorTests = const [],
-    this.priorResults = const [],
+    this.priorTestsWithResults = const {},
     this.userContext,
     super.temperature = 0.5,
     super.maxTokens,
@@ -59,15 +55,15 @@ class GeneratePivotTestRequest extends AIRequest {
     buffer.writeln('Symptoms: $symptoms');
     buffer.writeln('Hypothesis: $hypothesisName');
 
-    if (priorTests.isNotEmpty) {
+    if (priorTestsWithResults.isNotEmpty) {
       buffer.writeln('');
       buffer.writeln('Tests already performed (do NOT repeat):');
-      for (var i = 0; i < priorTests.length; i++) {
-        buffer.writeln('  ${i + 1}. ${priorTests[i]}');
-        if (i < priorResults.length) {
-          buffer.writeln('     Result: ${priorResults[i]}');
-        }
-      }
+      var index = 1;
+      priorTestsWithResults.forEach((test, result) {
+        buffer.writeln('  $index. $test');
+        buffer.writeln('     Result: $result');
+        index++;
+      });
     }
 
     if (userContext != null && userContext!.isNotEmpty) {

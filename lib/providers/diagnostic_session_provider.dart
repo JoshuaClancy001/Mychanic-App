@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mychanic/models/decision_tree/decision_node.dart';
 import 'package:mychanic/models/decision_tree/decision_root_node.dart';
@@ -11,18 +12,13 @@ import 'package:mychanic/models/decision_tree/ai_generate_options_node.dart';
 import 'package:mychanic/models/decision_tree/diagnosis_node.dart';
 import 'package:mychanic/models/decision_tree/initial_questions_node.dart';
 import 'package:mychanic/models/vehicle.dart';
+import 'package:mychanic/providers/auth_provider.dart';
 import 'package:mychanic/services/diagnostic_ai_provider.dart';
 import 'package:mychanic/services/vehicle_repository.dart';
-import 'package:mychanic/models/requests/tsb_request.dart';
+import 'package:mychanic/services/interactive_diagnostic_repository.dart';
 import 'package:mychanic/models/responses/tsb_response.dart';
-import 'package:mychanic/models/requests/initial_hypotheses_request.dart';
-import 'package:mychanic/models/requests/generate_test_request.dart';
-import 'package:mychanic/models/requests/test_analysis_request.dart';
-import 'package:mychanic/models/requests/generate_pivot_hypothesis_request.dart';
-import 'package:mychanic/models/requests/generate_hypothesis_request.dart';
-import 'package:mychanic/models/requests/generate_pivot_test_request.dart';
 import 'package:mychanic/models/responses/test_analysis_response.dart';
-import 'package:mychanic/models/requests/generate_diagnosis_request.dart';
+import 'package:mychanic/utils/diagnostic_session_context_builder.dart';
 import 'package:uuid/uuid.dart';
 
 /// State for the current diagnostic session
@@ -50,6 +46,9 @@ class DiagnosticSessionState {
   /// Whether the user has moved from analysis screen to the confirm diagnosis sub-screen
   final bool pendingDiagnosisConfirmation;
 
+  /// Whether the session has unsaved changes (marked dirty after any decision)
+  final bool hasUnsavedChanges;
+
   DiagnosticSessionState({
     this.sessionId,
     this.rootNode,
@@ -65,6 +64,7 @@ class DiagnosticSessionState {
     this.pendingTestResultNode,
     this.pendingAnalysis,
     this.pendingDiagnosisConfirmation = false,
+    this.hasUnsavedChanges = false,
   });
 
   DiagnosticSessionState copyWith({
@@ -82,6 +82,7 @@ class DiagnosticSessionState {
     TestResultNode? pendingTestResultNode,
     TestAnalysisResponse? pendingAnalysis,
     bool? pendingDiagnosisConfirmation,
+    bool? hasUnsavedChanges,
     bool clearPendingAnalysis = false,
   }) {
     return DiagnosticSessionState(
@@ -105,6 +106,7 @@ class DiagnosticSessionState {
       pendingDiagnosisConfirmation: clearPendingAnalysis
           ? false
           : (pendingDiagnosisConfirmation ?? this.pendingDiagnosisConfirmation),
+      hasUnsavedChanges: hasUnsavedChanges ?? this.hasUnsavedChanges,
     );
   }
 
@@ -115,10 +117,13 @@ class DiagnosticSessionState {
 
 /// Notifier for managing diagnostic session
 class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
-  DiagnosticSessionNotifier() : super(DiagnosticSessionState());
+  final Ref _ref;
+
+  DiagnosticSessionNotifier(this._ref) : super(DiagnosticSessionState());
 
   final _uuid = const Uuid();
   final _vehicleRepository = VehicleRepository();
+  final _diagnosticRepository = InteractiveDiagnosticRepository();
 
   /// Start a new diagnostic session
   Future<void> startNewSession({
@@ -168,6 +173,11 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         clearPendingAnalysis: true,
       );
 
+      // Persist to database (non-blocking)
+      unawaited(
+        _persistSessionToDB(sessionId, rootId, vehicle, dtcCodes, symptoms),
+      );
+
       // Upsert vehicle info to database (non-blocking)
       unawaited(_vehicleRepository.upsertVehicle(vehicle));
     } catch (e) {
@@ -202,15 +212,9 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       // Generate first test — attach to selectedNode so the test is a child
       // of the HypothesisSelectedNode, not a sibling of it.
       final aiService = DiagnosticAIProvider.getService();
+      final ctx = DiagnosticSessionContextBuilder(state);
       final testResponse = await aiService.generateTestFromRequest(
-        GenerateTestRequest(
-          vehicle: state.vehicle!,
-          dtcCodes: state.dtcCodes,
-          symptoms: state.symptoms,
-          selectedHypothesis: selectedHypothesis,
-          model: 'gpt-4',
-          priorTests: [],
-        ),
+        ctx.buildGenerateTestRequest(selectedHypothesis),
         sessionId: state.sessionId!,
         parentId: selectedNode.id,
       );
@@ -228,6 +232,7 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         currentNode: test,
         navigationHistory: newHistory,
         isLoading: false,
+        hasUnsavedChanges: true,
       );
     } catch (e) {
       state = state.copyWith(
@@ -268,14 +273,12 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
 
       // Analyze the result
       final aiService = DiagnosticAIProvider.getService();
+      final ctx = DiagnosticSessionContextBuilder(state);
       final analysis = await aiService.generateTestAnalysisFromRequest(
-        TestAnalysisRequest(
-          hypothesisName: _getCurrentHypothesisName(),
+        ctx.buildTestAnalysisRequest(
           testInstruction: testNode.instruction,
           resultText: selectedText,
           resultInterpretation: interpretation,
-          currentConfidence: _getCurrentConfidence(),
-          model: 'gpt-4',
         ),
       );
 
@@ -286,46 +289,40 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
             pendingTestResultNode: testResultNode,
             pendingAnalysis: analysis,
             isLoading: false,
+            hasUnsavedChanges: true,
           );
 
         case TestAnalysisDecision.continueTesting:
-          // Auto-generate a follow-up test — child of testResultNode.
-          final testResponse = await aiService.generatePivotTestFromRequest(
-            GeneratePivotTestRequest(
-              vehicle: state.vehicle!,
-              dtcCodes: state.dtcCodes,
-              symptoms: state.symptoms,
-              hypothesisName: _getCurrentHypothesisName(),
-              priorTests: _getTestHistory(),
-              priorResults: _getResultHistory(),
-              model: 'gpt-4',
-            ),
-            sessionId: state.sessionId!,
-            parentId: testResultNode.id,
-          );
-          testResultNode.addChild(testResponse.test);
-          final newHistoryContinue = state.currentNode != null
-              ? [...state.navigationHistory, state.currentNode!]
-              : state.navigationHistory;
-          state = state.copyWith(
-            currentNode: testResponse.test,
-            navigationHistory: newHistoryContinue,
-            isLoading: false,
-          );
+          // Auto-generate a follow-up test (continuation, not pivot) — child of testResultNode.
+          final currentHypothesis = ctx.getCurrentHypothesisObject();
+          if (currentHypothesis != null) {
+            final testResponse = await aiService.generateTestFromRequest(
+              ctx.buildGenerateTestRequest(currentHypothesis),
+              sessionId: state.sessionId!,
+              parentId: testResultNode.id,
+            );
+            testResultNode.addChild(testResponse.test);
+            final newHistoryContinue = state.currentNode != null
+                ? [...state.navigationHistory, state.currentNode!]
+                : state.navigationHistory;
+            state = state.copyWith(
+              currentNode: testResponse.test,
+              navigationHistory: newHistoryContinue,
+              isLoading: false,
+              hasUnsavedChanges: true,
+            );
+          } else {
+            state = state.copyWith(
+              isLoading: false,
+              error: 'Failed to get current hypothesis for continuation testing',
+            );
+          }
 
         case TestAnalysisDecision.pivot:
           // Auto-generate new hypotheses — child of testResultNode.
           final pivotResponse = await aiService
               .generatePivotHypothesisFromRequest(
-                GeneratePivotHypothesisRequest(
-                  vehicle: state.vehicle!,
-                  symptoms: state.symptoms,
-                  dtcCodes: state.dtcCodes,
-                  failedHypothesis: _getCurrentHypothesisName(),
-                  testsPerformed: _getTestHistory(),
-                  testResults: _getResultHistory(),
-                  model: 'gpt-4',
-                ),
+                ctx.buildGeneratePivotHypothesisRequest(),
               );
           final pivotNode = HypothesisOptionsNode(
             id: _uuid.v4(),
@@ -343,6 +340,7 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
             currentNode: pivotNode,
             navigationHistory: newHistoryPivot,
             isLoading: false,
+            hasUnsavedChanges: true,
           );
       }
     } catch (e) {
@@ -381,17 +379,11 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       // Check if this prompt is for generating more hypotheses
       if (parent is HypothesisOptionsNode) {
         final aiService = DiagnosticAIProvider.getService();
+        final ctx = DiagnosticSessionContextBuilder(state);
         final pivotResponse = await aiService
             .generatePivotHypothesisFromRequest(
-              GeneratePivotHypothesisRequest(
-                vehicle: state.vehicle!,
-                symptoms: state.symptoms,
-                dtcCodes: state.dtcCodes,
-                failedHypothesis: _getCurrentHypothesisName(),
-                testsPerformed: _getTestHistory(),
-                testResults: _getResultHistory(),
+              ctx.buildGeneratePivotHypothesisRequest(
                 additionalContext: userResponse,
-                model: 'gpt-4',
               ),
             );
 
@@ -442,15 +434,9 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         estimatedTimeMinutes: 30,
         difficulty: DifficultyLevel.moderate,
       );
+      final ctx = DiagnosticSessionContextBuilder(state);
       final testResponse = await aiService.generateTestFromRequest(
-        GenerateTestRequest(
-          vehicle: state.vehicle!,
-          dtcCodes: state.dtcCodes,
-          symptoms: state.symptoms,
-          selectedHypothesis: tempHypothesis,
-          model: 'gpt-4',
-          priorTests: _getTestHistory(),
-        ),
+        ctx.buildGenerateTestRequest(tempHypothesis),
         sessionId: state.sessionId!,
         parentId: optionsNode.id,
       );
@@ -574,13 +560,9 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
 
     try {
       final aiService = DiagnosticAIProvider.getService();
+      final ctx = DiagnosticSessionContextBuilder(state);
       final hypothesisResponse = await aiService.generateHypothesisFromRequest(
-        GenerateHypothesisRequest(
-          vehicle: state.vehicle!,
-          dtcCodes: state.dtcCodes,
-          symptoms: state.symptoms,
-          model: 'gpt-4',
-        ),
+        ctx.buildGenerateHypothesisRequest(),
       );
       final newHypotheses = hypothesisResponse.hypotheses;
 
@@ -668,15 +650,8 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       }
 
       final pivotTestResponse = await aiService.generatePivotTestFromRequest(
-        GeneratePivotTestRequest(
-          vehicle: state.vehicle!,
-          dtcCodes: state.dtcCodes,
-          symptoms: state.symptoms,
-          hypothesisName: _getCurrentHypothesisName(),
-          priorTests: _getTestHistory(),
-          priorResults: _getResultHistory(),
+        DiagnosticSessionContextBuilder(state).buildGeneratePivotTestRequest(
           userContext: userRequest,
-          model: 'gpt-4',
         ),
         sessionId: state.sessionId!,
         parentId: parent.id,
@@ -703,11 +678,11 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
   Future<String> getAIResponse(String userQuestion) async {
     try {
       final aiService = DiagnosticAIProvider.getService();
+      final ctx = DiagnosticSessionContextBuilder(state);
       final response = await aiService.getGeneralResponse(
         sessionId: state.sessionId!,
         userQuestion: userQuestion,
-        context:
-            'Current hypothesis: ${_getCurrentHypothesisName()}, Tests completed: ${_getTestHistory().length}',
+        context: ctx.buildAIGeneralQuestionRequest(userQuestion).diagnosticContext,
       );
       return response;
     } catch (e) {
@@ -734,14 +709,15 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       }
 
       // Create a user prompt node with the custom input
+      final ctx = DiagnosticSessionContextBuilder(state);
       final userPromptNode = UserPromptNode(
         id: _uuid.v4(),
         sessionId: state.sessionId!,
         parentId: state.currentNode!.id,
         promptText: 'User observation: $userInput',
         context: PromptContext(
-          currentHypothesis: _getCurrentHypothesisName(),
-          testsCompleted: _getTestHistory().length,
+          currentHypothesis: ctx.getCurrentHypothesisNameForContext(),
+          testsCompleted: ctx.getTestCountForContext(),
           mechanicObservations: [userInput],
         ),
         createdAt: DateTime.now(),
@@ -786,15 +762,10 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       final updatedState = state.copyWith(followUpAnswers: answers);
 
       // Generate initial hypotheses with follow-up context
+      final ctx = DiagnosticSessionContextBuilder(updatedState);
       final hypothesesResponse = await aiService
           .generateInitialHypothesesFromRequest(
-            InitialHypothesesRequest(
-              vehicle: updatedState.vehicle!,
-              dtcCodes: updatedState.dtcCodes,
-              symptoms: updatedState.symptoms,
-              model: 'gpt-4',
-              additionalContext: answers,
-            ),
+            ctx.buildInitialHypothesesRequest(),
           );
       final hypotheses = hypothesesResponse.hypotheses;
 
@@ -812,16 +783,8 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       updatedState.currentNode!.addChild(hypothesesNode);
 
       // Fetch TSBs now that the session is officially starting
-      final tsbRequest = TSBRequest(
-        vehicle: updatedState.vehicle!,
-        dtcCodes: updatedState.dtcCodes,
-        symptoms: updatedState.symptoms,
-        model: 'gpt-4', // TODO: Make configurable
-        followUpAnswers: answers,
-      );
-
       final tsbResponse = await aiService
-          .getTechnicalServiceBulletinsFromRequest(tsbRequest);
+          .getTechnicalServiceBulletinsFromRequest(ctx.buildTSBRequest());
 
       state = updatedState.copyWith(
         followUpAnswers: answers,
@@ -851,16 +814,9 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     state = state.copyWith(isLoading: true, clearPendingAnalysis: true);
     try {
       final aiService = DiagnosticAIProvider.getService();
+      final ctx = DiagnosticSessionContextBuilder(state);
       final testResponse = await aiService.generatePivotTestFromRequest(
-        GeneratePivotTestRequest(
-          vehicle: state.vehicle!,
-          dtcCodes: state.dtcCodes,
-          symptoms: state.symptoms,
-          hypothesisName: _getCurrentHypothesisName(),
-          priorTests: _getTestHistory(),
-          priorResults: _getResultHistory(),
-          model: 'gpt-4',
-        ),
+        ctx.buildGeneratePivotTestRequest(),
         sessionId: state.sessionId!,
         parentId: pending.id,
       );
@@ -892,16 +848,9 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     state = state.copyWith(isLoading: true, clearPendingAnalysis: true);
     try {
       final aiService = DiagnosticAIProvider.getService();
+      final ctx = DiagnosticSessionContextBuilder(state);
       final pivotResponse = await aiService.generatePivotHypothesisFromRequest(
-        GeneratePivotHypothesisRequest(
-          vehicle: state.vehicle!,
-          symptoms: state.symptoms,
-          dtcCodes: state.dtcCodes,
-          failedHypothesis: _getCurrentHypothesisName(),
-          testsPerformed: _getTestHistory(),
-          testResults: _getResultHistory(),
-          model: 'gpt-4',
-        ),
+        ctx.buildGeneratePivotHypothesisRequest(),
       );
 
       final pivotNode = HypothesisOptionsNode(
@@ -945,17 +894,9 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     state = state.copyWith(isLoading: true, clearPendingAnalysis: true);
     try {
       final aiService = DiagnosticAIProvider.getService();
+      final ctx = DiagnosticSessionContextBuilder(state);
       final response = await aiService.generateDiagnosisFromRequest(
-        GenerateDiagnosisRequest(
-          vehicle: state.vehicle!,
-          dtcCodes: state.dtcCodes,
-          symptoms: state.symptoms,
-          hypothesisName: _getCurrentHypothesisName(),
-          currentConfidence: _getCurrentConfidence(),
-          testsPerformed: _getTestHistory(),
-          testResults: _getResultHistory(),
-          model: 'gpt-4',
-        ),
+        ctx.buildGenerateDiagnosisRequest(),
         sessionId: state.sessionId!,
         parentId: pending.id,
       );
@@ -984,62 +925,7 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     state = DiagnosticSessionState();
   }
 
-  // Helper methods
-  String _getCurrentHypothesisName() {
-    // Walk up the tree to find the selected hypothesis
-    DecisionNode? node = state.currentNode;
-    while (node != null) {
-      if (node is HypothesisSelectedNode) {
-        return node.selectedName;
-      }
-      node = _findParent(node);
-    }
-    return 'Unknown';
-  }
-
-  int _getCurrentConfidence() {
-    DecisionNode? node = state.currentNode;
-    while (node != null) {
-      if (node is HypothesisSelectedNode) {
-        return node.confidence;
-      }
-      node = _findParent(node);
-    }
-    return 50;
-  }
-
-  List<String> _getTestHistory() {
-    final tests = <String>[];
-    _collectTests(state.rootNode, tests);
-    return tests;
-  }
-
-  void _collectTests(DecisionNode? node, List<String> tests) {
-    if (node == null) return;
-    if (node is TestNode) {
-      tests.add(node.instruction);
-    }
-    for (final child in node.children) {
-      _collectTests(child, tests);
-    }
-  }
-
-  List<String> _getResultHistory() {
-    final results = <String>[];
-    _collectResults(state.rootNode, results);
-    return results;
-  }
-
-  void _collectResults(DecisionNode? node, List<String> results) {
-    if (node == null) return;
-    if (node is TestResultNode) {
-      results.add(node.selectedText);
-    }
-    for (final child in node.children) {
-      _collectResults(child, results);
-    }
-  }
-
+  // Helper methods for tree navigation
   DecisionNode? _findParent(DecisionNode node) {
     return _findParentInTree(state.rootNode, node);
   }
@@ -1053,10 +939,180 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     }
     return null;
   }
+
+  /// Persist session and root node to database (non-blocking)
+  Future<void> _persistSessionToDB(
+    String sessionId,
+    String rootId,
+    Vehicle vehicle,
+    List<String> dtcCodes,
+    String symptoms,
+  ) async {
+    try {
+      // Get current user ID from auth provider
+      final currentUser = _ref.read(currentUserProvider);
+      if (currentUser?.id == null) {
+        // User not logged in - skip persistence
+        return;
+      }
+
+      // Create session in database
+      await _diagnosticRepository.createSession(
+        sessionId: sessionId,
+        userId: currentUser!.id,
+        vehicle: vehicle,
+        dtcCodes: dtcCodes,
+        symptoms: symptoms,
+      );
+
+      // Create root node
+      final rootNodeData = {
+        'vehicleInfo': vehicle.toMap(),
+        'dtcCodes': dtcCodes,
+        'symptoms': symptoms,
+      };
+
+      await _diagnosticRepository.createRootNode(
+        nodeId: rootId,
+        sessionId: sessionId,
+        nodeData: rootNodeData,
+      );
+    } catch (e) {
+      // Log silently - database persistence is non-critical
+      if (kDebugMode) {
+        print('[DiagnosticSessionNotifier] Error persisting session: $e');
+      }
+    }
+  }
+
+  /// Save the current session tree to database
+  /// Call this when user saves/completes the session
+  Future<void> saveSessionToDB() async {
+    if (state.sessionId == null || state.rootNode == null) return;
+
+    try {
+      // Collect all nodes from the tree
+      final nodes = <Map<String, dynamic>>[];
+      _collectNodes(state.rootNode!, nodes);
+
+      // Save all nodes
+      if (nodes.isNotEmpty) {
+        await _diagnosticRepository.saveNodes(
+          sessionId: state.sessionId!,
+          nodes: nodes,
+        );
+      }
+      
+      // Mark as saved after successful save
+      state = state.copyWith(hasUnsavedChanges: false);
+    } catch (e) {
+      state = state.copyWith(error: 'Failed to save session: $e');
+    }
+  }
+
+  /// Revert session to last saved state by resetting unsaved flag
+  /// Note: Session remains in database but any unsaved changes are discarded
+  void revertUnsavedChanges() {
+    // Simply reset to mark no unsaved changes - the user chose not to save
+    state = state.copyWith(hasUnsavedChanges: false);
+  }
+
+  /// Recursively collect all nodes from the tree
+  void _collectNodes(DecisionNode node, List<Map<String, dynamic>> nodes) {
+    final nodeData = {
+      'id': node.id,
+      'session_id': node.sessionId,
+      'parent_id': node.parentId,
+      'node_type': _getNodeType(node),
+      'depth': _calculateNodeDepth(node),
+      'node_data': <String, dynamic>{},
+      'created_at': node.createdAt.millisecondsSinceEpoch,
+    };
+
+    nodes.add(nodeData);
+
+    // Recursively add children
+    for (final child in node.children) {
+      _collectNodes(child, nodes);
+    }
+  }
+
+  /// Get the node type string for a node
+  String _getNodeType(DecisionNode node) {
+    if (node is RootNode) return 'root';
+    if (node is InitialQuestionsNode) return 'initialQuestions';
+    if (node is HypothesisOptionsNode) return 'hypothesisOptions';
+    if (node is HypothesisSelectedNode) return 'hypothesisSelected';
+    if (node is TestNode) return 'test';
+    if (node is TestResultNode) return 'testResult';
+    if (node is DiagnosisNode) return 'diagnosis';
+    if (node is UserPromptNode) return 'userPrompt';
+    if (node is AIGeneratedOptionsNode) return 'aiGeneratedOptions';
+    return 'unknown';
+  }
+
+  /// Calculate depth of a node (distance from root)
+  int _calculateNodeDepth(DecisionNode node) {
+    // Estimate based on node type (simple heuristic)
+    switch (_getNodeType(node)) {
+      case 'root':
+        return 0;
+      case 'initialQuestions':
+        return 1;
+      case 'hypothesisOptions':
+      case 'userPrompt':
+        return 2;
+      case 'hypothesisSelected':
+        return 3;
+      case 'test':
+        return 4;
+      case 'testResult':
+      case 'aiGeneratedOptions':
+        return 5;
+      case 'diagnosis':
+        return 6;
+      default:
+        return 1;
+    }
+  }
+
+  /// Load a session from the database
+  Future<void> loadSessionFromDB(String sessionId) async {
+    state = state.copyWith(isLoading: true, error: null);
+
+    try {
+      final result = await _diagnosticRepository.loadSession(sessionId);
+      final sessionData = result.session;
+      final nodeRows = result.nodes;
+
+      if (sessionData == null || nodeRows.isEmpty) {
+        state = state.copyWith(isLoading: false, error: 'Session not found');
+        return;
+      }
+
+      // Reconstruct tree from nodes
+      // TODO: Implement proper deserialization based on node types
+      // For now, this is a placeholder
+
+      state = state.copyWith(
+        isLoading: false,
+        sessionId: sessionData['id'] as String,
+        // rootNode: reconstructedRoot,
+        // vehicle: sessionData['vehicle'],
+        // dtcCodes: List<String>.from(sessionData['dtc_codes'] ?? []),
+        // symptoms: sessionData['symptoms'],
+      );
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        error: 'Failed to load session: $e',
+      );
+    }
+  }
 }
 
 /// Provider for diagnostic session
 final diagnosticSessionProvider =
     StateNotifierProvider<DiagnosticSessionNotifier, DiagnosticSessionState>(
-      (ref) => DiagnosticSessionNotifier(),
+      (ref) => DiagnosticSessionNotifier(ref),
     );

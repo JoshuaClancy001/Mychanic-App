@@ -35,137 +35,211 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Dynamic Diagnosis'),
-            if (sessionState.vehicle != null)
-              Text(
-                '${sessionState.vehicle!.year} ${sessionState.vehicle!.make} ${sessionState.vehicle!.model}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.normal,
-                ),
+    return PopScope(
+      // Block the pop when there are unsaved changes so we can intercept it.
+      // When canPop is false, onPopInvokedWithResult fires with didPop=false
+      // before navigation happens, giving us a chance to show the save dialog.
+      canPop: !sessionState.hasUnsavedChanges,
+      onPopInvokedWithResult: (didPop, result) async {
+        // didPop=true means canPop was true (no unsaved changes) — already popped, nothing to do
+        if (didPop) return;
+
+        // didPop=false means canPop was false (has unsaved changes) — show dialog
+        final shouldSave = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => AlertDialog(
+            title: const Text('Unsaved Changes'),
+            content: const Text(
+              'This session has unsaved changes. Would you like to save before leaving?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Don\'t Save'),
               ),
-          ],
-        ),
-        backgroundColor: AppTheme.primaryColor,
-        foregroundColor: Colors.white,
-        leading: sessionState.canGoBack
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back),
-                tooltip: 'Back',
-                onPressed: () {
-                  ref.read(diagnosticSessionProvider.notifier).goBack();
-                },
-              )
-            : null,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.directions_car),
-            tooltip: 'Vehicle Info',
-            onPressed: () => _showVehicleInfoDialog(context, sessionState),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFDB2777),
+                ),
+                child: const Text('Save & Exit'),
+              ),
+            ],
           ),
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              switch (value) {
-                case 'question':
-                  _showGeneralQuestionSheet(context, ref);
-                  break;
-                case 'tsb':
-                  _showTSBLinksSheet(context, ref);
-                  break;
-                case 'tree':
-                  context.push('/diagnostic-tree-view');
-                  break;
-                case 'exit':
-                  context.go(AppRouter.home);
-                  break;
-              }
-            },
-            itemBuilder: (context) {
-              final items = <PopupMenuEntry<String>>[
-                const PopupMenuItem(
-                  value: 'question',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.auto_awesome,
-                        size: 28,
-                        color: Color(0xFFE91E63),
-                      ),
-                      SizedBox(width: 16),
-                      Text('Ask a Question'),
-                    ],
+        );
+
+        if (shouldSave == null) return; // Dismissed — stay on screen
+
+        if (shouldSave) {
+          try {
+            await ref.read(diagnosticSessionProvider.notifier).saveSessionToDB();
+            // Use context.go instead of Navigator.pop since canPop is false
+            if (context.mounted) context.go(AppRouter.home);
+          } catch (e) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Failed to save: $e'),
+                  backgroundColor: AppTheme.errorRed,
+                ),
+              );
+            }
+          }
+        } else {
+          ref.read(diagnosticSessionProvider.notifier).revertUnsavedChanges();
+          if (context.mounted) context.go(AppRouter.home);
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Dynamic Diagnosis'),
+              if (sessionState.vehicle != null)
+                Text(
+                  '${sessionState.vehicle!.year} ${sessionState.vehicle!.make} ${sessionState.vehicle!.model}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.normal,
                   ),
                 ),
-              ];
-
-              // Only add TSB option if available
-              if (sessionState.currentNode != null &&
-                  sessionState.currentNode is! InitialQuestionsNode) {
-                items.add(
+            ],
+          ),
+          backgroundColor: AppTheme.primaryColor,
+          foregroundColor: Colors.white,
+          leading: sessionState.canGoBack
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  tooltip: 'Back',
+                  onPressed: () {
+                    ref.read(diagnosticSessionProvider.notifier).goBack();
+                  },
+                )
+              : null,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.directions_car),
+              tooltip: 'Vehicle Info',
+              onPressed: () => _showVehicleInfoDialog(context, sessionState),
+            ),
+            PopupMenuButton<String>(
+              onSelected: (value) {
+                switch (value) {
+                  case 'question':
+                    _showGeneralQuestionSheet(context, ref);
+                    break;
+                  case 'tsb':
+                    _showTSBLinksSheet(context, ref);
+                    break;
+                  case 'tree':
+                    context.push('/diagnostic-tree-view');
+                    break;
+                  case 'save':
+                    _handleSaveSession(context, ref);
+                    break;
+                  case 'exit':
+                    _handleExitSession(context, ref);
+                    break;
+                }
+              },
+              itemBuilder: (context) {
+                final items = <PopupMenuEntry<String>>[
                   const PopupMenuItem(
-                    value: 'tsb',
+                    value: 'question',
                     child: Row(
                       children: [
                         Icon(
-                          Icons.library_books,
+                          Icons.auto_awesome,
                           size: 28,
-                          color: Color(0xFF4CAF50),
+                          color: Color(0xFFE91E63),
                         ),
                         SizedBox(width: 16),
-                        Text('View TSBs'),
+                        Text('Ask a Question'),
                       ],
                     ),
                   ),
-                );
-              }
+                ];
 
-              items.addAll([
-                const PopupMenuItem(
-                  value: 'tree',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.account_tree,
-                        size: 28,
-                        color: Color(0xFF2196F3),
+                // Only add TSB option if available
+                if (sessionState.currentNode != null &&
+                    sessionState.currentNode is! InitialQuestionsNode) {
+                  items.add(
+                    const PopupMenuItem(
+                      value: 'tsb',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.library_books,
+                            size: 28,
+                            color: Color(0xFF4CAF50),
+                          ),
+                          SizedBox(width: 16),
+                          Text('View TSBs'),
+                        ],
                       ),
-                      SizedBox(width: 16),
-                      Text('View Tree'),
-                    ],
-                  ),
-                ),
-                const PopupMenuDivider(),
-                const PopupMenuItem(
-                  value: 'exit',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.exit_to_app,
-                        size: 28,
-                        color: Color(0xFFF44336),
-                      ),
-                      SizedBox(width: 16),
-                      Text('Save & Exit'),
-                    ],
-                  ),
-                ),
-              ]);
+                    ),
+                  );
+                }
 
-              return items;
-            },
-          ),
-        ],
+                items.addAll([
+                  const PopupMenuItem(
+                    value: 'tree',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.account_tree,
+                          size: 28,
+                          color: Color(0xFF2196F3),
+                        ),
+                        SizedBox(width: 16),
+                        Text('View Tree'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuDivider(),
+                  const PopupMenuItem(
+                    value: 'save',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.save,
+                          size: 28,
+                          color: Color(0xFFFFC107),
+                        ),
+                        SizedBox(width: 16),
+                        Text('Save & Exit'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'exit',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.exit_to_app,
+                          size: 28,
+                          color: Color(0xFFF44336),
+                        ),
+                        SizedBox(width: 16),
+                        Text('Exit Without Saving'),
+                      ],
+                    ),
+                  ),
+                ]);
+
+                return items;
+              },
+            ),
+          ],
+        ),
+        body: sessionState.isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : _buildCurrentNodeContent(context, ref, sessionState),
+        bottomNavigationBar: _buildBottomInfo(context, sessionState),
       ),
-      body: sessionState.isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _buildCurrentNodeContent(context, ref, sessionState),
-      bottomNavigationBar: _buildBottomInfo(context, sessionState),
     );
   }
 
@@ -675,5 +749,84 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  /// Save session and exit
+  Future<void> _handleSaveSession(BuildContext context, WidgetRef ref) async {
+    try {
+      await ref.read(diagnosticSessionProvider.notifier).saveSessionToDB();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Session saved successfully')),
+        );
+        // Navigate to home after saving
+        context.go(AppRouter.home);
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to save: $e')),
+        );
+      }
+    }
+  }
+
+  /// Exit session with unsaved changes warning if needed
+  Future<void> _handleExitSession(BuildContext context, WidgetRef ref) async {
+    final sessionState = ref.read(diagnosticSessionProvider);
+
+    if (!sessionState.hasUnsavedChanges) {
+      // No unsaved changes, just exit
+      context.go(AppRouter.home);
+      return;
+    }
+
+    // Show dialog asking whether to save
+    if (context.mounted) {
+      final shouldSave = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Unsaved Changes'),
+          content: const Text(
+            'This session has unsaved changes. Would you like to save before exiting?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Don\'t Save'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFDB2777),
+              ),
+              child: const Text('Save & Exit'),
+            ),
+          ],
+        ),
+      );
+
+      if (shouldSave == true) {
+        // User chose to save
+        try {
+          await ref.read(diagnosticSessionProvider.notifier).saveSessionToDB();
+          if (context.mounted) {
+            context.go(AppRouter.home);
+          }
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Failed to save: $e')),
+            );
+          }
+        }
+      } else if (shouldSave == false) {
+        // User chose not to save - revert to last saved state
+        ref.read(diagnosticSessionProvider.notifier).revertUnsavedChanges();
+        if (context.mounted) {
+          context.go(AppRouter.home);
+        }
+      }
+    }
   }
 }

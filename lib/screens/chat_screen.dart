@@ -2939,7 +2939,7 @@ Example inputs/outputs:
         final vehicleData = json.decode(content);
 
         // Extract fields
-        final year = vehicleData['year'] as int?;
+        final year = vehicleData['year'] as String?;
         final make = vehicleData['make'] as String?;
         final model = vehicleData['model'] as String?;
         final mileage = vehicleData['mileage'] as int?;
@@ -2948,7 +2948,7 @@ Example inputs/outputs:
         if (make != null && make.isNotEmpty) {
           return Vehicle(
             vin: null,
-            year: year,
+            year: year != null ? int.tryParse(year) : null,
             make: make,
             model: model,
             mileage: mileage,

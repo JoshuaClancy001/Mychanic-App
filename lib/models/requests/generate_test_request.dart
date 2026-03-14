@@ -22,8 +22,8 @@ class GenerateTestRequest extends AIRequest {
   /// Additional context from follow-up questions (optional)
   final Map<String, String>? additionalContext;
 
-  /// Tests already performed in this session (to avoid repeating)
-  final List<String> priorTests;
+  /// Tests already performed in this session with their results (test name → result)
+  final Map<String, String> priorTestsWithResults;
 
   GenerateTestRequest({
     required this.vehicle,
@@ -32,7 +32,7 @@ class GenerateTestRequest extends AIRequest {
     required this.selectedHypothesis,
     required super.model,
     this.additionalContext,
-    this.priorTests = const [],
+    this.priorTestsWithResults = const {},
     super.temperature =
         0.5, // Lower temperature for more focused test generation
     super.maxTokens,
@@ -70,12 +70,12 @@ class GenerateTestRequest extends AIRequest {
       });
     }
 
-    if (priorTests.isNotEmpty) {
+    if (priorTestsWithResults.isNotEmpty) {
       buffer.writeln('');
       buffer.writeln('Tests Already Performed (avoid repeating these):');
-      for (var test in priorTests) {
-        buffer.writeln('- $test');
-      }
+      priorTestsWithResults.forEach((test, result) {
+        buffer.writeln('- $test: $result');
+      });
     }
 
     buffer.writeln('');

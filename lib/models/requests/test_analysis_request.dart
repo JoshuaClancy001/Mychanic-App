@@ -20,6 +20,15 @@ class TestAnalysisRequest extends AIRequest {
   /// Current confidence level in the hypothesis (0-100)
   final int currentConfidence;
 
+  /// The vehicle being diagnosed (optional, for enhanced context)
+  final dynamic vehicle;
+
+  /// DTC codes (optional, for enhanced context)
+  final List<String> dtcCodes;
+
+  /// Compressed history of previous tests (optional, used when > 3 tests)
+  final String? testHistorySummary;
+
   TestAnalysisRequest({
     required this.hypothesisName,
     required this.testInstruction,
@@ -27,6 +36,9 @@ class TestAnalysisRequest extends AIRequest {
     this.resultInterpretation,
     required this.currentConfidence,
     required String model,
+    this.vehicle,
+    this.dtcCodes = const [],
+    this.testHistorySummary,
     double temperature = 0.5,
     int? maxTokens,
   }) : super(model: model, temperature: temperature, maxTokens: maxTokens);
@@ -37,11 +49,21 @@ class TestAnalysisRequest extends AIRequest {
       'Analyze test results and determine if they support or contradict the current hypothesis.';
 
   @override
-  String get userPrompt =>
-      'Hypothesis: $hypothesisName\n'
-      'Test: $testInstruction\n'
-      'Result: $resultText\n'
-      '${resultInterpretation != null ? "Interpretation: $resultInterpretation\n" : ""}'
-      'Current confidence: $currentConfidence%\n\n'
-      'Should we pivot to a different hypothesis or continue with this one?';
+  String get userPrompt {
+    final buffer = StringBuffer();
+    buffer.writeln('Hypothesis: $hypothesisName\n'
+        'Test: $testInstruction\n'
+        'Result: $resultText\n'
+        '${resultInterpretation != null ? "Interpretation: $resultInterpretation\n" : ""}'
+        'Current confidence: $currentConfidence%');
+
+    if (testHistorySummary != null && testHistorySummary!.isNotEmpty) {
+      buffer.writeln('\nContext from previous tests: $testHistorySummary');
+    }
+
+    buffer.writeln(
+        '\n\nShould we pivot to a different hypothesis or continue with this one?');
+
+    return buffer.toString();
+  }
 }
