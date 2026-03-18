@@ -6,23 +6,19 @@ class TestResult {
   final String text;
   final String? interpretation;
 
-  TestResult({
-    required this.id,
-    required this.text,
-    this.interpretation,
-  });
+  TestResult({required this.id, required this.text, this.interpretation});
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'text': text,
-        'interpretation': interpretation,
-      };
+    'id': id,
+    'text': text,
+    'interpretation': interpretation,
+  };
 
   factory TestResult.fromJson(Map<String, dynamic> json) => TestResult(
-        id: json['id'],
-        text: json['text'],
-        interpretation: json['interpretation'],
-      );
+    id: json['id']?.toString() ?? '',
+    text: json['text']?.toString() ?? '',
+    interpretation: json['interpretation']?.toString(),
+  );
 }
 
 class TestNode extends DecisionNode {
@@ -54,10 +50,7 @@ class TestNode extends DecisionNode {
     this.skipReason,
     required super.createdAt,
     List<DecisionNode>? children,
-  }) : super(
-          type: NodeType.test,
-          children: children,
-        );
+  }) : super(type: NodeType.test, children: children);
 
   @override
   String getLabel() {
@@ -90,45 +83,45 @@ class TestNode extends DecisionNode {
 
   @override
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'sessionId': sessionId,
-        'parentId': parentId,
-        'type': type.toJsonString(),
-        'instruction': instruction,
-        'details': details,
-        'toolsRequired': toolsRequired,
-        'safetyWarnings': safetyWarnings,
-        'possibleResults': possibleResults.map((r) => r.toJson()).toList(),
-        'estimatedTimeMinutes': estimatedTimeMinutes,
-        'startedAt': startedAt?.toIso8601String(),
-        'completedAt': completedAt?.toIso8601String(),
-        'skipped': skipped,
-        'skipReason': skipReason,
-        'children': children,
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'sessionId': sessionId,
+    'parentId': parentId,
+    'type': type.toJsonString(),
+    'instruction': instruction,
+    'details': details,
+    'toolsRequired': toolsRequired,
+    'safetyWarnings': safetyWarnings,
+    'possibleResults': possibleResults.map((r) => r.toJson()).toList(),
+    'estimatedTimeMinutes': estimatedTimeMinutes,
+    'startedAt': startedAt?.toIso8601String(),
+    'completedAt': completedAt?.toIso8601String(),
+    'skipped': skipped,
+    'skipReason': skipReason,
+    'children': children,
+    'createdAt': createdAt.toIso8601String(),
+  };
 
   factory TestNode.fromJson(Map<String, dynamic> json) => TestNode(
-        id: json['id'],
-        sessionId: json['sessionId'],
-        parentId: json['parentId'],
-        instruction: json['instruction'],
-        details: json['details'],
-        toolsRequired: List<String>.from(json['toolsRequired'] ?? []),
-        safetyWarnings: List<String>.from(json['safetyWarnings'] ?? []),
-        possibleResults: (json['possibleResults'] as List)
-            .map((r) => TestResult.fromJson(r))
-            .toList(),
-        estimatedTimeMinutes: json['estimatedTimeMinutes'] ?? 10,
-        startedAt: json['startedAt'] != null
-            ? DateTime.parse(json['startedAt'])
-            : null,
-        completedAt: json['completedAt'] != null
-            ? DateTime.parse(json['completedAt'])
-            : null,
-        skipped: json['skipped'] ?? false,
-        skipReason: json['skipReason'],
-        createdAt: DateTime.parse(json['createdAt']),
-        children: List<DecisionNode>.from(json['children'] ?? []),
-      );
+    id: json['id']?.toString() ?? '',
+    sessionId: json['sessionId']?.toString() ?? '',
+    parentId: json['parentId'],
+    instruction: json['instruction']?.toString() ?? '',
+    details: json['details']?.toString() ?? '',
+    toolsRequired: List<String>.from(json['toolsRequired'] ?? []),
+    safetyWarnings: List<String>.from(json['safetyWarnings'] ?? []),
+    possibleResults: (json['possibleResults'] as List? ?? const [])
+        .map((r) => TestResult.fromJson(r))
+        .toList(),
+    estimatedTimeMinutes: (json['estimatedTimeMinutes'] as num?)?.toInt() ?? 10,
+    startedAt: json['startedAt'] != null
+        ? DateTime.parse(json['startedAt'])
+        : null,
+    completedAt: json['completedAt'] != null
+        ? DateTime.parse(json['completedAt'])
+        : null,
+    skipped: json['skipped'] ?? false,
+    skipReason: json['skipReason'],
+    createdAt: DateTime.parse(json['createdAt']),
+    children: List<DecisionNode>.from(json['children'] ?? []),
+  );
 }

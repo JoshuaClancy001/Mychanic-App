@@ -24,8 +24,8 @@ class PromptContext {
   };
 
   factory PromptContext.fromJson(Map<String, dynamic> json) => PromptContext(
-    currentHypothesis: json['currentHypothesis'],
-    testsCompleted: json['testsCompleted'],
+    currentHypothesis: json['currentHypothesis']?.toString(),
+    testsCompleted: (json['testsCompleted'] as num?)?.toInt() ?? 0,
     mechanicObservations: json['mechanicObservations'] != null
         ? List<String>.from(json['mechanicObservations'])
         : null,
@@ -75,11 +75,13 @@ class UserPromptNode extends DecisionNode {
   };
 
   factory UserPromptNode.fromJson(Map<String, dynamic> json) => UserPromptNode(
-    id: json['id'],
-    sessionId: json['sessionId'],
+    id: json['id']?.toString() ?? '',
+    sessionId: json['sessionId']?.toString() ?? '',
     parentId: json['parentId'],
-    promptText: json['promptText'],
-    context: PromptContext.fromJson(json['context']),
+    promptText: json['promptText']?.toString() ?? '',
+    context: PromptContext.fromJson(
+      Map<String, dynamic>.from(json['context'] ?? const {}),
+    ),
     createdAt: DateTime.parse(json['createdAt']),
     children: List<DecisionNode>.from(json['children'] ?? []),
   );

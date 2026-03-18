@@ -143,13 +143,6 @@ class SupabaseService {
           .eq('user_id', currentUser.id) // Only load current user's sessions
           .order('created_at', ascending: false);
 
-      // Get all interactive sessions from supabase too
-      final interactiveSessions = await client
-          .from('interactive_diagnostic_sessions')
-          .select('*')
-          .eq('user_id', currentUser.id)
-          .order('created_at', ascending: false);
-
       if ((response as List).isEmpty) {
         return [];
       }
@@ -159,16 +152,6 @@ class SupabaseService {
       for (int i = 0; i < response.length; i++) {
         try {
           final sessionMap = response[i];
-          final session = DiagnosticSession.fromSupabaseMap(sessionMap);
-          sessions.add(session);
-        } catch (e) {
-          rethrow;
-        }
-      }
-
-      for (int i = 0; i < interactiveSessions.length; i++) {
-        try {
-          final sessionMap = interactiveSessions[i];
           final session = DiagnosticSession.fromSupabaseMap(sessionMap);
           sessions.add(session);
         } catch (e) {

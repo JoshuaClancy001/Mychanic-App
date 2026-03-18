@@ -21,24 +21,25 @@ class Hypothesis {
   });
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'confidence': confidence,
-        'reasoning': reasoning,
-        'estimatedTimeMinutes': estimatedTimeMinutes,
-        'difficulty': difficulty.toString().split('.').last,
-      };
+    'id': id,
+    'name': name,
+    'confidence': confidence,
+    'reasoning': reasoning,
+    'estimatedTimeMinutes': estimatedTimeMinutes,
+    'difficulty': difficulty.toString().split('.').last,
+  };
 
   factory Hypothesis.fromJson(Map<String, dynamic> json) => Hypothesis(
-        id: json['id'],
-        name: json['name'],
-        confidence: json['confidence'],
-        reasoning: json['reasoning'],
-        estimatedTimeMinutes: json['estimatedTimeMinutes'],
-        difficulty: DifficultyLevel.values.firstWhere(
-          (d) => d.toString().split('.').last == json['difficulty'],
-        ),
-      );
+    id: json['id']?.toString() ?? '',
+    name: json['name']?.toString() ?? '',
+    confidence: (json['confidence'] as num?)?.toInt() ?? 0,
+    reasoning: json['reasoning']?.toString() ?? '',
+    estimatedTimeMinutes: (json['estimatedTimeMinutes'] as num?)?.toInt() ?? 0,
+    difficulty: DifficultyLevel.values.firstWhere(
+      (d) => d.toString().split('.').last == json['difficulty'],
+      orElse: () => DifficultyLevel.moderate,
+    ),
+  );
 }
 
 enum HypothesisSource { aiInitial, aiPivot, userPromptResponse }
@@ -55,9 +56,7 @@ class HypothesisOptionsNode extends DecisionNode {
     this.source = HypothesisSource.aiInitial,
     required super.createdAt,
     super.children,
-  }) : super(
-          type: NodeType.hypothesisOptions,
-        );
+  }) : super(type: NodeType.hypothesisOptions);
 
   Hypothesis? getHypothesis(String id) {
     try {
@@ -75,15 +74,15 @@ class HypothesisOptionsNode extends DecisionNode {
 
   @override
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'sessionId': sessionId,
-        'parentId': parentId,
-        'type': type.toJsonString(),
-        'options': options.map((o) => o.toJson()).toList(),
-        'source': source.toString().split('.').last,
-        'children': children,
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'sessionId': sessionId,
+    'parentId': parentId,
+    'type': type.toJsonString(),
+    'options': options.map((o) => o.toJson()).toList(),
+    'source': source.toString().split('.').last,
+    'children': children,
+    'createdAt': createdAt.toIso8601String(),
+  };
 
   factory HypothesisOptionsNode.fromJson(Map<String, dynamic> json) =>
       HypothesisOptionsNode(

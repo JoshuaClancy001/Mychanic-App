@@ -49,6 +49,9 @@ class DiagnosticSessionState {
   /// Whether the session has unsaved changes (marked dirty after any decision)
   final bool hasUnsavedChanges;
 
+  /// Whether this session is view-only (for completed sessions)
+  final bool isViewOnly;
+
   DiagnosticSessionState({
     this.sessionId,
     this.rootNode,
@@ -65,6 +68,7 @@ class DiagnosticSessionState {
     this.pendingAnalysis,
     this.pendingDiagnosisConfirmation = false,
     this.hasUnsavedChanges = false,
+    this.isViewOnly = false,
   });
 
   DiagnosticSessionState copyWith({
@@ -83,6 +87,7 @@ class DiagnosticSessionState {
     TestAnalysisResponse? pendingAnalysis,
     bool? pendingDiagnosisConfirmation,
     bool? hasUnsavedChanges,
+    bool? isViewOnly,
     bool clearPendingAnalysis = false,
   }) {
     return DiagnosticSessionState(
@@ -107,6 +112,7 @@ class DiagnosticSessionState {
           ? false
           : (pendingDiagnosisConfirmation ?? this.pendingDiagnosisConfirmation),
       hasUnsavedChanges: hasUnsavedChanges ?? this.hasUnsavedChanges,
+      isViewOnly: isViewOnly ?? this.isViewOnly,
     );
   }
 
@@ -179,6 +185,367 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       state = state.copyWith(
         isLoading: false,
         error: 'Failed to start session: $e',
+        clearPendingAnalysis: true,
+      );
+    }
+  }
+
+  /// Reconstruct decision tree from flat list of serialized nodes
+  /// Returns the root node with all children properly connected
+  RootNode _reconstructTreeFromNodes(
+    List<Map<String, dynamic>> nodes,
+    Map<String, dynamic> sessionData,
+  ) {
+    if (nodes.isEmpty) {
+      throw Exception('No nodes found to reconstruct tree');
+    }
+
+    // Find the root node
+    final rootNodeData = nodes.firstWhere(
+      (node) => node['parent_id'] == null,
+      orElse: () => throw Exception('No root node found'),
+    );
+
+    // Safely extract root node fields with defaults
+    final rootId =
+        (rootNodeData['id'] as String?) ??
+        'root-${DateTime.now().millisecondsSinceEpoch}';
+    final rootSessionId =
+        (rootNodeData['session_id'] as String?) ??
+        (sessionData['id'] as String?) ??
+        'session';
+    final rootCreatedAtRaw = rootNodeData['created_at'];
+    final rootCreatedAt = rootCreatedAtRaw != null
+        ? DateTime.parse(rootCreatedAtRaw.toString())
+        : DateTime.now();
+
+    // Reconstruct Vehicle from denormalized session data
+    final vehicle = Vehicle(
+      vin: sessionData['vin'] as String?,
+      year: sessionData['vehicle_year'] as int?,
+      make: sessionData['vehicle_make'] as String?,
+      model: sessionData['vehicle_model'] as String?,
+    );
+
+    // Extract DTC codes (handle both list and null)
+    final dtcCodesRaw = sessionData['dtc_codes'];
+    final dtcCodes = dtcCodesRaw != null
+        ? List<String>.from(dtcCodesRaw as List)
+        : <String>[];
+
+    // Extract symptoms (provide empty string if null)
+    final symptoms = (sessionData['symptoms'] as String?) ?? '';
+
+    // Build RootNode with session metadata
+    final rootNode = RootNode(
+      id: rootId,
+      sessionId: rootSessionId,
+      vehicleInfo: vehicle,
+      dtcCodes: dtcCodes,
+      symptoms: symptoms,
+      createdAt: rootCreatedAt,
+      children: [],
+    );
+
+    // Build map of nodeId -> deserialized node for quick lookup
+    final nodeMap = <String, DecisionNode>{rootNode.id: rootNode};
+
+    // Process remaining nodes in order of creation
+    final remainingNodes = nodes.where((n) => n['parent_id'] != null).toList();
+    remainingNodes.sort((a, b) {
+      final aTime = DateTime.parse(a['created_at'].toString());
+      final bTime = DateTime.parse(b['created_at'].toString());
+      return aTime.compareTo(bTime);
+    });
+
+    for (final nodeData in remainingNodes) {
+      try {
+        final nodeJson = Map<String, dynamic>.from(nodeData['node_data'] ?? {});
+        nodeJson['type'] = nodeData['node_type'];
+        nodeJson['id'] = nodeData['id'];
+        nodeJson['sessionId'] = nodeData['session_id'];
+        nodeJson['parentId'] = nodeData['parent_id'];
+        nodeJson['createdAt'] =
+            nodeData['created_at'] ?? DateTime.now().toIso8601String();
+        nodeJson['children'] = [];
+
+        // Aggressively convert double to int for all fields that look like they should be ints
+        void convertDoublesToInts(Map<String, dynamic> map) {
+          map.forEach((key, value) {
+            if (value is double) {
+              // Convert all doubles to ints (common issue with JSON serialization)
+              map[key] = value.toInt();
+            } else if (value is Map<String, dynamic>) {
+              // Recursively convert nested maps
+              convertDoublesToInts(value);
+            } else if (value is List) {
+              // Handle lists that might contain maps
+              for (int i = 0; i < value.length; i++) {
+                if (value[i] is Map<String, dynamic>) {
+                  convertDoublesToInts(value[i]);
+                } else if (value[i] is double) {
+                  value[i] = (value[i] as double).toInt();
+                }
+              }
+            }
+          });
+        }
+
+        // Apply aggressive type conversion
+        convertDoublesToInts(nodeJson);
+
+        // Convert any null string fields to empty string
+        void nullStringsToEmpty(Map<String, dynamic> map) {
+          map.forEach((key, value) {
+            if (value == null && key != 'interpretation' && key != 'notes') {
+              // These are string fields that can be null in some models, but let's be conservative
+              // Only convert known string fields
+              if (key.contains('prompt') ||
+                  key.contains('instruction') ||
+                  key.contains('detail') ||
+                  key.contains('text') ||
+                  key.contains('name') ||
+                  key.contains('id') ||
+                  key.contains('diagnosis') ||
+                  key.contains('description')) {
+                map[key] = '';
+              }
+            } else if (value is Map<String, dynamic>) {
+              nullStringsToEmpty(value);
+            }
+          });
+        }
+
+        nullStringsToEmpty(nodeJson);
+
+        // Provide sensible defaults for commonly missing fields
+        final nodeType = nodeData['node_type'] as String?;
+        if (nodeType == 'test') {
+          nodeJson.putIfAbsent('instruction', () => '');
+          nodeJson.putIfAbsent('details', () => '');
+          nodeJson.putIfAbsent('toolsRequired', () => []);
+          nodeJson.putIfAbsent('safetyWarnings', () => []);
+          nodeJson.putIfAbsent('possibleResults', () => []);
+          nodeJson.putIfAbsent('estimatedTimeMinutes', () => 10);
+        } else if (nodeType == 'userPrompt') {
+          nodeJson.putIfAbsent('promptText', () => '');
+          nodeJson.putIfAbsent(
+            'context',
+            () => {
+              'currentHypothesis': '',
+              'testsCompleted': [],
+              'source': 'general',
+            },
+          );
+        } else if (nodeType == 'hypothesisOptions') {
+          nodeJson.putIfAbsent('options', () => []);
+          nodeJson.putIfAbsent('source', () => 'aiInitial');
+        } else if (nodeType == 'hypothesisSelected') {
+          nodeJson.putIfAbsent('selectedOptionId', () => '');
+          nodeJson.putIfAbsent('selectedName', () => '');
+          nodeJson.putIfAbsent('confidence', () => 0.5);
+        } else if (nodeType == 'testResult') {
+          nodeJson.putIfAbsent('testNodeId', () => '');
+          nodeJson.putIfAbsent('selectedResultId', () => '');
+          nodeJson.putIfAbsent('selectedText', () => '');
+        } else if (nodeType == 'aiGeneratedOptions') {
+          nodeJson.putIfAbsent('options', () => []);
+        } else if (nodeType == 'diagnosis') {
+          nodeJson.putIfAbsent('diagnosis', () => '');
+          nodeJson.putIfAbsent('confidence', () => 0.0);
+          nodeJson.putIfAbsent('description', () => '');
+          nodeJson.putIfAbsent('repairSteps', () => []);
+          nodeJson.putIfAbsent(
+            'costEstimate',
+            () => {'minCost': 0, 'maxCost': 0, 'currency': 'USD'},
+          );
+        }
+
+        final node = DecisionNode.fromJson(nodeJson);
+        nodeMap[node.id] = node;
+
+        // Find parent and add this node as child
+        final parentId = nodeData['parent_id'];
+        if (parentId != null && nodeMap.containsKey(parentId)) {
+          nodeMap[parentId]!.addChild(node);
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          print(
+            '[DiagnosticSessionProvider] Warning: Failed to deserialize node ${nodeData['id']}: $e',
+          );
+        }
+        // Continue processing other nodes
+      }
+    }
+
+    return rootNode;
+  }
+
+  /// Find the deepest/last node in a decision tree (most recent visited)
+  DecisionNode _findLastNode(
+    DecisionNode root,
+    List<Map<String, dynamic>> nodesData,
+  ) {
+    // Create mapping of node ID to creation time
+    final nodeTimeMap = <String, DateTime>{};
+    for (final nodeData in nodesData) {
+      final id = nodeData['id'] as String;
+      final createdAt = DateTime.parse(nodeData['created_at'].toString());
+      nodeTimeMap[id] = createdAt;
+    }
+
+    // DFS to find the deepest/most recent leaf node
+    DecisionNode deepestNode = root;
+    DateTime mostRecentTime = nodeTimeMap[root.id] ?? DateTime.now();
+
+    void traverse(DecisionNode node) {
+      final nodeTime = nodeTimeMap[node.id] ?? DateTime.now();
+      if (nodeTime.isAfter(mostRecentTime)) {
+        mostRecentTime = nodeTime;
+        deepestNode = node;
+      }
+
+      for (final child in node.children) {
+        traverse(child);
+      }
+    }
+
+    traverse(root);
+    return deepestNode;
+  }
+
+  /// Load a previous session and resume it
+  /// Used for in-progress interactive sessions
+  Future<void> loadPreviousSession(String sessionId) async {
+    state = state.copyWith(
+      isLoading: true,
+      error: null,
+      clearPendingAnalysis: true,
+    );
+
+    try {
+      final result = await _diagnosticRepository.loadSession(sessionId);
+      final sessionData = result.session;
+      final nodesData = result.nodes;
+
+      if (sessionData == null || nodesData.isEmpty) {
+        throw Exception('Session or nodes not found');
+      }
+
+      // Reconstruct the decision tree
+      final rootNode = _reconstructTreeFromNodes(nodesData, sessionData);
+
+      // Find the last node (most recent) for resuming
+      final lastNode = _findLastNode(rootNode, nodesData);
+
+      // Reconstruct Vehicle from denormalized session data
+      final vehicle = Vehicle(
+        vin: sessionData['vin'] as String?,
+        year: sessionData['vehicle_year'] as int?,
+        make: sessionData['vehicle_make'] as String?,
+        model: sessionData['vehicle_model'] as String?,
+      );
+
+      // Extract DTC codes and symptoms
+      final dtcCodesRaw = sessionData['dtc_codes'];
+      final dtcCodes = dtcCodesRaw != null
+          ? List<String>.from(dtcCodesRaw as List)
+          : <String>[];
+      final symptoms = (sessionData['symptoms'] as String?) ?? '';
+
+      state = state.copyWith(
+        sessionId: sessionId,
+        rootNode: rootNode,
+        currentNode: lastNode,
+        vehicle: vehicle,
+        dtcCodes: dtcCodes,
+        symptoms: symptoms,
+        isLoading: false,
+        isViewOnly: false,
+        clearPendingAnalysis: true,
+      );
+
+      if (kDebugMode) {
+        print('[DiagnosticSessionProvider] Loaded session: $sessionId');
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print('[DiagnosticSessionProvider] Error loading session: $e');
+      }
+      state = state.copyWith(
+        isLoading: false,
+        error: 'Failed to load session: $e',
+        clearPendingAnalysis: true,
+      );
+    }
+  }
+
+  /// Load a previous session as view-only
+  /// Used for completed interactive sessions
+  Future<void> loadPreviousSessionViewOnly(String sessionId) async {
+    state = state.copyWith(
+      isLoading: true,
+      error: null,
+      clearPendingAnalysis: true,
+    );
+
+    try {
+      final result = await _diagnosticRepository.loadSession(sessionId);
+      final sessionData = result.session;
+      final nodesData = result.nodes;
+
+      if (sessionData == null || nodesData.isEmpty) {
+        throw Exception('Session or nodes not found');
+      }
+
+      // Reconstruct the decision tree
+      final rootNode = _reconstructTreeFromNodes(nodesData, sessionData);
+
+      // Find the last node (most recent) for viewing
+      final lastNode = _findLastNode(rootNode, nodesData);
+
+      // Reconstruct Vehicle from denormalized session data
+      final vehicle = Vehicle(
+        vin: sessionData['vin'] as String?,
+        year: sessionData['vehicle_year'] as int?,
+        make: sessionData['vehicle_make'] as String?,
+        model: sessionData['vehicle_model'] as String?,
+      );
+
+      // Extract DTC codes and symptoms
+      final dtcCodesRaw = sessionData['dtc_codes'];
+      final dtcCodes = dtcCodesRaw != null
+          ? List<String>.from(dtcCodesRaw as List)
+          : <String>[];
+      final symptoms = (sessionData['symptoms'] as String?) ?? '';
+
+      state = state.copyWith(
+        sessionId: sessionId,
+        rootNode: rootNode,
+        currentNode: lastNode,
+        vehicle: vehicle,
+        dtcCodes: dtcCodes,
+        symptoms: symptoms,
+        isLoading: false,
+        isViewOnly: true,
+        clearPendingAnalysis: true,
+      );
+
+      if (kDebugMode) {
+        print(
+          '[DiagnosticSessionProvider] Loaded view-only session: $sessionId',
+        );
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print(
+          '[DiagnosticSessionProvider] Error loading view-only session: $e',
+        );
+      }
+      state = state.copyWith(
+        isLoading: false,
+        error: 'Failed to load session: $e',
         clearPendingAnalysis: true,
       );
     }
@@ -1073,7 +1440,7 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       'parent_id': node.parentId,
       'node_type': _getNodeType(node),
       'depth': _calculateNodeDepth(node),
-      'node_data': <String, dynamic>{},
+      'node_data': _buildNodeData(node),
       'created_at': node.createdAt.toUtc().toIso8601String(),
     };
 
@@ -1083,6 +1450,48 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     for (final child in node.children) {
       _collectNodes(child, nodes);
     }
+  }
+
+  /// Build JSON-safe payload for node_data column.
+  /// We intentionally omit structural fields that already exist as top-level DB columns.
+  Map<String, dynamic> _buildNodeData(DecisionNode node) {
+    final data = Map<String, dynamic>.from(node.toJson());
+
+    data.remove('id');
+    data.remove('sessionId');
+    data.remove('parentId');
+    data.remove('type');
+    data.remove('createdAt');
+    data.remove('children');
+
+    return _sanitizeJsonMap(data);
+  }
+
+  Map<String, dynamic> _sanitizeJsonMap(Map<String, dynamic> input) {
+    final out = <String, dynamic>{};
+
+    input.forEach((key, value) {
+      out[key] = _sanitizeJsonValue(value);
+    });
+
+    return out;
+  }
+
+  dynamic _sanitizeJsonValue(dynamic value) {
+    if (value == null || value is String || value is num || value is bool) {
+      return value;
+    }
+
+    if (value is Map) {
+      return _sanitizeJsonMap(Map<String, dynamic>.from(value));
+    }
+
+    if (value is List) {
+      return value.map(_sanitizeJsonValue).toList();
+    }
+
+    // Fallback for any unexpected type.
+    return value.toString();
   }
 
   /// Get the node type string for a node

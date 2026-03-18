@@ -1,12 +1,13 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/session_history_provider.dart';
-import '../widgets/session_list_item.dart';
+import '../providers/diagnostic_session_provider.dart';
 import '../models/diagnostic_session.dart';
 import '../models/enums.dart';
 import '../utils/app_theme.dart';
@@ -24,6 +25,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   bool _showSearch = false;
+  bool _isResumingInteractiveSession = false;
   bool _isEditMode =
       false; // Industry standard: Edit mode for multi-select delete
   Set<String> _selectedSessions = {}; // Selected session IDs
@@ -113,9 +115,6 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
         : session.createdAt;
     final dateString =
         '${_monthName(dateTime.month)} ${dateTime.day}, ${dateTime.year} • ${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
-    final action = session.status == SessionStatus.completed
-        ? 'Finished'
-        : 'Created';
     return 'Session: $dateString';
   }
 
@@ -141,7 +140,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final historyState = ref.watch(sessionHistoryProvider);
-    final filteredSessions = ref.watch(filteredSessionsProvider);
+    final filteredSessions = historyState.filteredSessions;
     final statistics = ref.watch(sessionStatisticsProvider);
 
     final l10n = AppLocalizations.of(context)!;
@@ -355,7 +354,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
               final isSelected = filter == currentFilter;
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: FilterChip(
+                child: ChoiceChip(
                   selected: isSelected,
                   label: Text(filter.displayName),
                   onSelected: (selected) {
@@ -426,7 +425,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
   Widget _buildContent(
     ThemeData theme,
     SessionHistoryState historyState,
-    List<dynamic> sessions,
+    List<dynamic> filteredSessions,
   ) {
     // Loading state
     if (historyState.isLoading) {
@@ -544,62 +543,24 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
       );
     }
 
-    // Separate chat sessions and interactive sessions
-    final chatSessions = sessions.whereType<DiagnosticSession>().toList();
-    final interactiveSessions = sessions
-        .where((s) => s is! DiagnosticSession)
-        .cast<Map<String, dynamic>>()
-        .toList();
-
-    // Separate chat in-progress and completed sessions
-    final inProgressChatSessions = chatSessions
-        .where((session) => session.status == SessionStatus.inProgress)
-        .toList();
-    final completedChatSessions = chatSessions
-        .where((session) => session.status != SessionStatus.inProgress)
-        .toList();
-
-    // Sessions list
+    // Sessions list: one long mixed list (chat + interactive), already sorted by provider
     return CustomScrollView(
       controller: _scrollController,
       slivers: [
-        // In-progress chat sessions section
-        if (inProgressChatSessions.isNotEmpty) ...[
-          SliverToBoxAdapter(
-            child: _buildInProgressSection(theme, inProgressChatSessions),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
-        ],
+        SliverList(
+          delegate: SliverChildBuilderDelegate((context, index) {
+            final item = filteredSessions[index];
 
-        // Interactive sessions section
-        if (interactiveSessions.isNotEmpty) ...[
-          SliverToBoxAdapter(child: _buildInteractiveSectionHeader(theme)),
-          SliverList(
-            delegate: SliverChildBuilderDelegate((context, index) {
-              final session = interactiveSessions[index];
-              return _buildInteractiveSessionItem(theme, session);
-            }, childCount: interactiveSessions.length),
-          ),
-          if (completedChatSessions.isNotEmpty) ...[
-            const SliverToBoxAdapter(child: SizedBox(height: 16)),
-          ],
-        ],
-
-        // Completed chat sessions section
-        if (completedChatSessions.isNotEmpty) ...[
-          SliverToBoxAdapter(child: _buildCompletedSectionHeader(theme)),
-          SliverList(
-            delegate: SliverChildBuilderDelegate((context, index) {
-              final session = completedChatSessions[index];
+            if (item is DiagnosticSession) {
               if (_isEditMode) {
-                // Industry standard: Checkbox selection in edit mode
+                // Keep edit-mode selection for chat sessions
                 return CheckboxListTile(
-                  value: _selectedSessions.contains(session.id),
+                  value: _selectedSessions.contains(item.id),
                   onChanged: (bool? value) {
-                    _toggleSessionSelection(session.id);
+                    _toggleSessionSelection(item.id);
                   },
                   title: Text(
-                    _generateSessionTitle(session),
+                    _generateSessionTitle(item),
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 15,
@@ -608,20 +569,24 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   subtitle: Text(
-                    _formatTimeAgo(session.createdAt),
+                    _getVehicleDisplay(item),
                     style: const TextStyle(fontSize: 13),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   activeColor: AppTheme.primaryColor,
                 );
-              } else {
-                return SessionListItem(
-                  session: session,
-                  onTap: () => _navigateToSessionDetail(session),
-                );
               }
-            }, childCount: completedChatSessions.length),
-          ),
-        ],
+
+              return _buildChatSessionItem(theme, item);
+            }
+
+            return _buildInteractiveSessionItem(
+              theme,
+              item as Map<String, dynamic>,
+            );
+          }, childCount: filteredSessions.length),
+        ),
 
         // Bottom padding
         const SliverToBoxAdapter(child: SizedBox(height: 80)),
@@ -856,213 +821,6 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
     }
   }
 
-  Widget _buildInProgressSection(
-    ThemeData theme,
-    List<DiagnosticSession> inProgressSessions,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Section header
-          Row(
-            children: [
-              Icon(Icons.refresh, color: theme.colorScheme.primary, size: 26),
-              const SizedBox(width: 8),
-              Text(
-                'IN-PROGRESS SESSIONS',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // In-progress session cards
-          ...inProgressSessions.map((session) {
-            // Industry standard: Allow deleting in-progress sessions in edit mode
-            if (_isEditMode) {
-              return CheckboxListTile(
-                value: _selectedSessions.contains(session.id),
-                onChanged: (bool? value) {
-                  _toggleSessionSelection(session.id);
-                },
-                title: Text(
-                  _generateSessionTitle(session),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  _formatTimeAgo(session.createdAt),
-                  style: const TextStyle(fontSize: 13),
-                ),
-                activeColor: AppTheme.primaryColor,
-              );
-            } else {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _buildInProgressSessionCard(theme, session),
-              );
-            }
-          }),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInProgressSessionCard(
-    ThemeData theme,
-    DiagnosticSession session,
-  ) {
-    return Card(
-      elevation: 2,
-      color: theme.colorScheme.primaryContainer.withValues(alpha: 0.1),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: theme.colorScheme.primary.withValues(alpha: 0.3),
-          width: 1,
-        ),
-      ),
-      child: InkWell(
-        onTap: () => _resumeSession(session),
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Icon(
-                      Icons.refresh,
-                      color: theme.colorScheme.primary,
-                      size: 26,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Show session title prominently (like home screen)
-                        Text(
-                          _generateSessionTitle(session),
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: theme.colorScheme.onSurface,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        // Show vehicle info as secondary text
-                        Text(
-                          _getVehicleDisplay(session),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurface.withValues(
-                              alpha: 0.6,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    Icons.arrow_forward_ios,
-                    size: 26,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                  ),
-                ],
-              ),
-              if (session.steps.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                LinearProgressIndicator(
-                  value: session.progressPercentage,
-                  backgroundColor: theme.colorScheme.outline.withValues(
-                    alpha: 0.2,
-                  ),
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    theme.colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  session.status == SessionStatus.completed
-                      ? 'Completed'
-                      : 'In-progress',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCompletedSectionHeader(ThemeData theme) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Row(
-        children: [
-          Icon(
-            Icons.history,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-            size: 26,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            'COMPLETED SESSIONS',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Build header for interactive sessions section
-  Widget _buildInteractiveSectionHeader(ThemeData theme) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Row(
-        children: [
-          Icon(
-            Icons.account_tree,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-            size: 26,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            'INTERACTIVE SESSIONS',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// Build individual interactive session item
   Widget _buildInteractiveSessionItem(
     ThemeData theme,
@@ -1073,31 +831,92 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
     final createdAt =
         (createdAtRaw is int
                 ? DateTime.fromMillisecondsSinceEpoch(createdAtRaw)
-                : DateTime.parse(createdAtRaw as String)            )            .toLocal();
-            
+                : DateTime.parse(createdAtRaw as String))
+            .toLocal();
 
-    final vehicle = session['vehicle'] as Map<String, dynamic>?;
+    // Interactive sessions store vehicle info denormalized (vin, vehicle_year, vehicle_make, vehicle_model)
+    final vin = session['vin'] as String?;
+    final vehicleYear = session['vehicle_year'] as int?;
+    final vehicleMake = session['vehicle_make'] as String?;
+    final vehicleModel = session['vehicle_model'] as String?;
     final status = session['status'] as String?;
-    final dtcCodes = session['dtc_codes'] as List?;
 
     String vehicleDisplay = 'No vehicle info';
-    if (vehicle != null) {
-      final year = vehicle['year'];
-      final make = vehicle['make'];
-      final model = vehicle['model'];
-
-      if (year != null && make != null && model != null) {
-        vehicleDisplay = '$year $make $model';
-      } else if (make != null && model != null) {
-        vehicleDisplay = '${make ?? ''} ${model ?? ''}'.trim();
-      } else if (make != null) {
-        vehicleDisplay = make.toString();
-      }
+    if (vehicleYear != null && vehicleMake != null && vehicleModel != null) {
+      vehicleDisplay = '$vehicleYear $vehicleMake $vehicleModel';
+    } else if (vehicleMake != null && vehicleModel != null) {
+      vehicleDisplay = '$vehicleMake $vehicleModel';
+    } else if (vehicleMake != null) {
+      vehicleDisplay = vehicleMake;
+    } else if (vin != null && vin.isNotEmpty) {
+      vehicleDisplay = 'Vehicle ($vin)';
     }
 
-    final dtcDisplay = dtcCodes != null && (dtcCodes as List).isNotEmpty
-        ? (dtcCodes as List).join(', ')
-        : 'No DTC codes';
+    final statusDisplay = status ?? 'Unknown';
+    final isCompleted = status?.toLowerCase() == 'completed';
+
+    return _buildUnifiedSessionCard(
+      theme: theme,
+      leadingIcon: Icons.account_tree,
+      title: _formatSessionDateTime(createdAt),
+      subtitle: vehicleDisplay,
+      statusText: statusDisplay,
+      isCompleted: isCompleted,
+      createdAt: createdAt,
+      onTap: () {
+        _resumeInteractiveSession(
+          sessionId: session['id'] as String,
+          isCompleted: isCompleted,
+        );
+      },
+    );
+  }
+
+  Widget _buildChatSessionItem(ThemeData theme, DiagnosticSession session) {
+    return _buildUnifiedSessionCard(
+      theme: theme,
+      leadingIcon: Icons.chat_bubble_outline,
+      title: _generateSessionTitle(session),
+      subtitle: _getVehicleDisplay(session),
+      statusText: _chatStatusText(session.status),
+      isCompleted: session.status == SessionStatus.completed,
+      createdAt: session.createdAt,
+      onTap: () {
+        if (session.status == SessionStatus.inProgress) {
+          _resumeSession(session);
+        } else {
+          _navigateToSessionDetail(session);
+        }
+      },
+    );
+  }
+
+  String _chatStatusText(SessionStatus status) {
+    switch (status) {
+      case SessionStatus.completed:
+        return 'completed';
+      case SessionStatus.inProgress:
+        return 'in progress';
+      case SessionStatus.cancelled:
+        return 'cancelled';
+    }
+  }
+
+  String _formatSessionDateTime(DateTime dateTime) {
+    return 'Session: ${_monthName(dateTime.month)} ${dateTime.day}, ${dateTime.year} • ${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
+  }
+
+  Widget _buildUnifiedSessionCard({
+    required ThemeData theme,
+    required IconData leadingIcon,
+    required String title,
+    required String subtitle,
+    required String statusText,
+    required bool isCompleted,
+    required DateTime createdAt,
+    required VoidCallback onTap,
+  }) {
+    final badgeText = statusText[0].toUpperCase() + statusText.substring(1);
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -1110,16 +929,16 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         leading: CircleAvatar(
           backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.2),
-          child: Icon(Icons.account_tree, color: AppTheme.primaryColor),
+          child: Icon(leadingIcon, color: AppTheme.primaryColor),
         ),
         title: Text(
-          vehicleDisplay,
+          title,
           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         subtitle: Text(
-          dtcDisplay,
+          subtitle,
           style: const TextStyle(fontSize: 12),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -1131,17 +950,17 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: status == 'completed'
+                color: isCompleted
                     ? AppTheme.successGreen.withValues(alpha: 0.2)
                     : AppTheme.warningOrange.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                status ?? 'Unknown',
+                badgeText,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: status == 'completed'
+                  color: isCompleted
                       ? AppTheme.successGreen
                       : AppTheme.warningOrange,
                 ),
@@ -1154,13 +973,7 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
             ),
           ],
         ),
-        onTap: () {
-          // TODO: Navigate to interactive session detail/resume screen
-          Fluttertoast.showToast(
-            msg: 'Interactive session view coming soon',
-            toastLength: Toast.LENGTH_SHORT,
-          );
-        },
+        onTap: onTap,
       ),
     );
   }
@@ -1168,5 +981,54 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
   void _resumeSession(DiagnosticSession session) {
     // Navigate to chat screen with session ID to load previous session
     context.go('/?sessionId=${session.id}');
+  }
+
+  /// Resume an interactive diagnostic session
+  void _resumeInteractiveSession({
+    required String sessionId,
+    required bool isCompleted,
+  }) async {
+    final l10n = AppLocalizations.of(context)!;
+
+    if (_isResumingInteractiveSession || !mounted) return;
+    setState(() {
+      _isResumingInteractiveSession = true;
+    });
+
+    try {
+      // Load the session into provider
+      if (isCompleted) {
+        await ref
+            .read(diagnosticSessionProvider.notifier)
+            .loadPreviousSessionViewOnly(sessionId);
+      } else {
+        await ref
+            .read(diagnosticSessionProvider.notifier)
+            .loadPreviousSession(sessionId);
+      }
+
+      if (!mounted) return;
+
+      // Navigate to diagnostic flow screen
+      context.go('/interactive-diagnostic-flow');
+    } catch (e) {
+      if (!mounted) return;
+
+      // Show error
+      Fluttertoast.showToast(
+        msg: l10n.errorLoadingSession(e.toString()),
+        toastLength: Toast.LENGTH_SHORT,
+      );
+
+      if (kDebugMode) {
+        print('[SessionHistoryScreen] Error resuming session: $e');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isResumingInteractiveSession = false;
+        });
+      }
+    }
   }
 }
