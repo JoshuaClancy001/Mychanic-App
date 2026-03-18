@@ -25,7 +25,8 @@ class GeneratePivotHypothesisResponse extends AIResponse {
       rawContent: json['rawContent'] as String? ?? '',
       hypotheses: hypothesesList,
       generatedAt: DateTime.parse(
-        json['generatedAt'] as String? ?? DateTime.now().toIso8601String(),
+        json['generatedAt'] as String? ??
+            DateTime.now().toUtc().toIso8601String(),
       ),
       error: json['error'] as String?,
     );

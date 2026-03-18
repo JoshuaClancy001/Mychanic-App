@@ -12,7 +12,7 @@ class StepContextService {
     Map<String, dynamic>? additionalContext,
   }) {
     final context = <String, dynamic>{
-      'timestamp': DateTime.now().toIso8601String(),
+      'timestamp': DateTime.now().toUtc().toIso8601String(),
       'user_message': userMessage,
     };
 
@@ -20,7 +20,9 @@ class StepContextService {
     if (activeSteps.isNotEmpty) {
       context['active_steps'] = {
         'count': activeSteps.length,
-        'steps': activeSteps.map((step) => _buildStepContextData(step, allDiagnosticSteps)).toList(),
+        'steps': activeSteps
+            .map((step) => _buildStepContextData(step, allDiagnosticSteps))
+            .toList(),
         'summary': activeSteps.length == 1
             ? 'User is currently testing: ${activeSteps.first.stepTitle}'
             : 'User is testing ${activeSteps.length} diagnostic steps simultaneously',
@@ -29,18 +31,30 @@ class StepContextService {
 
     // Completed steps context
     if (completedSteps.isNotEmpty) {
-      final successful = completedSteps.where((s) => s.status == StepSelectionStatus.completed).toList();
-      final failed = completedSteps.where((s) => s.status == StepSelectionStatus.failed).toList();
-      final skipped = completedSteps.where((s) => s.status == StepSelectionStatus.skipped).toList();
+      final successful = completedSteps
+          .where((s) => s.status == StepSelectionStatus.completed)
+          .toList();
+      final failed = completedSteps
+          .where((s) => s.status == StepSelectionStatus.failed)
+          .toList();
+      final skipped = completedSteps
+          .where((s) => s.status == StepSelectionStatus.skipped)
+          .toList();
 
       context['completed_steps'] = {
         'total_count': completedSteps.length,
         'successful_count': successful.length,
         'failed_count': failed.length,
         'skipped_count': skipped.length,
-        'successful_steps': successful.map((s) => _buildStepContextData(s, allDiagnosticSteps)).toList(),
-        'failed_steps': failed.map((s) => _buildStepContextData(s, allDiagnosticSteps)).toList(),
-        'skipped_steps': skipped.map((s) => _buildStepContextData(s, allDiagnosticSteps)).toList(),
+        'successful_steps': successful
+            .map((s) => _buildStepContextData(s, allDiagnosticSteps))
+            .toList(),
+        'failed_steps': failed
+            .map((s) => _buildStepContextData(s, allDiagnosticSteps))
+            .toList(),
+        'skipped_steps': skipped
+            .map((s) => _buildStepContextData(s, allDiagnosticSteps))
+            .toList(),
       };
     }
 
@@ -55,7 +69,9 @@ class StepContextService {
       'completed_count': completedCount,
       'active_count': activeCount,
       'remaining_count': remainingCount,
-      'completion_percentage': totalSteps > 0 ? (completedCount / totalSteps * 100).round() : 0,
+      'completion_percentage': totalSteps > 0
+          ? (completedCount / totalSteps * 100).round()
+          : 0,
       'is_diagnostic_complete': remainingCount == 0 && activeCount == 0,
     };
 
@@ -69,7 +85,7 @@ class StepContextService {
 
   /// Build detailed context data for a specific step
   static Map<String, dynamic> _buildStepContextData(
-    StepSelectionState stepState, 
+    StepSelectionState stepState,
     List<DiagnosticStep> allDiagnosticSteps,
   ) {
     // Find the corresponding diagnostic step for detailed info
@@ -86,20 +102,23 @@ class StepContextService {
 
     // Add timing information
     if (stepState.selectedAt != null) {
-      stepData['selected_at'] = stepState.selectedAt!.toIso8601String();
+      stepData['selected_at'] = stepState.selectedAt!.toUtc().toIso8601String();
       stepData['duration'] = stepState.formattedDuration;
-      
+
       if (stepState.isActive) {
         final duration = stepState.timeSinceSelected;
         if (duration != null) {
           stepData['testing_duration_minutes'] = duration.inMinutes;
-          stepData['needs_attention'] = duration.inMinutes > 30; // Flag if taking too long
+          stepData['needs_attention'] =
+              duration.inMinutes > 30; // Flag if taking too long
         }
       }
     }
 
     if (stepState.completedAt != null) {
-      stepData['completed_at'] = stepState.completedAt!.toIso8601String();
+      stepData['completed_at'] = stepState.completedAt!
+          .toUtc()
+          .toIso8601String();
     }
 
     // Add notes if available
@@ -137,7 +156,7 @@ class StepContextService {
         final diagnosticStep = allDiagnosticSteps
             .where((ds) => ds.id == step.stepId)
             .firstOrNull;
-        
+
         buffer.writeln('- ${step.stepTitle} (${step.formattedDuration})');
         if (diagnosticStep != null) {
           buffer.writeln('  Description: ${diagnosticStep.description}');
@@ -157,7 +176,9 @@ class StepContextService {
       buffer.writeln('COMPLETED STEPS:');
       for (final step in completedSteps) {
         final statusIcon = step.status.icon;
-        buffer.writeln('$statusIcon ${step.stepTitle} - ${step.status.displayName}');
+        buffer.writeln(
+          '$statusIcon ${step.stepTitle} - ${step.status.displayName}',
+        );
         if (step.notes != null && step.notes!.isNotEmpty) {
           buffer.writeln('  Notes: ${step.notes}');
         }
@@ -176,7 +197,7 @@ class StepContextService {
     buffer.writeln('- Completed: $completedCount');
     buffer.writeln('- Currently testing: $activeCount');
     buffer.writeln('- Remaining: $remainingCount');
-    
+
     if (totalSteps > 0) {
       final percentage = (completedCount / totalSteps * 100).round();
       buffer.writeln('- Progress: $percentage%');
@@ -186,15 +207,23 @@ class StepContextService {
     buffer.writeln();
     buffer.writeln('RESPONSE GUIDANCE:');
     if (activeSteps.isNotEmpty) {
-      buffer.writeln('- User is actively testing steps - provide specific guidance for current tests');
-      buffer.writeln('- Reference the specific step(s) being tested in your response');
+      buffer.writeln(
+        '- User is actively testing steps - provide specific guidance for current tests',
+      );
+      buffer.writeln(
+        '- Reference the specific step(s) being tested in your response',
+      );
       buffer.writeln('- Offer troubleshooting help if needed');
     }
     if (completedSteps.any((s) => s.status == StepSelectionStatus.failed)) {
-      buffer.writeln('- Some steps have failed - consider alternative approaches');
+      buffer.writeln(
+        '- Some steps have failed - consider alternative approaches',
+      );
     }
     if (remainingCount == 0 && activeCount == 0) {
-      buffer.writeln('- All steps completed - help user analyze results and next actions');
+      buffer.writeln(
+        '- All steps completed - help user analyze results and next actions',
+      );
     }
 
     return buffer.toString();
@@ -217,26 +246,51 @@ class StepContextService {
   /// Check if user message indicates step completion or issues
   static Map<String, dynamic> analyzeUserMessage(String message) {
     final lowerMessage = message.toLowerCase();
-    
+
     // Completion indicators
     final completionKeywords = [
-      'done', 'finished', 'completed', 'checked', 'tested', 'found', 'confirmed'
+      'done',
+      'finished',
+      'completed',
+      'checked',
+      'tested',
+      'found',
+      'confirmed',
     ];
-    
+
     // Problem indicators
     final problemKeywords = [
-      'stuck', 'problem', 'issue', 'error', 'failed', 'broken', 'not working'
+      'stuck',
+      'problem',
+      'issue',
+      'error',
+      'failed',
+      'broken',
+      'not working',
     ];
-    
+
     // Success indicators
     final successKeywords = [
-      'fixed', 'solved', 'working', 'good', 'clear', 'normal', 'ok', 'fine'
+      'fixed',
+      'solved',
+      'working',
+      'good',
+      'clear',
+      'normal',
+      'ok',
+      'fine',
     ];
 
     final analysis = <String, dynamic>{
-      'suggests_completion': completionKeywords.any((keyword) => lowerMessage.contains(keyword)),
-      'suggests_problem': problemKeywords.any((keyword) => lowerMessage.contains(keyword)),
-      'suggests_success': successKeywords.any((keyword) => lowerMessage.contains(keyword)),
+      'suggests_completion': completionKeywords.any(
+        (keyword) => lowerMessage.contains(keyword),
+      ),
+      'suggests_problem': problemKeywords.any(
+        (keyword) => lowerMessage.contains(keyword),
+      ),
+      'suggests_success': successKeywords.any(
+        (keyword) => lowerMessage.contains(keyword),
+      ),
       'confidence': 'medium', // Could be enhanced with more sophisticated NLP
     };
 
@@ -270,25 +324,35 @@ class StepContextService {
     for (final activeStep in activeSteps) {
       final duration = activeStep.timeSinceSelected;
       if (duration != null && duration.inMinutes > 30) {
-        suggestions.add('Step "${activeStep.stepTitle}" has been active for ${activeStep.formattedDuration}. Consider marking it complete or asking for help.');
+        suggestions.add(
+          'Step "${activeStep.stepTitle}" has been active for ${activeStep.formattedDuration}. Consider marking it complete or asking for help.',
+        );
       }
     }
 
     // Suggestions based on completed steps
-    final failedSteps = completedSteps.where((s) => s.status == StepSelectionStatus.failed).toList();
+    final failedSteps = completedSteps
+        .where((s) => s.status == StepSelectionStatus.failed)
+        .toList();
     if (failedSteps.isNotEmpty) {
-      suggestions.add('${failedSteps.length} step(s) failed. Consider discussing alternative approaches.');
+      suggestions.add(
+        '${failedSteps.length} step(s) failed. Consider discussing alternative approaches.',
+      );
     }
 
     // Suggestions based on overall progress
     final totalSteps = allDiagnosticSteps.length;
     final completedCount = completedSteps.length;
     final activeCount = activeSteps.length;
-    
+
     if (completedCount + activeCount == totalSteps) {
-      suggestions.add('All diagnostic steps have been addressed. Ready to summarize findings?');
+      suggestions.add(
+        'All diagnostic steps have been addressed. Ready to summarize findings?',
+      );
     } else if (activeSteps.isEmpty && completedCount > 0) {
-      suggestions.add('No steps currently being tested. Select the next step to continue diagnosis.');
+      suggestions.add(
+        'No steps currently being tested. Select the next step to continue diagnosis.',
+      );
     }
 
     return suggestions;

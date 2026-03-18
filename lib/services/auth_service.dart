@@ -29,7 +29,9 @@ class AuthService {
     try {
       // Step 1: Validate that shop code is provided
       if (shopCode == null || shopCode.trim().isEmpty) {
-        throw Exception('Shop code is required. Please contact your account owner to get a shop code.');
+        throw Exception(
+          'Shop code is required. Please contact your account owner to get a shop code.',
+        );
       }
 
       // Step 2: Verify shop code exists in database
@@ -37,26 +39,33 @@ class AuthService {
       String normalizedCode = shopCode.trim().toUpperCase().replaceAll('-', '');
       // Add dash after first 3 characters if code is longer than 3 chars
       if (normalizedCode.length > 3) {
-        normalizedCode = '${normalizedCode.substring(0, 3)}-${normalizedCode.substring(3)}';
+        normalizedCode =
+            '${normalizedCode.substring(0, 3)}-${normalizedCode.substring(3)}';
       }
-      
+
       Map<String, dynamic>? shopResponse;
       try {
         final shopQuery = await _client
             .from('shops')
-            .select('id, name, address, city, state, zip_code, country, phone_number, email, status, mobile_shop_code')
+            .select(
+              'id, name, address, city, state, zip_code, country, phone_number, email, status, mobile_shop_code',
+            )
             .eq('mobile_shop_code', normalizedCode)
             .maybeSingle();
-        
+
         shopResponse = shopQuery as Map<String, dynamic>?;
       } catch (shopError) {
         // Log the actual error for debugging
         print('Shop lookup error: $shopError');
-        throw Exception('Unable to verify shop code. This may be a database permission issue. Error: ${shopError.toString()}');
+        throw Exception(
+          'Unable to verify shop code. This may be a database permission issue. Error: ${shopError.toString()}',
+        );
       }
 
       if (shopResponse == null) {
-        throw Exception('Invalid shop code "$normalizedCode". Please check your code or contact your account owner.');
+        throw Exception(
+          'Invalid shop code "$normalizedCode". Please check your code or contact your account owner.',
+        );
       }
 
       final shopId = shopResponse['id'] as String;
@@ -99,8 +108,8 @@ class AuthService {
           'shop_id': shopId,
           'phone_number': phoneNumber,
           'is_active': true,
-          'created_at': DateTime.now().toIso8601String(),
-          'updated_at': DateTime.now().toIso8601String(),
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
         }),
         shop: Shop.fromJson({
           'id': shopId,
@@ -113,8 +122,8 @@ class AuthService {
           'phone_number': shopResponse['phone_number'],
           'email': shopResponse['email'],
           'status': shopResponse['status'] ?? ShopStatus.active.toJson(),
-          'created_at': DateTime.now().toIso8601String(),
-          'updated_at': DateTime.now().toIso8601String(),
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
         }),
         isInitialized: true,
       );
@@ -226,7 +235,7 @@ class AuthService {
   static Future<models.AuthState> getCurrentSession() async {
     try {
       final session = _client.auth.currentSession;
-      
+
       if (session?.user == null) {
         return const models.AuthState(
           status: AuthStatus.unauthenticated,
@@ -269,10 +278,10 @@ class AuthService {
       if (!SupabaseService.isAvailable) {
         return false;
       }
-      
+
       // Send password reset OTP email
       await _client.auth.resetPasswordForEmail(email);
-      
+
       return true;
     } catch (e) {
       return false;
@@ -303,9 +312,7 @@ class AuthService {
       }
 
       // Update the password
-      await _client.auth.updateUser(
-        UserAttributes(password: newPassword),
-      );
+      await _client.auth.updateUser(UserAttributes(password: newPassword));
 
       return true;
     } catch (e) {
@@ -316,9 +323,7 @@ class AuthService {
   // Update password
   static Future<bool> updatePassword(String newPassword) async {
     try {
-      await _client.auth.updateUser(
-        UserAttributes(password: newPassword),
-      );
+      await _client.auth.updateUser(UserAttributes(password: newPassword));
       return true;
     } catch (e) {
       return false;
@@ -342,10 +347,7 @@ class AuthService {
       if (phoneNumber != null) updates['phone_number'] = phoneNumber;
       if (department != null) updates['department'] = department;
 
-      await _client
-          .from('users')
-          .update(updates)
-          .eq('id', currentUser.id);
+      await _client.from('users').update(updates).eq('id', currentUser.id);
 
       return await _getUserProfile(currentUser.id);
     } catch (e) {
@@ -424,7 +426,7 @@ class AuthService {
   static Future<models.AuthState> handlePasswordReset() async {
     try {
       final session = _client.auth.currentSession;
-      
+
       if (session?.user == null) {
         return const models.AuthState(
           status: AuthStatus.unauthenticated,
@@ -445,7 +447,8 @@ class AuthService {
     } catch (e) {
       return models.AuthState(
         status: AuthStatus.error,
-        errorMessage: 'Failed to complete password reset. Please try signing in.',
+        errorMessage:
+            'Failed to complete password reset. Please try signing in.',
         isInitialized: true,
       );
     }
@@ -484,7 +487,7 @@ class AuthService {
     try {
       await _client
           .from('users')
-          .update({'last_login_at': DateTime.now().toIso8601String()})
+          .update({'last_login_at': DateTime.now().toUtc().toIso8601String()})
           .eq('id', userId);
     } catch (e) {
       // Non-critical, continue
@@ -521,7 +524,7 @@ class AuthService {
       try {
         final user = await _getUserProfile(session!.user.id);
         final shop = await _getShopProfile(user.shopId);
-        
+
         return models.AuthState(
           status: AuthStatus.authenticated,
           user: user,
@@ -531,13 +534,14 @@ class AuthService {
       } catch (e) {
         // If user profile doesn't exist, treat as unauthenticated
         // This can happen if the user was deleted or database was reset
-        if (e.toString().contains('not found') || e.toString().contains('PGRST116')) {
+        if (e.toString().contains('not found') ||
+            e.toString().contains('PGRST116')) {
           return const models.AuthState(
             status: AuthStatus.unauthenticated,
             isInitialized: true,
           );
         }
-        
+
         return models.AuthState(
           status: AuthStatus.error,
           errorMessage: _formatErrorMessage(e),
@@ -547,4 +551,3 @@ class AuthService {
     });
   }
 }
-

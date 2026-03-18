@@ -173,11 +173,6 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         clearPendingAnalysis: true,
       );
 
-      // Persist to database (non-blocking)
-      unawaited(
-        _persistSessionToDB(sessionId, rootId, vehicle, dtcCodes, symptoms),
-      );
-
       // Upsert vehicle info to database (non-blocking)
       unawaited(_vehicleRepository.upsertVehicle(vehicle));
     } catch (e) {
@@ -314,7 +309,8 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
           } else {
             state = state.copyWith(
               isLoading: false,
-              error: 'Failed to get current hypothesis for continuation testing',
+              error:
+                  'Failed to get current hypothesis for continuation testing',
             );
           }
 
@@ -650,9 +646,9 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       }
 
       final pivotTestResponse = await aiService.generatePivotTestFromRequest(
-        DiagnosticSessionContextBuilder(state).buildGeneratePivotTestRequest(
-          userContext: userRequest,
-        ),
+        DiagnosticSessionContextBuilder(
+          state,
+        ).buildGeneratePivotTestRequest(userContext: userRequest),
         sessionId: state.sessionId!,
         parentId: parent.id,
       );
@@ -682,7 +678,9 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       final response = await aiService.getGeneralResponse(
         sessionId: state.sessionId!,
         userQuestion: userQuestion,
-        context: ctx.buildAIGeneralQuestionRequest(userQuestion).diagnosticContext,
+        context: ctx
+            .buildAIGeneralQuestionRequest(userQuestion)
+            .diagnosticContext,
       );
       return response;
     } catch (e) {
@@ -742,11 +740,45 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     state = state.copyWith(rootNode: state.rootNode);
   }
 
-  /// Save the diagnosis to the record and mark the repair as attempted in one step.
-  void closeSession(DiagnosisNode diagnosis) {
-    diagnosis.confirm();
-    diagnosis.markRepairCompleted();
-    state = state.copyWith(rootNode: state.rootNode);
+  Future<void> closeSession(DiagnosisNode diagnosis) async {
+    if (state.sessionId == null || state.rootNode == null) return;
+
+    state = state.copyWith(isLoading: true, error: null);
+
+    try {
+      diagnosis.confirm();
+      diagnosis.markRepairCompleted();
+
+      // Save the full tree (includes updated diagnosis node flags)
+      final nodes = <Map<String, dynamic>>[];
+      _collectNodes(state.rootNode!, nodes);
+      if (nodes.isNotEmpty) {
+        await _diagnosticRepository.saveNodes(
+          sessionId: state.sessionId!,
+          nodes: nodes,
+        );
+      }
+
+      // Mark session as completed with a timestamp (ISO8601 UTC string)
+      final completedAt = DateTime.now().toUtc().toIso8601String();
+      await _diagnosticRepository.updateSessionStatus(
+        sessionId: state.sessionId!,
+        status: 'completed',
+        completedAtString: completedAt,
+        finalDiagnosisId: diagnosis.id,
+      );
+
+      state = state.copyWith(
+        rootNode: state.rootNode,
+        isLoading: false,
+        hasUnsavedChanges: false,
+      );
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        error: 'Failed to close session: $e',
+      );
+    }
   }
 
   /// Handle follow-up question answers and generate hypotheses
@@ -760,6 +792,20 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
 
       // Store the follow-up answers
       final updatedState = state.copyWith(followUpAnswers: answers);
+
+      // Persist session to database now that follow-up questions are answered
+      if (updatedState.sessionId != null && updatedState.rootNode != null) {
+        unawaited(
+          _persistSessionToDB(
+            updatedState.sessionId!,
+            updatedState.rootNode!.id,
+            updatedState.vehicle!,
+            updatedState.dtcCodes,
+            updatedState.symptoms,
+            answers,
+          ),
+        );
+      }
 
       // Generate initial hypotheses with follow-up context
       final ctx = DiagnosticSessionContextBuilder(updatedState);
@@ -947,6 +993,7 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     Vehicle vehicle,
     List<String> dtcCodes,
     String symptoms,
+    Map<String, String>? followUpAnswers,
   ) async {
     try {
       // Get current user ID from auth provider
@@ -963,6 +1010,7 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         vehicle: vehicle,
         dtcCodes: dtcCodes,
         symptoms: symptoms,
+        followUpAnswers: followUpAnswers,
       );
 
       // Create root node
@@ -1002,7 +1050,7 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
           nodes: nodes,
         );
       }
-      
+
       // Mark as saved after successful save
       state = state.copyWith(hasUnsavedChanges: false);
     } catch (e) {
@@ -1026,7 +1074,7 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       'node_type': _getNodeType(node),
       'depth': _calculateNodeDepth(node),
       'node_data': <String, dynamic>{},
-      'created_at': node.createdAt.millisecondsSinceEpoch,
+      'created_at': node.createdAt.toUtc().toIso8601String(),
     };
 
     nodes.add(nodeData);

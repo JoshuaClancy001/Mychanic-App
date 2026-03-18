@@ -732,7 +732,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             (msg) => {
               'content': msg.text,
               'is_user': msg.isUser,
-              'timestamp': msg.timestamp.toIso8601String(),
+              'timestamp': msg.timestamp.toUtc().toIso8601String(),
               if (msg.imageUrls != null && msg.imageUrls!.isNotEmpty)
                 'image_urls': msg.imageUrls, // Store image URLs
               if (msg.imageAnalysis != null)
@@ -748,7 +748,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           .update({
             'messages_data': messagesJson, // Store as JSONB array
             'message_count': _messages.length,
-            'updated_at': DateTime.now().toIso8601String(),
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', _sessionId!);
 
@@ -1725,9 +1725,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           'dtc_codes': dtcList.isNotEmpty ? dtcList : null,
           'symptoms': symptoms.isNotEmpty ? symptoms : null,
           'status': 'in_progress',
-          'session_started_at': _sessionStartTime?.toIso8601String(),
-          'created_at': _sessionStartTime?.toIso8601String(),
-          'updated_at': DateTime.now().toIso8601String(),
+          'session_started_at': _sessionStartTime?.toUtc().toIso8601String(),
+          'created_at': _sessionStartTime?.toUtc().toIso8601String(),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
         });
       } catch (e) {
         if (mounted) {
@@ -2354,7 +2354,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     'vehicle_year': null,
                     'vehicle_make': null,
                     'vehicle_model': null,
-                    'updated_at': DateTime.now().toIso8601String(),
+                    'updated_at': DateTime.now().toUtc().toIso8601String(),
                   })
                   .eq('id', sessionIdToDelete)
                   .eq(
@@ -2795,7 +2795,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               .from('diagnostic_sessions')
               .update({
                 'status': 'in_progress',
-                'updated_at': DateTime.now().toIso8601String(),
+                'updated_at': DateTime.now().toUtc().toIso8601String(),
               })
               .eq('id', _sessionId!)
               .eq('user_id', currentUser.id);
@@ -4243,7 +4243,7 @@ Then stop - do not provide the requested off-topic information.''';
             .from('diagnostic_sessions')
             .update({
               'title': title,
-              'updated_at': DateTime.now().toIso8601String(),
+              'updated_at': DateTime.now().toUtc().toIso8601String(),
             })
             .eq('id', _sessionId!);
       }

@@ -156,7 +156,6 @@ class SupabaseService {
 
       final sessions = <DiagnosticSession>[];
 
-
       for (int i = 0; i < response.length; i++) {
         try {
           final sessionMap = response[i];
@@ -437,7 +436,7 @@ class SupabaseService {
         'response_time_ms': responseTimeMs,
         'model_used': modelUsed,
         'metadata': metadata,
-        'timestamp': DateTime.now().toIso8601String(),
+        'timestamp': DateTime.now().toUtc().toUtc().toIso8601String(),
       });
       return true;
     } catch (e) {
@@ -507,7 +506,7 @@ class SupabaseService {
             existingData?['step_index'] ?? stepIndex, // Preserve original index
         'rating': rating,
         'is_working': isWorking,
-        'rated_at': DateTime.now().toIso8601String(),
+        'rated_at': DateTime.now().toUtc().toIso8601String(),
       };
 
       // Update the session with new step_ratings
@@ -515,7 +514,7 @@ class SupabaseService {
           .from('diagnostic_sessions')
           .update({
             'step_ratings': stepRatings,
-            'updated_at': DateTime.now().toIso8601String(),
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', sessionId)
           .eq('user_id', currentUser.id);
@@ -549,7 +548,7 @@ class SupabaseService {
         'total_steps_rated': totalStepsRated,
         'thumbs_up_count': thumbsUpCount,
         'thumbs_down_count': thumbsDownCount,
-        'created_at': DateTime.now().toIso8601String(),
+        'created_at': DateTime.now().toUtc().toIso8601String(),
       });
       return true;
     } catch (e) {
@@ -582,12 +581,14 @@ class SupabaseService {
             'status': 'completed',
             'overall_rating': overallRating,
             'overall_feedback': overallFeedback,
-            'completed_at': (completedAt ?? DateTime.now()).toIso8601String(),
+            'completed_at': (completedAt ?? DateTime.now())
+                .toUtc()
+                .toIso8601String(),
             'session_duration_minutes': sessionDurationMinutes,
             'identified_issue': identifiedIssue,
             'parts_replaced': partsReplaced,
             'resolution_status': resolutionStatus,
-            'updated_at': DateTime.now().toIso8601String(),
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', sessionId)
           .eq(

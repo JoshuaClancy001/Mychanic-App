@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mychanic/models/decision_tree/diagnosis_node.dart';
 import 'package:mychanic/providers/diagnostic_session_provider.dart';
+import 'package:mychanic/utils/app_router.dart';
 import 'package:mychanic/utils/app_theme.dart';
 
 /// Screen displaying the final diagnosis with repair steps and costs
@@ -339,61 +341,100 @@ class DiagnosisResultScreen extends ConsumerWidget {
                 const SizedBox(height: 24),
 
                 // Action Button
-                ElevatedButton(
-                  onPressed: () {
-                    showDialog(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        title: const Text('Close Session'),
-                        content: const Text(
-                          'This will save this diagnostic summary to the record and mark the repair as attempted. '
-                          'This does not guarantee the issue is resolved.',
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context),
-                            child: const Text('Cancel'),
-                          ),
-                          ElevatedButton(
-                            onPressed: () {
-                              ref
+                Builder(
+                  builder: (context) {
+                    final sessionState = ref.watch(diagnosticSessionProvider);
+                    final isSaving = sessionState.isLoading;
+
+                    return ElevatedButton(
+                      onPressed: isSaving
+                          ? null
+                          : () async {
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (context) => AlertDialog(
+                                  title: const Text('Close Session'),
+                                  content: const Text(
+                                    'This will save this diagnostic summary to the record and mark the repair as attempted. '
+                                    'This does not guarantee the issue is resolved.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(context, false),
+                                      child: const Text('Cancel'),
+                                    ),
+                                    ElevatedButton(
+                                      onPressed: () =>
+                                          Navigator.pop(context, true),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: AppTheme.primaryColor,
+                                        foregroundColor: Colors.white,
+                                      ),
+                                      child: const Text('Save & Close'),
+                                    ),
+                                  ],
+                                ),
+                              );
+
+                              if (confirmed != true) return;
+
+                              await ref
                                   .read(diagnosticSessionProvider.notifier)
                                   .closeSession(node);
-                              Navigator.pop(context);
+
+                              if (!context.mounted) return;
+
+                              final error =
+                                  ref.read(diagnosticSessionProvider).error;
+                              if (error != null) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(error),
+                                    backgroundColor: AppTheme.errorRed,
+                                  ),
+                                );
+                                return;
+                              }
+
+                              context.go(AppRouter.sessions);
                             },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.primaryColor,
-                              foregroundColor: Colors.white,
-                            ),
-                            child: const Text('Close Session'),
-                          ),
-                        ],
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primaryColor,
+                        foregroundColor: Colors.white,
+                        disabledBackgroundColor:
+                            AppTheme.primaryColor.withValues(alpha: 0.6),
+                        padding: const EdgeInsets.symmetric(vertical: 18),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        elevation: 0,
                       ),
+                      child: isSaving
+                          ? const SizedBox(
+                              height: 22,
+                              width: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.save_outlined),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Save & Close Session',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
                     );
                   },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primaryColor,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.save_outlined),
-                      SizedBox(width: 8),
-                      Text(
-                        'Save & Close Session',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ],
             ),

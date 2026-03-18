@@ -169,9 +169,11 @@ class SessionHistoryState {
       } else {
         final aMap = a as Map<String, dynamic>;
         final aTimestamp = aMap['created_at'];
-        aTime = aTimestamp is int
-            ? DateTime.fromMillisecondsSinceEpoch(aTimestamp)
-            : DateTime.parse(aTimestamp as String);
+        aTime =
+            (aTimestamp is int
+                    ? DateTime.fromMillisecondsSinceEpoch(aTimestamp)
+                    : DateTime.parse(aTimestamp as String))
+                .toLocal();
       }
 
       if (b is DiagnosticSession) {
@@ -179,9 +181,11 @@ class SessionHistoryState {
       } else {
         final bMap = b as Map<String, dynamic>;
         final bTimestamp = bMap['created_at'];
-        bTime = bTimestamp is int
-            ? DateTime.fromMillisecondsSinceEpoch(bTimestamp)
-            : DateTime.parse(bTimestamp as String);
+        bTime =
+            (bTimestamp is int
+                    ? DateTime.fromMillisecondsSinceEpoch(bTimestamp)
+                    : DateTime.parse(bTimestamp as String))
+                .toLocal();
       }
 
       return bTime.compareTo(aTime); // Descending order
@@ -489,8 +493,9 @@ final filteredSessionsProvider = Provider<List<dynamic>>((ref) {
 final sessionStatisticsProvider = Provider<Map<String, dynamic>>((ref) {
   final state = ref.watch(sessionHistoryProvider);
   final sessions = state.sessions;
+  final interactiveSessions = state.interactiveSessions;
 
-  if (sessions.isEmpty) {
+  if (sessions.isEmpty && interactiveSessions.isEmpty) {
     return {
       'total': 0,
       'completed': 0,
@@ -537,7 +542,7 @@ final sessionStatisticsProvider = Provider<Map<String, dynamic>>((ref) {
       : 'None';
 
   return {
-    'total': sessions.length,
+    'total': sessions.length + interactiveSessions.length,
     'completed': completedSessions,
     'inProgress': inProgressSessions,
     'completion_rate': completionRate,

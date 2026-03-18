@@ -2,7 +2,6 @@ import 'package:mychanic/models/decision_tree/decision_node.dart';
 import 'package:mychanic/models/enums.dart';
 import 'package:mychanic/models/vehicle.dart';
 
-
 class RootNode extends DecisionNode {
   final Vehicle vehicleInfo;
   final List<String> dtcCodes;
@@ -16,10 +15,7 @@ class RootNode extends DecisionNode {
     required this.symptoms,
     required super.createdAt,
     required super.children,
-  }) : super(
-          parentId: null,
-          type: NodeType.root,
-        );
+  }) : super(parentId: null, type: NodeType.root);
 
   @override
   String getLabel() => "Root";
@@ -29,25 +25,24 @@ class RootNode extends DecisionNode {
 
   @override
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'sessionId': sessionId,
-        'parentId': parentId,
-        'type': type.toJsonString(),
-        'vehicleInfo': vehicleInfo.toJson(),
-        'dtcCodes': dtcCodes,
-        'symptoms': symptoms,
-        'children': children,
-        'createdAt': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'sessionId': sessionId,
+    'parentId': parentId,
+    'type': type.toJsonString(),
+    'vehicleInfo': vehicleInfo.toJson(),
+    'dtcCodes': dtcCodes,
+    'symptoms': symptoms,
+    'children': children,
+    'createdAt': createdAt.toIso8601String(),
+  };
 
   factory RootNode.fromJson(Map<String, dynamic> json) => RootNode(
-        id: json['id'],
-        sessionId: json['sessionId'],
-        vehicleInfo: Vehicle.fromJson(json['vehicleInfo']),
-        dtcCodes: List<String>.from(json['dtcCodes']),
-        symptoms: json['symptoms'],
-        createdAt: DateTime.parse(json['createdAt']),
-        children: List<DecisionNode>.from(json['children'] ?? []),
-      );
+    id: json['id'],
+    sessionId: json['sessionId'],
+    vehicleInfo: Vehicle.fromJson(json['vehicleInfo']),
+    dtcCodes: List<String>.from(json['dtcCodes']),
+    symptoms: json['symptoms'],
+    createdAt: DateTime.parse(json['createdAt']),
+    children: List<DecisionNode>.from(json['children'] ?? []),
+  );
 }
-

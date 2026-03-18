@@ -21,7 +21,7 @@ class DecisionTreeSerialization {
       'parent_id': node.parentId,
       'node_type': _getNodeType(node),
       'depth': _calculateDepth(node),
-      'created_at': dateTimeToMillis(node.createdAt),
+      'created_at': node.createdAt.toUtc().toIso8601String(),
       'node_data': <String, dynamic>{},
     };
   }

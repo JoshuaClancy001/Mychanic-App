@@ -24,7 +24,7 @@ class InteractiveDiagnosticRepository {
 
     try {
       final client = SupabaseService.client;
-      final now = DateTime.now().millisecondsSinceEpoch;
+      final now = DateTime.now().toUtc().toIso8601String();
 
       final sessionData = {
         'id': sessionId,
@@ -68,7 +68,7 @@ class InteractiveDiagnosticRepository {
 
     try {
       final client = SupabaseService.client;
-      final now = DateTime.now().millisecondsSinceEpoch;
+      final now = DateTime.now().toUtc().toIso8601String();
 
       final rootNodeData = {
         'id': nodeId,
@@ -114,7 +114,7 @@ class InteractiveDiagnosticRepository {
 
     try {
       final client = SupabaseService.client;
-      final now = DateTime.now().millisecondsSinceEpoch;
+      final now = DateTime.now().toUtc().toIso8601String();
 
       final data = {
         'id': nodeId,
@@ -151,7 +151,7 @@ class InteractiveDiagnosticRepository {
 
     try {
       final client = SupabaseService.client;
-      final now = DateTime.now().millisecondsSinceEpoch;
+      final now = DateTime.now().toUtc().toIso8601String();
 
       // Prepare nodes with timestamps
       final nodesToSave = nodes.map((node) {
@@ -251,19 +251,19 @@ class InteractiveDiagnosticRepository {
   Future<bool> updateSessionStatus({
     required String sessionId,
     required String status,
-    int? completedAt,
+    String? completedAtString,
     String? finalDiagnosisId,
   }) async {
     if (!SupabaseService.isAvailable) return false;
 
     try {
       final client = SupabaseService.client;
-      final now = DateTime.now().millisecondsSinceEpoch;
+      final now = DateTime.now().toUtc().toIso8601String();
 
       final updates = {
         'status': status,
         'updated_at': now,
-        if (status == 'completed') 'completed_at': completedAt ?? now,
+        if (status == 'completed') 'completed_at': completedAtString ?? now,
         if (finalDiagnosisId != null) 'final_diagnosis_id': finalDiagnosisId,
       };
 
@@ -298,7 +298,7 @@ class InteractiveDiagnosticRepository {
 
     try {
       final client = SupabaseService.client;
-      final now = DateTime.now().millisecondsSinceEpoch;
+      final now = DateTime.now().toUtc().toIso8601String();
 
       final cacheData = {
         'session_id': sessionId,

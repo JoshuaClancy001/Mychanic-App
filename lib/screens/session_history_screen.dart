@@ -1070,9 +1070,11 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
   ) {
     // Parse created_at - handle both int (milliseconds) and string formats
     final createdAtRaw = session['created_at'];
-    final createdAt = createdAtRaw is int
-        ? DateTime.fromMillisecondsSinceEpoch(createdAtRaw)
-        : DateTime.parse(createdAtRaw as String);
+    final createdAt =
+        (createdAtRaw is int
+                ? DateTime.fromMillisecondsSinceEpoch(createdAtRaw)
+                : DateTime.parse(createdAtRaw as String)            )            .toLocal();
+            
 
     final vehicle = session['vehicle'] as Map<String, dynamic>?;
     final status = session['status'] as String?;

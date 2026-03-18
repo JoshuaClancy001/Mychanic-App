@@ -253,7 +253,7 @@ class ActiveStepsNotifier extends StateNotifier<DiagnosticStepSelections> {
               'step_title': step.stepTitle,
               'status': step.status.displayName,
               'duration': step.formattedDuration,
-              'selected_at': step.selectedAt?.toIso8601String(),
+              'selected_at': step.selectedAt?.toUtc().toIso8601String(),
               'notes': step.notes,
             },
           )
@@ -276,7 +276,7 @@ class ActiveStepsNotifier extends StateNotifier<DiagnosticStepSelections> {
           : 0,
       'has_active_work': state.hasActiveSteps,
       'session_id': state.sessionId,
-      'last_updated': state.lastUpdated?.toIso8601String(),
+      'last_updated': state.lastUpdated?.toUtc().toIso8601String(),
     };
   }
 
