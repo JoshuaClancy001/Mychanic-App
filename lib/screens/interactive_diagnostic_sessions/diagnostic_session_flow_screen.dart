@@ -49,7 +49,16 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
           context: context,
           barrierDismissible: false,
           builder: (context) => AlertDialog(
-            title: const Text('Unsaved Changes'),
+            title: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Unsaved Changes'),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context, null),
+                ),
+              ],
+            ),
             content: const Text(
               'This session has unsaved changes. Would you like to save before leaving?',
             ),
@@ -73,7 +82,9 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
 
         if (shouldSave) {
           try {
-            await ref.read(diagnosticSessionProvider.notifier).saveSessionToDB();
+            await ref
+                .read(diagnosticSessionProvider.notifier)
+                .saveSessionToDB();
             // Use context.go instead of Navigator.pop since canPop is false
             if (context.mounted) context.go(AppRouter.home);
           } catch (e) {
@@ -204,11 +215,7 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
                     value: 'save',
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.save,
-                          size: 28,
-                          color: Color(0xFFFFC107),
-                        ),
+                        Icon(Icons.save, size: 28, color: Color(0xFFFFC107)),
                         SizedBox(width: 16),
                         Text('Save & Exit'),
                       ],
@@ -764,9 +771,9 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to save: $e')));
       }
     }
   }
@@ -815,9 +822,9 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
           }
         } catch (e) {
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Failed to save: $e')),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text('Failed to save: $e')));
           }
         }
       } else if (shouldSave == false) {

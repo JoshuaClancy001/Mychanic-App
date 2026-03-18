@@ -379,16 +379,18 @@ class DiagnosisResultScreen extends ConsumerWidget {
 
                               if (confirmed != true) return;
 
-                              await ref
-                                  .read(diagnosticSessionProvider.notifier)
-                                  .closeSession(node);
+                              // Capture everything before the await — the
+                              // parent swaps out this widget when isLoading
+                              // becomes true, disposing it and invalidating
+                              // both `context` and `ref`.
+                              final notifier = ref.read(diagnosticSessionProvider.notifier);
+                              final router = GoRouter.of(context);
+                              final messenger = ScaffoldMessenger.of(context);
 
-                              if (!context.mounted) return;
+                              final error = await notifier.closeSession(node);
 
-                              final error =
-                                  ref.read(diagnosticSessionProvider).error;
                               if (error != null) {
-                                ScaffoldMessenger.of(context).showSnackBar(
+                                messenger.showSnackBar(
                                   SnackBar(
                                     content: Text(error),
                                     backgroundColor: AppTheme.errorRed,
@@ -397,7 +399,7 @@ class DiagnosisResultScreen extends ConsumerWidget {
                                 return;
                               }
 
-                              context.go(AppRouter.sessions);
+                              router.go(AppRouter.sessions);
                             },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.primaryColor,

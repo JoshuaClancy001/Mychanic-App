@@ -130,11 +130,6 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const SessionHistoryScreen(),
           ),
           GoRoute(
-            path: '/new-session',
-            name: 'new-session',
-            builder: (context, state) => const StartDiagnosticSessionScreen(),
-          ),
-          GoRoute(
             path: '/settings',
             name: 'settings',
             builder: (context, state) => const SettingsScreen(),
@@ -143,6 +138,11 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       ),
 
       // Other protected routes (without bottom nav)
+      GoRoute(
+        path: '/new-session',
+        name: 'new-session',
+        builder: (context, state) => const StartDiagnosticSessionScreen(),
+      ),
       GoRoute(
         path: '/vin-entry',
         name: 'vin-entry',

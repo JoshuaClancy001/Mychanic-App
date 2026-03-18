@@ -1107,8 +1107,8 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     state = state.copyWith(rootNode: state.rootNode);
   }
 
-  Future<void> closeSession(DiagnosisNode diagnosis) async {
-    if (state.sessionId == null || state.rootNode == null) return;
+  Future<String?> closeSession(DiagnosisNode diagnosis) async {
+    if (state.sessionId == null || state.rootNode == null) return null;
 
     state = state.copyWith(isLoading: true, error: null);
 
@@ -1140,11 +1140,13 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         isLoading: false,
         hasUnsavedChanges: false,
       );
+      return null;
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
         error: 'Failed to close session: $e',
       );
+      return 'Failed to close session: $e';
     }
   }
 
