@@ -52,7 +52,8 @@ class DiagnosticSessionContextBuilder {
       symptoms: state.symptoms,
       additionalContext:
           state.followUpAnswers.isNotEmpty ? state.followUpAnswers : null,
-      model: 'gpt-4',
+      model: 'gpt-4o-mini',
+      maxTokens: 600,
     );
     _logRequest('InitialHypothesesRequest', {
       'vehicle': '${state.vehicle!.year} ${state.vehicle!.make} ${state.vehicle!.model}',
@@ -70,7 +71,8 @@ class DiagnosticSessionContextBuilder {
       vehicle: state.vehicle!,
       dtcCodes: state.dtcCodes,
       symptoms: state.symptoms,
-      model: 'gpt-4',
+      model: 'gpt-4o-mini',
+      maxTokens: 400,
     );
     _logRequest('FollowUpQuestionsRequest', {
       'vehicle': '${state.vehicle!.year} ${state.vehicle!.make} ${state.vehicle!.model}',
@@ -88,9 +90,10 @@ class DiagnosticSessionContextBuilder {
       symptoms: state.symptoms,
       followUpAnswers:
           state.followUpAnswers.isNotEmpty ? state.followUpAnswers : null,
-      model: 'gpt-4',
+      model: 'gpt-4o-mini',
+      maxTokens: 600,
     );
-    
+
     _logRequest('GenerateHypothesisRequest', {
       'vehicle': '${state.vehicle!.year} ${state.vehicle!.make} ${state.vehicle!.model}',
       'dtcCodes': state.dtcCodes,
@@ -119,7 +122,8 @@ class DiagnosticSessionContextBuilder {
       additionalContext:
           state.followUpAnswers.isNotEmpty ? state.followUpAnswers : null,
       priorTestsWithResults: priorTestsMap,
-      model: 'gpt-4',
+      model: 'gpt-4o-mini',
+      maxTokens: 500,
     );
     _logRequest('GenerateTestRequest', {
       'vehicle': '${state.vehicle!.year} ${state.vehicle!.make} ${state.vehicle!.model}',
@@ -159,7 +163,7 @@ class DiagnosticSessionContextBuilder {
       vehicle: state.vehicle,
       dtcCodes: state.dtcCodes,
       testHistorySummary: testHistorySummary,
-      model: 'gpt-4',
+      model: 'gpt-4o-mini',
       temperature: 0.5,
     );
     
@@ -209,7 +213,8 @@ class DiagnosticSessionContextBuilder {
       hypothesisName: _currentHypothesisName(),
       priorTestsWithResults: priorTestsMap,
       userContext: userContext,
-      model: 'gpt-4',
+      model: 'gpt-4o-mini',
+      maxTokens: 500,
     );
     
     _logRequest('GeneratePivotTestRequest', {
@@ -244,9 +249,10 @@ class DiagnosticSessionContextBuilder {
           .map((f) => f.finding)
           .toList(), // Reuse for "what was found"
       additionalContext: additionalContext,
-      model: 'gpt-4',
+      model: 'gpt-4o-mini',
+      maxTokens: 600,
     );
-    
+
     _logRequest('GeneratePivotHypothesisRequest', {
       'failedHypothesis': _currentHypothesisName(),
       'vehicle': '${state.vehicle!.year} ${state.vehicle!.make} ${state.vehicle!.model}',
@@ -280,7 +286,7 @@ class DiagnosticSessionContextBuilder {
       currentConfidence: _currentConfidence(),
       testsPerformed: testsPerformed,
       testResults: testResults,
-      model: 'gpt-4',
+      model: 'gpt-4o-mini',
       temperature: 0.3,
     );
     
@@ -305,7 +311,7 @@ class DiagnosticSessionContextBuilder {
       dtcCodes: state.dtcCodes,
       symptoms: '', // Minimal — builder explicitly doesn't send symptoms
       followUpAnswers: const {},
-      model: 'gpt-4',
+      model: 'gpt-4o-mini',
     );
     
     _logRequest('TSBRequest (MINIMAL CONTEXT)', {
@@ -323,8 +329,9 @@ class DiagnosticSessionContextBuilder {
   /// Sends question + current step context. Optionally includes test summary
   /// if question appears to reference history.
   AIGeneralQuestionRequest buildAIGeneralQuestionRequest(
-    String userQuestion,
-  ) {
+    String userQuestion, {
+    List<Map<String, String>> conversationHistory = const [],
+  }) {
     final hypothesis = _currentHypothesisName();
     final testCount = _getTestInstructionsOnly().length;
 
@@ -343,7 +350,8 @@ class DiagnosticSessionContextBuilder {
     final request = AIGeneralQuestionRequest(
       userQuestion: userQuestion,
       diagnosticContext: diagnosticContext,
-      model: 'gpt-4',
+      conversationHistory: conversationHistory,
+      model: 'gpt-4o-mini',
     );
     
     _logRequest('AIGeneralQuestionRequest', {

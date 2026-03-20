@@ -30,54 +30,22 @@ class InitialHypothesesRequest extends AIRequest {
 
   @override
   String get systemPrompt =>
-      'You are an expert automotive diagnostic AI. Your task is to generate a prioritized list '
-      'of hypotheses (possible causes) for vehicle diagnostic issues. Each hypothesis should be '
-      'based on the symptoms, DTC codes, and vehicle information provided. '
-      'Consider the most likely causes first, based on common failure patterns for this vehicle make/model. '
-      'Provide realistic difficulty levels and time estimates. Be thorough but practical.';
+      'You are an expert automotive diagnostic AI. '
+      'Generate exactly 3 prioritized hypotheses based on the symptoms, DTC codes, and vehicle provided. '
+      'Be concise.';
 
   @override
   String get userPrompt {
     final buffer = StringBuffer();
-    buffer.writeln('Generate diagnostic hypotheses for this vehicle:');
-    buffer.writeln('');
     buffer.writeln('Vehicle: ${vehicle.year} ${vehicle.make} ${vehicle.model}');
-    if (vehicle.engine != null) {
-      buffer.writeln('Engine: ${vehicle.engine}');
-    }
-    buffer.writeln('DTC Codes: ${dtcCodes.join(", ")}');
+    if (vehicle.engine != null) buffer.writeln('Engine: ${vehicle.engine}');
+    buffer.writeln('DTC Codes: ${dtcCodes.isEmpty ? "None" : dtcCodes.join(", ")}');
     buffer.writeln('Symptoms: $symptoms');
 
     if (additionalContext != null && additionalContext!.isNotEmpty) {
-      buffer.writeln('');
-      buffer.writeln('Additional Context:');
-      additionalContext!.forEach((question, answer) {
-        buffer.writeln('- $question: $answer');
-      });
+      buffer.writeln('Additional context:');
+      additionalContext!.forEach((q, a) => buffer.writeln('- $q: $a'));
     }
-
-    buffer.writeln('');
-    buffer.writeln(
-      'Return a JSON array of hypotheses with this structure for each:',
-    );
-    buffer.writeln('{');
-    buffer.writeln('  "id": "string - unique identifier",');
-    buffer.writeln(
-      '  "name": "string - hypothesis name (e.g., \'Faulty O2 Sensor\')",',
-    );
-    buffer.writeln(
-      '  "confidence": "number - 0-100, likelihood of this being the cause",',
-    );
-    buffer.writeln(
-      '  "reasoning": "string - explanation of why this is likely",',
-    );
-    buffer.writeln(
-      '  "estimatedTimeMinutes": "number - estimated time to diagnose and fix",',
-    );
-    buffer.writeln(
-      '  "difficulty": "string - one of: easy, moderate, complex"',
-    );
-    buffer.writeln('}');
 
     return buffer.toString();
   }

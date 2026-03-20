@@ -57,12 +57,12 @@ class GenerateHypothesisRequest extends AIRequest {
 
     buffer.writeln('');
     buffer.writeln(
-      'Generate 3-5 diagnostic hypotheses ranked by likelihood. '
+      'Generate exactly 3 diagnostic hypotheses ranked by likelihood. '
       'Return as a JSON array with this structure:\n'
       '[\n'
       '  {\n'
       '    "name": "Hypothesis name",\n'
-      '    "description": "Brief description of what could be wrong and why these codes/symptoms point to it"\n'
+      '    "description": "Brief description of what could be wrong and why these codes/symptoms point to it. Maximum 100 characters."'
       '  }\n'
       ']',
     );

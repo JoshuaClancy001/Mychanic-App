@@ -43,7 +43,9 @@ class InteractiveDiagnosticRepository {
         'updated_at': now,
       };
 
-      await client.from('interactive_diagnostic_sessions').insert(sessionData);
+      await client
+          .from('interactive_diagnostic_sessions')
+          .upsert(sessionData, onConflict: 'id');
 
       if (kDebugMode) {
         print('[InteractiveDiagnosticRepository] Session created: $sessionId');
@@ -80,7 +82,9 @@ class InteractiveDiagnosticRepository {
         'created_at': now,
       };
 
-      await client.from('decision_tree_nodes').insert(rootNodeData);
+      await client
+          .from('decision_tree_nodes')
+          .upsert(rootNodeData, onConflict: 'id');
 
       // Update session with root node ID
       await client

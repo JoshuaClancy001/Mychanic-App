@@ -51,7 +51,7 @@ class GeneratePivotHypothesisRequest extends AIRequest {
   String get userPrompt {
     final buffer = StringBuffer();
     buffer.writeln(
-      'Generate alternative diagnostic hypotheses for this vehicle:',
+      'Generate exactly 3 alternative diagnostic hypotheses for this vehicle:',
     );
     buffer.writeln('');
     buffer.writeln('Vehicle: ${vehicle.year} ${vehicle.make} ${vehicle.model}');
@@ -75,7 +75,7 @@ class GeneratePivotHypothesisRequest extends AIRequest {
 
     buffer.writeln('');
     buffer.writeln(
-      'Based on this information, what are the next most likely hypotheses to investigate?',
+      'Based on this information, return exactly 3 alternative hypotheses to investigate next.',
     );
 
     return buffer.toString();

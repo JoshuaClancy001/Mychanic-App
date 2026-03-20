@@ -26,10 +26,14 @@ class FollowUpQuestionsRequest extends AIRequest {
 
   @override
   String get systemPrompt =>
-      'You are an expert automotive diagnostic AI. Your task is to generate targeted follow-up questions '
-      'to gather additional diagnostic context from the mechanic. These questions should help narrow down '
-      'the possible causes and guide the diagnostic process. Ask for observations, timing, conditions, '
-      'and any other relevant information that could affect diagnosis.';
+      'You are an expert automotive diagnostic AI assisting a professional mechanic. '
+      'Your task is to generate targeted follow-up questions that a mechanic can answer '
+      'by inspecting the vehicle in the shop right now — things they can observe, measure, '
+      'or test with standard tools. '
+      'NEVER ask about driving history, owner behaviour, when the problem started, '
+      'warranty status, or anything the mechanic would have to ask the customer to find out. '
+      'Focus on observable vehicle state: scan data, live readings, visual inspections, '
+      'fluid conditions, component behaviour under test, and recent shop findings.';
 
   @override
   String get userPrompt {
@@ -46,12 +50,14 @@ class FollowUpQuestionsRequest extends AIRequest {
     buffer.writeln('Symptoms: $symptoms');
     buffer.writeln('');
     buffer.writeln(
-      'Generate 3 targeted questions to gather additional diagnostic context. '
+      'Generate 3 questions the mechanic can answer right now by inspecting or '
+      'testing the vehicle — no customer knowledge required. '
+      'Each question must have 3–5 short, specific answer options. '
       'Return the response as a JSON array with this structure:',
     );
     buffer.writeln('[');
     buffer.writeln('  {');
-    buffer.writeln('    "question": "string - the question to ask",');
+    buffer.writeln('    "question": "string - the question to ask the mechanic",');
     buffer.writeln('    "options": ["option1", "option2", "option3", ...],');
     buffer.writeln(
       '    "answerKey": "string - snake_case key for storing the answer"',

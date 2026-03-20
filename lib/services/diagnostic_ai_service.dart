@@ -76,11 +76,4 @@ abstract class DiagnosticAIService {
     required String parentId,
   });
 
-  // TODO: Migrate to generateAIGeneralQuestionAnswer()
-  @Deprecated('Use generateAIGeneralQuestionAnswer() instead')
-  Future<String> getGeneralResponse({
-    required String sessionId,
-    required String userQuestion,
-    required String context,
-  });
 }

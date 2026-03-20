@@ -65,22 +65,6 @@ class MockDiagnosticAIService implements DiagnosticAIService {
   }
 
   @override
-  Future<String> getGeneralResponse({
-    required String sessionId,
-    required String userQuestion,
-    required String context,
-  }) async {
-    // Delegate to new method and extract answer
-    final request = AIGeneralQuestionRequest(
-      userQuestion: userQuestion,
-      diagnosticContext: context,
-      model: 'gpt-4',
-    );
-    final response = await generateAIGeneralQuestionAnswerFromRequest(request);
-    return response.answer;
-  }
-
-  @override
   Future<FollowUpQuestionsResponse> generateFollowUpQuestionsFromRequest(
     FollowUpQuestionsRequest request,
   ) async {

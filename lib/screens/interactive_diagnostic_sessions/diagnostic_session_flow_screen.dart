@@ -243,9 +243,147 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
           ],
         ),
         body: sessionState.isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : _buildCurrentNodeContent(context, ref, sessionState),
+            ? _buildLoadingView(sessionState)
+            : sessionState.error != null
+                ? _buildErrorView(context, ref, sessionState.error!)
+                : _buildCurrentNodeContent(context, ref, sessionState),
         bottomNavigationBar: _buildBottomInfo(context, sessionState),
+      ),
+    );
+  }
+
+  Widget _buildLoadingView(DiagnosticSessionState sessionState) {
+    final isGeneratingHypotheses =
+        sessionState.currentNode is InitialQuestionsNode;
+
+    final String title;
+    final String subtitle;
+    final IconData icon;
+
+    if (isGeneratingHypotheses) {
+      title = 'Generating Hypotheses';
+      subtitle =
+          'Analyzing your vehicle data and diagnostic answers to identify the most likely causes...';
+      icon = Icons.search;
+    } else {
+      title = 'Processing';
+      subtitle = 'Preparing the next step in your diagnostic session...';
+      icon = Icons.auto_awesome;
+    }
+
+    final vehicle = sessionState.vehicle;
+    final vehicleLabel = vehicle != null
+        ? '${vehicle.year} ${vehicle.make} ${vehicle.model}'
+        : null;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: AppTheme.mychanicBlue.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 36, color: AppTheme.mychanicBlue),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.charcoal,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppTheme.mediumGray,
+                height: 1.5,
+              ),
+            ),
+            if (vehicleLabel != null) ...[
+              const SizedBox(height: 16),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppTheme.backgroundGray,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppTheme.lightGray),
+                ),
+                child: Text(
+                  vehicleLabel,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppTheme.mediumGray,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 32),
+            const SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildErrorView(BuildContext context, WidgetRef ref, String error) {
+    final sessionState = ref.read(diagnosticSessionProvider);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.error_outline, size: 56, color: AppTheme.errorRed),
+            const SizedBox(height: 16),
+            const Text(
+              'Something went wrong',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              error,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppTheme.mediumGray, fontSize: 14),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton(
+              onPressed: () => ref
+                  .read(diagnosticSessionProvider.notifier)
+                  .submitFollowUpAnswers(answers: sessionState.followUpAnswers),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.mychanicBlue,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(200, 48),
+              ),
+              child: const Text('Try Again'),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: () => context.go(AppRouter.home),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(200, 48),
+              ),
+              child: const Text('Exit Session'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -473,136 +611,19 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
   }
 
   void _showGeneralQuestionSheet(BuildContext context, WidgetRef ref) {
-    final controller = TextEditingController();
-    bool isLoading = false;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (sheetContext, setSheetState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
-                top: 20,
-                bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.auto_awesome, color: Color(0xFFDB2777)),
-                      const SizedBox(width: 10),
-                      const Expanded(
-                        child: Text(
-                          'Ask a General Question',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.pop(sheetContext),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Ask anything about the diagnostic — this won\'t change where you are in the session.',
-                    style: TextStyle(fontSize: 13, color: AppTheme.mediumGray),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: controller,
-                    autofocus: true,
-                    enabled: !isLoading,
-                    decoration: const InputDecoration(
-                      hintText: 'e.g. What does this symptom usually mean?',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.chat_bubble_outline),
-                    ),
-                    maxLines: 3,
-                    textCapitalization: TextCapitalization.sentences,
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: isLoading
-                          ? null
-                          : () async {
-                              final text = controller.text.trim();
-                              if (text.isEmpty) return;
-                              setSheetState(() => isLoading = true);
-                              try {
-                                final response = await ref
-                                    .read(diagnosticSessionProvider.notifier)
-                                    .getAIResponse(text);
-                                if (sheetContext.mounted) {
-                                  Navigator.pop(sheetContext);
-                                  _showAIResponseModal(context, response);
-                                }
-                              } catch (e) {
-                                if (sheetContext.mounted) {
-                                  setSheetState(() => isLoading = false);
-                                  ScaffoldMessenger.of(
-                                    sheetContext,
-                                  ).showSnackBar(
-                                    SnackBar(
-                                      content: Text('Error: $e'),
-                                      backgroundColor: AppTheme.errorRed,
-                                    ),
-                                  );
-                                }
-                              }
-                            },
-                      icon: isLoading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  Colors.white,
-                                ),
-                              ),
-                            )
-                          : const Icon(Icons.send),
-                      label: Text(
-                        isLoading ? 'Getting Response...' : 'Submit Question',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFDB2777),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      builder: (sheetContext) => _ChatSheet(ref: ref),
     );
   }
 
   void _showTSBLinksSheet(BuildContext context, WidgetRef ref) {
-    final sessionState = ref.read(diagnosticSessionProvider);
-    final tsbResponse = sessionState.tsbResponse;
-    final tsbLinks = tsbResponse?.tsbs ?? [];
+    // Trigger fetch — no-op if already cached
+    ref.read(diagnosticSessionProvider.notifier).fetchTSBsIfNeeded();
 
     showModalBottomSheet(
       context: context,
@@ -611,6 +632,12 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (sheetContext) {
+        return Consumer(
+          builder: (context, ref, _) {
+            final sessionState = ref.watch(diagnosticSessionProvider);
+            final tsbLinks = sessionState.tsbResponse?.tsbs ?? [];
+            final isLoading = sessionState.isFetchingTSBs;
+
         return Padding(
           padding: const EdgeInsets.only(
             left: 20,
@@ -647,6 +674,12 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
                 style: TextStyle(fontSize: 13, color: AppTheme.mediumGray),
               ),
               const SizedBox(height: 16),
+              if (isLoading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 32),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else
               Flexible(
                 child: ListView.separated(
                   shrinkWrap: true,
@@ -723,38 +756,9 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
             ],
           ),
         );
+          },
+        );
       },
-    );
-  }
-
-  void _showAIResponseModal(BuildContext context, String response) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.auto_awesome, color: Color(0xFFDB2777)),
-            SizedBox(width: 10),
-            Text('AI Response'),
-          ],
-        ),
-        content: SingleChildScrollView(
-          child: Text(
-            response,
-            style: const TextStyle(fontSize: 15, height: 1.5),
-          ),
-        ),
-        actions: [
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFDB2777),
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('Got it'),
-          ),
-        ],
-      ),
     );
   }
 
@@ -835,5 +839,248 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
         }
       }
     }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Chat sheet widget
+// ---------------------------------------------------------------------------
+
+typedef _ChatMessage = ({String role, String text});
+
+class _ChatSheet extends StatefulWidget {
+  final WidgetRef ref;
+  const _ChatSheet({required this.ref});
+
+  @override
+  State<_ChatSheet> createState() => _ChatSheetState();
+}
+
+class _ChatSheetState extends State<_ChatSheet> {
+  final _controller = TextEditingController();
+  final _scrollController = ScrollController();
+  final List<_ChatMessage> _messages = [];
+  bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, String>> get _history => _messages
+      .map((m) => {'role': m.role, 'content': m.text})
+      .toList();
+
+  Future<void> _send() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty || _isLoading) return;
+
+    setState(() {
+      _messages.add((role: 'user', text: text));
+      _isLoading = true;
+    });
+    _controller.clear();
+    _scrollToBottom();
+
+    try {
+      // Pass all prior turns as history (exclude the one we just added)
+      final history = _history.sublist(0, _history.length - 1);
+      final answer = await widget.ref
+          .read(diagnosticSessionProvider.notifier)
+          .getAIResponse(text, conversationHistory: history);
+      if (mounted) {
+        setState(() {
+          _messages.add((role: 'assistant', text: answer));
+          _isLoading = false;
+        });
+        _scrollToBottom();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _messages.add((role: 'assistant', text: 'Error: $e'));
+          _isLoading = false;
+        });
+        _scrollToBottom();
+      }
+    }
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.6,
+      minChildSize: 0.4,
+      maxChildSize: 0.92,
+      expand: false,
+      builder: (_, scrollController) {
+        return Column(
+          children: [
+            // Handle + header
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
+              child: Row(
+                children: [
+                  const Icon(Icons.auto_awesome, color: Color(0xFFDB2777)),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'Ask Mychanic',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            // Message list
+            Expanded(
+              child: _messages.isEmpty
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text(
+                          'Ask about the current diagnostic step you are on \n\n This won\'t change where you are in the session \n\n Closing this chat will reset the conversation history.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppTheme.mediumGray,
+                          ),
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                      itemCount: _messages.length,
+                      itemBuilder: (_, i) => _ChatBubble(message: _messages[i]),
+                    ),
+            ),
+            if (_isLoading)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    SizedBox(width: 8),
+                    Text(
+                      'Thinking…',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.mediumGray,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            // Input row
+            Padding(
+              padding: EdgeInsets.only(
+                left: 12,
+                right: 12,
+                top: 8,
+                bottom: MediaQuery.of(context).viewInsets.bottom + 12,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _controller,
+                      autofocus: true,
+                      enabled: !_isLoading,
+                      decoration: const InputDecoration(
+                        hintText: 'Ask a question…',
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                      ),
+                      textCapitalization: TextCapitalization.sentences,
+                      maxLines: 3,
+                      minLines: 1,
+                      onSubmitted: (_) => _send(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    onPressed: _isLoading ? null : _send,
+                    icon: const Icon(Icons.send),
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xFFDB2777),
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ChatBubble extends StatelessWidget {
+  final _ChatMessage message;
+  const _ChatBubble({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final isUser = message.role == 'user';
+    return Align(
+      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.78,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: isUser
+              ? const Color(0xFFDB2777)
+              : AppTheme.backgroundGray,
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(16),
+            topRight: const Radius.circular(16),
+            bottomLeft: Radius.circular(isUser ? 16 : 4),
+            bottomRight: Radius.circular(isUser ? 4 : 16),
+          ),
+        ),
+        child: Text(
+          message.text,
+          style: TextStyle(
+            fontSize: 14,
+            height: 1.4,
+            color: isUser ? Colors.white : AppTheme.charcoal,
+          ),
+        ),
+      ),
+    );
   }
 }

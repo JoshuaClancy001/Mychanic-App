@@ -30,8 +30,7 @@ class _StartDiagnosticSessionScreenState
   @override
   void initState() {
     super.initState();
-    // Set to mock mode
-    DiagnosticAIProvider.setMode(DiagnosticAIMode.mock);
+    DiagnosticAIProvider.setMode(DiagnosticAIMode.real);
 
     // Pre-fill with example data for testing
     _yearController.text = '2015';

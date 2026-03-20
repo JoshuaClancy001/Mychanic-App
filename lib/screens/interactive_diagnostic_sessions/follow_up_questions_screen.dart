@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mychanic/models/decision_tree/initial_questions_node.dart';
 import 'package:mychanic/providers/diagnostic_session_provider.dart';
 import 'package:mychanic/services/diagnostic_ai_provider.dart';
-import 'package:mychanic/models/requests/follow_up_questions_request.dart';
 import 'package:mychanic/models/responses/follow_up_questions_response.dart';
 import 'package:mychanic/utils/app_theme.dart';
+import 'package:mychanic/utils/diagnostic_session_context_builder.dart';
 
 /// Screen for collecting follow-up information before generating hypotheses
 class FollowUpQuestionsScreen extends ConsumerStatefulWidget {
@@ -33,14 +33,10 @@ class _FollowUpQuestionsScreenState
     final sessionState = ref.read(diagnosticSessionProvider);
     final aiService = DiagnosticAIProvider.getService();
 
-    _questionsFuture = aiService.generateFollowUpQuestionsFromRequest(
-      FollowUpQuestionsRequest(
-        vehicle: sessionState.vehicle!,
-        symptoms: sessionState.symptoms,
-        dtcCodes: sessionState.dtcCodes,
-        model: 'gpt-4',
-      ),
-    );
+    final request = DiagnosticSessionContextBuilder(sessionState)
+        .buildFollowUpQuestionsRequest();
+    _questionsFuture =
+        aiService.generateFollowUpQuestionsFromRequest(request);
   }
 
   void _submitAnswers(List<FollowUpQuestion> questions) {
@@ -103,8 +99,82 @@ class _FollowUpQuestionsScreenState
       future: _questionsFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+          final sessionState = ref.read(diagnosticSessionProvider);
+          final vehicle = sessionState.vehicle;
+          final vehicleLabel = vehicle != null
+              ? '${vehicle.year} ${vehicle.make} ${vehicle.model}'
+              : null;
+          return Scaffold(
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        color: AppTheme.mychanicBlue.withOpacity(0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.quiz,
+                        size: 36,
+                        color: AppTheme.mychanicBlue,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    const Text(
+                      'Preparing Questions',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.charcoal,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Generating targeted diagnostic questions based on your vehicle and reported symptoms...',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: AppTheme.mediumGray,
+                        height: 1.5,
+                      ),
+                    ),
+                    if (vehicleLabel != null) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.backgroundGray,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: AppTheme.lightGray),
+                        ),
+                        child: Text(
+                          vehicleLabel,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppTheme.mediumGray,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 32),
+                    const SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(strokeWidth: 2.5),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           );
         }
 

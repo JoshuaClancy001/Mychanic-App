@@ -39,6 +39,9 @@ class DiagnosticSessionState {
   /// Cached TSB response for this session
   final TSBResponse? tsbResponse;
 
+  /// Whether a TSB fetch is currently in flight
+  final bool isFetchingTSBs;
+
   /// Pending test result analysis — presented on TestAnalysisResultScreen
   final TestResultNode? pendingTestResultNode;
   final TestAnalysisResponse? pendingAnalysis;
@@ -64,6 +67,7 @@ class DiagnosticSessionState {
     this.followUpAnswers = const {},
     this.navigationHistory = const [],
     this.tsbResponse,
+    this.isFetchingTSBs = false,
     this.pendingTestResultNode,
     this.pendingAnalysis,
     this.pendingDiagnosisConfirmation = false,
@@ -83,6 +87,7 @@ class DiagnosticSessionState {
     Map<String, String>? followUpAnswers,
     List<DecisionNode>? navigationHistory,
     TSBResponse? tsbResponse,
+    bool? isFetchingTSBs,
     TestResultNode? pendingTestResultNode,
     TestAnalysisResponse? pendingAnalysis,
     bool? pendingDiagnosisConfirmation,
@@ -102,6 +107,7 @@ class DiagnosticSessionState {
       followUpAnswers: followUpAnswers ?? this.followUpAnswers,
       navigationHistory: navigationHistory ?? this.navigationHistory,
       tsbResponse: tsbResponse ?? this.tsbResponse,
+      isFetchingTSBs: isFetchingTSBs ?? this.isFetchingTSBs,
       pendingTestResultNode: clearPendingAnalysis
           ? null
           : (pendingTestResultNode ?? this.pendingTestResultNode),
@@ -131,12 +137,16 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
   final _vehicleRepository = VehicleRepository();
   final _diagnosticRepository = InteractiveDiagnosticRepository();
 
+  /// Guards against persisting the session to DB more than once
+  bool _sessionPersistedToDB = false;
+
   /// Start a new diagnostic session
   Future<void> startNewSession({
     required Vehicle vehicle,
     required List<String> dtcCodes,
     required String symptoms,
   }) async {
+    _sessionPersistedToDB = false;
     state = state.copyWith(
       isLoading: true,
       error: null,
@@ -1038,18 +1048,19 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
   }
 
   /// Get AI response to a user question without creating tree nodes
-  Future<String> getAIResponse(String userQuestion) async {
+  Future<String> getAIResponse(
+    String userQuestion, {
+    List<Map<String, String>> conversationHistory = const [],
+  }) async {
     try {
       final aiService = DiagnosticAIProvider.getService();
       final ctx = DiagnosticSessionContextBuilder(state);
-      final response = await aiService.getGeneralResponse(
-        sessionId: state.sessionId!,
-        userQuestion: userQuestion,
-        context: ctx
-            .buildAIGeneralQuestionRequest(userQuestion)
-            .diagnosticContext,
+      final request = ctx.buildAIGeneralQuestionRequest(
+        userQuestion,
+        conversationHistory: conversationHistory,
       );
-      return response;
+      final response = await aiService.generateAIGeneralQuestionAnswerFromRequest(request);
+      return response.answer;
     } catch (e) {
       throw Exception('Failed to get AI response: $e');
     }
@@ -1154,16 +1165,20 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
   Future<void> submitFollowUpAnswers({
     required Map<String, String> answers,
   }) async {
-    state = state.copyWith(isLoading: true, error: null);
+    // Persist answers to state immediately so they survive a failed attempt
+    state = state.copyWith(isLoading: true, error: null, followUpAnswers: answers);
 
     try {
       final aiService = DiagnosticAIProvider.getService();
 
-      // Store the follow-up answers
-      final updatedState = state.copyWith(followUpAnswers: answers);
+      final updatedState = state;
 
-      // Persist session to database now that follow-up questions are answered
-      if (updatedState.sessionId != null && updatedState.rootNode != null) {
+      // Persist session to database now that follow-up questions are answered.
+      // Only do this once — guard prevents duplicate inserts if user retries.
+      if (!_sessionPersistedToDB &&
+          updatedState.sessionId != null &&
+          updatedState.rootNode != null) {
+        _sessionPersistedToDB = true;
         unawaited(
           _persistSessionToDB(
             updatedState.sessionId!,
@@ -1197,20 +1212,18 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       // Add to current node's children
       updatedState.currentNode!.addChild(hypothesesNode);
 
-      // Fetch TSBs now that the session is officially starting
-      final tsbResponse = await aiService
-          .getTechnicalServiceBulletinsFromRequest(ctx.buildTSBRequest());
-
       state = updatedState.copyWith(
         followUpAnswers: answers,
         currentNode: hypothesesNode,
-        tsbResponse: tsbResponse,
         isLoading: false,
       );
-    } catch (e) {
+    } catch (e, st) {
+      if (kDebugMode) {
+        debugPrint('[submitFollowUpAnswers] ERROR: $e\n$st');
+      }
       state = state.copyWith(
         isLoading: false,
-        error: 'Failed to process follow-up answers: $e',
+        error: 'Failed to generate hypotheses: $e',
       );
     }
   }
@@ -1337,7 +1350,30 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
 
   /// Reset session
   void resetSession() {
+    _sessionPersistedToDB = false;
     state = DiagnosticSessionState();
+  }
+
+  /// Clear the current error so the UI can retry the last action
+  void clearError() {
+    state = state.copyWith(error: null);
+  }
+
+  /// Fetch TSBs for the current session — no-op if already cached or in flight
+  Future<void> fetchTSBsIfNeeded() async {
+    if (state.tsbResponse != null || state.isFetchingTSBs) return;
+
+    state = state.copyWith(isFetchingTSBs: true);
+    try {
+      final aiService = DiagnosticAIProvider.getService();
+      final ctx = DiagnosticSessionContextBuilder(state);
+      final tsbResponse = await aiService
+          .getTechnicalServiceBulletinsFromRequest(ctx.buildTSBRequest());
+      state = state.copyWith(tsbResponse: tsbResponse, isFetchingTSBs: false);
+    } catch (e) {
+      if (kDebugMode) debugPrint('[fetchTSBsIfNeeded] ERROR: $e');
+      state = state.copyWith(isFetchingTSBs: false);
+    }
   }
 
   // Helper methods for tree navigation

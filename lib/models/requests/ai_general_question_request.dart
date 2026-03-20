@@ -5,16 +5,21 @@ import 'package:mychanic/models/requests/ai_request.dart';
 /// Used when the user asks general questions about symptoms, testing,
 /// hypotheses, DTCs, safety, etc. without needing to navigate the decision tree.
 class AIGeneralQuestionRequest extends AIRequest {
-  /// The user's question
+  /// The user's question (latest message)
   final String userQuestion;
 
   /// Context about the current diagnostic state
   /// (e.g., current hypothesis, number of tests completed)
   final String diagnosticContext;
 
+  /// Prior conversation turns: alternating user/assistant messages
+  /// Each map has 'role' ('user' or 'assistant') and 'content'
+  final List<Map<String, String>> conversationHistory;
+
   AIGeneralQuestionRequest({
     required this.userQuestion,
     required this.diagnosticContext,
+    this.conversationHistory = const [],
     required String model,
     double temperature = 0.7,
     int? maxTokens,
@@ -23,7 +28,8 @@ class AIGeneralQuestionRequest extends AIRequest {
   @override
   String get systemPrompt =>
       'You are an expert automotive diagnostic assistant. '
-      'Provide clear, accurate answers to diagnostic questions.';
+      'Provide clear, accurate answers to diagnostic questions. '
+      'Context: $diagnosticContext';
 
   @override
   String get userPrompt => userQuestion;
