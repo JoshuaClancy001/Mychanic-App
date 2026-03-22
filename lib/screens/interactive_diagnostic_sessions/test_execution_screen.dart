@@ -38,6 +38,66 @@ class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
     super.dispose();
   }
 
+  Widget _buildSteps(String details) {
+    final lines = details
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+
+    if (lines.isEmpty) return const SizedBox.shrink();
+
+    // If there's only one line and it has no step numbering, show as paragraph
+    if (lines.length == 1 && !RegExp(r'^\d+\.').hasMatch(lines[0])) {
+      return Text(lines[0], style: const TextStyle(fontSize: 14, height: 1.5));
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: lines.asMap().entries.map((entry) {
+        final line = entry.value;
+        // Strip leading numbering ("1. ", "1) ", "Step 1: ", etc.) — we re-add it consistently
+        final stepMatch = RegExp(r'^(?:step\s*)?\d+[.):\s]\s*(.*)', caseSensitive: false).firstMatch(line);
+        final stepText = stepMatch != null ? stepMatch.group(1)! : line;
+        final stepNumber = entry.key + 1;
+
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                margin: const EdgeInsets.only(right: 10, top: 1),
+                decoration: const BoxDecoration(
+                  color: AppTheme.mychanicBlue,
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Text(
+                    '$stepNumber',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  stepText,
+                  style: const TextStyle(fontSize: 14, height: 1.4),
+                ),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
   void _startTest() {
     setState(() {
       widget.node.startedAt = DateTime.now();
@@ -177,10 +237,7 @@ class _TestExecutionScreenState extends ConsumerState<TestExecutionScreen> {
                         const SizedBox(height: 16),
                         const Divider(),
                         const SizedBox(height: 12),
-                        Text(
-                          widget.node.details,
-                          style: const TextStyle(fontSize: 14, height: 1.5),
-                        ),
+                        _buildSteps(widget.node.details),
                       ],
                     ),
                   ),

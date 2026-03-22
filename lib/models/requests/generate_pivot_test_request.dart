@@ -45,8 +45,6 @@ class GeneratePivotTestRequest extends AIRequest {
   @override
   String get userPrompt {
     final buffer = StringBuffer();
-    buffer.writeln('Generate a new diagnostic test for:');
-    buffer.writeln('');
     buffer.writeln('Vehicle: ${vehicle.year} ${vehicle.make} ${vehicle.model}');
     if (vehicle.engine != null) buffer.writeln('Engine: ${vehicle.engine}');
     buffer.writeln(

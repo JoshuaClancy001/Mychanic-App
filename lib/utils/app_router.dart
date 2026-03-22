@@ -141,7 +141,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/new-session',
         name: 'new-session',
-        builder: (context, state) => const StartDiagnosticSessionScreen(),
+        builder: (context, state) => const ComprehensiveDiagnosisSetupScreen(),
       ),
       GoRoute(
         path: '/vin-entry',
@@ -245,6 +245,7 @@ class AppRouter {
   static const String diagnosticSummary = '/diagnostic-summary';
   static const String sessionHistory = '/session-history';
   static const String startDiagnosticSession = '/start-diagnostic-session';
+  static const String selectDiagnosticVersion = '/select-diagnostic-version';
   static const String interactiveDiagnosticFlow =
       '/interactive-diagnostic-flow';
   static const String diagnosticTreeView = '/diagnostic-tree-view';

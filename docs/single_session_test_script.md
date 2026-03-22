@@ -12,22 +12,23 @@ Use the **Mock AI service** for deterministic results.
 
 ## 1. Start Session
 
-1. From the home screen, tap **Start Diagnostic Session**
-2. Select a vehicle from the list
-3. Enter symptoms: `Rough idle and poor acceleration`
-4. Enter DTC codes: `P0101`
-5. Tap **Start Session**
+1. From the home screen, tap **New Diagnosic** from the bottom navbar
+2. Click **Scan VIN with Camera** and scan the vin
+3. Enter DTC codes in the box
+4. Enter the symptoms in the box
+5. Click **Done Entering Car Info**
+6. Choose the **Interactive Dynamic Mode** option
 
 ---
 
 ## 2. Follow-Up Questions
 
 6. Answer all 3 follow-up questions (any answers)
-7. Verify the **Submit** button is active
+7. Verify the **Generate Hypotheses** button is active
 8. **Before submitting** — tap the **back arrow**
 9. Verify you return to the Start Diagnostic Session screen
-10. Tap **Start Session** again, answer the questions again
-11. Tap **Submit**
+10. Tap **Interactive Dynamic Mode** again, answer the questions again
+11. Tap **Generate Hypotheses**
 12. Verify a loading state appears, then the Hypothesis Selection screen loads
 
 ---

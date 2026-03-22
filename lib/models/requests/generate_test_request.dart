@@ -49,8 +49,6 @@ class GenerateTestRequest extends AIRequest {
   @override
   String get userPrompt {
     final buffer = StringBuffer();
-    buffer.writeln('Generate a diagnostic test for the following:');
-    buffer.writeln('');
     buffer.writeln('Vehicle: ${vehicle.year} ${vehicle.make} ${vehicle.model}');
     if (vehicle.engine != null) {
       buffer.writeln('Engine: ${vehicle.engine}');
@@ -78,11 +76,6 @@ class GenerateTestRequest extends AIRequest {
       });
     }
 
-    buffer.writeln('');
-    buffer.writeln(
-      'Generate a specific test with clear instructions, safety warnings, required tools, and '
-      'possible outcomes.',
-    );
 
     return buffer.toString();
   }

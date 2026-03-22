@@ -53,7 +53,7 @@ class DiagnosticSessionContextBuilder {
       additionalContext:
           state.followUpAnswers.isNotEmpty ? state.followUpAnswers : null,
       model: 'gpt-4o-mini',
-      maxTokens: 600,
+      maxTokens: 500,
     );
     _logRequest('InitialHypothesesRequest', {
       'vehicle': '${state.vehicle!.year} ${state.vehicle!.make} ${state.vehicle!.model}',
@@ -91,7 +91,7 @@ class DiagnosticSessionContextBuilder {
       followUpAnswers:
           state.followUpAnswers.isNotEmpty ? state.followUpAnswers : null,
       model: 'gpt-4o-mini',
-      maxTokens: 600,
+      maxTokens: 500,
     );
 
     _logRequest('GenerateHypothesisRequest', {
@@ -123,7 +123,7 @@ class DiagnosticSessionContextBuilder {
           state.followUpAnswers.isNotEmpty ? state.followUpAnswers : null,
       priorTestsWithResults: priorTestsMap,
       model: 'gpt-4o-mini',
-      maxTokens: 500,
+      maxTokens: 650,
     );
     _logRequest('GenerateTestRequest', {
       'vehicle': '${state.vehicle!.year} ${state.vehicle!.make} ${state.vehicle!.model}',
@@ -165,6 +165,7 @@ class DiagnosticSessionContextBuilder {
       testHistorySummary: testHistorySummary,
       model: 'gpt-4o-mini',
       temperature: 0.5,
+      maxTokens: 300,
     );
     
     _logRequest('TestAnalysisRequest', {
@@ -214,9 +215,9 @@ class DiagnosticSessionContextBuilder {
       priorTestsWithResults: priorTestsMap,
       userContext: userContext,
       model: 'gpt-4o-mini',
-      maxTokens: 500,
+      maxTokens: 650,
     );
-    
+
     _logRequest('GeneratePivotTestRequest', {
       'vehicle': '${state.vehicle!.year} ${state.vehicle!.make} ${state.vehicle!.model}',
       'hypothesis': _currentHypothesisName(),
@@ -250,7 +251,7 @@ class DiagnosticSessionContextBuilder {
           .toList(), // Reuse for "what was found"
       additionalContext: additionalContext,
       model: 'gpt-4o-mini',
-      maxTokens: 600,
+      maxTokens: 500,
     );
 
     _logRequest('GeneratePivotHypothesisRequest', {
@@ -311,7 +312,8 @@ class DiagnosticSessionContextBuilder {
       dtcCodes: state.dtcCodes,
       symptoms: '', // Minimal — builder explicitly doesn't send symptoms
       followUpAnswers: const {},
-      model: 'gpt-4o-mini',
+      model: 'gpt-4o',
+      maxTokens: 2000,
     );
     
     _logRequest('TSBRequest (MINIMAL CONTEXT)', {
@@ -352,6 +354,8 @@ class DiagnosticSessionContextBuilder {
       diagnosticContext: diagnosticContext,
       conversationHistory: conversationHistory,
       model: 'gpt-4o-mini',
+      maxTokens: 200,
+
     );
     
     _logRequest('AIGeneralQuestionRequest', {

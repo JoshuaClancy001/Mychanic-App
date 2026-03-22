@@ -55,6 +55,9 @@ class DiagnosticSessionState {
   /// Whether this session is view-only (for completed sessions)
   final bool isViewOnly;
 
+  /// Callback to retry the last failed action
+  final void Function()? pendingRetry;
+
   DiagnosticSessionState({
     this.sessionId,
     this.rootNode,
@@ -73,6 +76,7 @@ class DiagnosticSessionState {
     this.pendingDiagnosisConfirmation = false,
     this.hasUnsavedChanges = false,
     this.isViewOnly = false,
+    this.pendingRetry,
   });
 
   DiagnosticSessionState copyWith({
@@ -94,6 +98,8 @@ class DiagnosticSessionState {
     bool? hasUnsavedChanges,
     bool? isViewOnly,
     bool clearPendingAnalysis = false,
+    void Function()? pendingRetry,
+    bool clearPendingRetry = false,
   }) {
     return DiagnosticSessionState(
       sessionId: sessionId ?? this.sessionId,
@@ -119,6 +125,7 @@ class DiagnosticSessionState {
           : (pendingDiagnosisConfirmation ?? this.pendingDiagnosisConfirmation),
       hasUnsavedChanges: hasUnsavedChanges ?? this.hasUnsavedChanges,
       isViewOnly: isViewOnly ?? this.isViewOnly,
+      pendingRetry: clearPendingRetry ? null : (pendingRetry ?? this.pendingRetry),
     );
   }
 
@@ -566,6 +573,23 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     Hypothesis selectedHypothesis,
     HypothesisOptionsNode parentNode,
   ) async {
+    // If this hypothesis was already selected and a test was generated,
+    // navigate to the existing test instead of making a new AI request.
+    for (final child in parentNode.children) {
+      if (child is HypothesisSelectedNode &&
+          child.selectedOptionId == selectedHypothesis.id &&
+          child.children.isNotEmpty) {
+        final newHistory = state.currentNode != null
+            ? [...state.navigationHistory, state.currentNode!]
+            : state.navigationHistory;
+        state = state.copyWith(
+          currentNode: child.children.first,
+          navigationHistory: newHistory,
+        );
+        return;
+      }
+    }
+
     state = state.copyWith(isLoading: true, error: null);
 
     try {
@@ -579,10 +603,7 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         createdAt: DateTime.now(),
       );
 
-      parentNode.addChild(selectedNode);
-
-      // Generate first test — attach to selectedNode so the test is a child
-      // of the HypothesisSelectedNode, not a sibling of it.
+      // Generate first test before committing to tree — avoids duplicate nodes on retry
       final aiService = DiagnosticAIProvider.getService();
       final ctx = DiagnosticSessionContextBuilder(state);
       final testResponse = await aiService.generateTestFromRequest(
@@ -592,6 +613,8 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       );
       final test = testResponse.test;
 
+      // Only add to tree after AI succeeds
+      parentNode.addChild(selectedNode);
       selectedNode.addChild(test);
 
       // Push current node to history before navigating
@@ -605,11 +628,13 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         navigationHistory: newHistory,
         isLoading: false,
         hasUnsavedChanges: true,
+        clearPendingRetry: true,
       );
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Failed to select hypothesis: $e',
+        error: _friendlyError(e),
+        pendingRetry: () => selectHypothesis(selectedHypothesis, parentNode),
       );
     }
   }
@@ -622,13 +647,26 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     String? interpretation,
     String? notes,
   }) async {
+    // Reuse existing result + subsequent nodes if already generated
+    for (final child in testNode.children) {
+      if (child is TestResultNode &&
+          child.selectedResultId == selectedResultId &&
+          child.children.isNotEmpty) {
+        final newHistory = state.currentNode != null
+            ? [...state.navigationHistory, state.currentNode!]
+            : state.navigationHistory;
+        state = state.copyWith(
+          currentNode: child.children.first,
+          navigationHistory: newHistory,
+        );
+        return;
+      }
+    }
+
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      // Mark test as completed
-      testNode.completedAt = DateTime.now();
-
-      // Create test result node
+      // Create test result node — don't add to tree until AI analysis succeeds
       final testResultNode = TestResultNode(
         id: _uuid.v4(),
         sessionId: state.sessionId!,
@@ -641,18 +679,22 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         createdAt: DateTime.now(),
       );
 
-      testNode.addChild(testResultNode);
-
-      // Analyze the result
+      // Analyze the result before committing — avoids duplicate nodes on retry
       final aiService = DiagnosticAIProvider.getService();
-      final ctx = DiagnosticSessionContextBuilder(state);
       final analysis = await aiService.generateTestAnalysisFromRequest(
-        ctx.buildTestAnalysisRequest(
+        DiagnosticSessionContextBuilder(state).buildTestAnalysisRequest(
           testInstruction: testNode.instruction,
           resultText: selectedText,
           resultInterpretation: interpretation,
         ),
       );
+
+      // Commit to tree now that AI succeeded
+      testNode.completedAt = DateTime.now();
+      testNode.addChild(testResultNode);
+
+      // Build fresh context with testResultNode now in tree
+      final ctx = DiagnosticSessionContextBuilder(state);
 
       switch (analysis.decision) {
         case TestAnalysisDecision.readyForDiagnosis:
@@ -719,7 +761,14 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Failed to record test result: $e',
+        error: _friendlyError(e),
+        pendingRetry: () => recordTestResult(
+          testNode: testNode,
+          selectedResultId: selectedResultId,
+          selectedText: selectedText,
+          interpretation: interpretation,
+          notes: notes,
+        ),
       );
     }
   }
@@ -785,7 +834,11 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Failed to process response: $e',
+        error: _friendlyError(e),
+        pendingRetry: () => respondToPrompt(
+          promptNode: promptNode,
+          userResponse: userResponse,
+        ),
       );
     }
   }
@@ -830,7 +883,11 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Failed to generate test: $e',
+        error: _friendlyError(e),
+        pendingRetry: () => selectAIOption(
+          optionsNode: optionsNode,
+          selectedOption: selectedOption,
+        ),
       );
     }
   }
@@ -946,7 +1003,11 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Failed to generate more hypotheses: $e',
+        error: _friendlyError(e),
+        pendingRetry: () => generateMoreHypotheses(
+          node: node,
+          additionalContext: additionalContext,
+        ),
       );
       rethrow;
     }
@@ -1041,7 +1102,12 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Failed to generate alternative test: $e',
+        error: _friendlyError(e),
+        pendingRetry: () => generateAlternativeTest(
+          currentTestNode: currentTestNode,
+          userRequest: userRequest,
+          attachToNode: attachToNode,
+        ),
       );
       rethrow;
     }
@@ -1165,6 +1231,20 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
   Future<void> submitFollowUpAnswers({
     required Map<String, String> answers,
   }) async {
+    // Reuse existing hypotheses node if already generated
+    final currentNode = state.currentNode;
+    if (currentNode != null) {
+      final existingHypotheses =
+          currentNode.children.whereType<HypothesisOptionsNode>().firstOrNull;
+      if (existingHypotheses != null) {
+        state = state.copyWith(
+          currentNode: existingHypotheses,
+          followUpAnswers: answers,
+        );
+        return;
+      }
+    }
+
     // Persist answers to state immediately so they survive a failed attempt
     state = state.copyWith(isLoading: true, error: null, followUpAnswers: answers);
 
@@ -1223,7 +1303,8 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       }
       state = state.copyWith(
         isLoading: false,
-        error: 'Failed to generate hypotheses: $e',
+        error: _friendlyError(e),
+        pendingRetry: () => submitFollowUpAnswers(answers: answers),
       );
     }
   }
@@ -1239,7 +1320,21 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     final pending = state.pendingTestResultNode;
     if (pending == null) return;
 
-    state = state.copyWith(isLoading: true, clearPendingAnalysis: true);
+    // Reuse existing test if already generated from this result
+    final existingTest = pending.children.whereType<TestNode>().firstOrNull;
+    if (existingTest != null) {
+      final newHistory = state.currentNode != null
+          ? [...state.navigationHistory, state.currentNode!]
+          : state.navigationHistory;
+      state = state.copyWith(
+        currentNode: existingTest,
+        navigationHistory: newHistory,
+        clearPendingAnalysis: true,
+      );
+      return;
+    }
+
+    state = state.copyWith(isLoading: true);
     try {
       final aiService = DiagnosticAIProvider.getService();
       final ctx = DiagnosticSessionContextBuilder(state);
@@ -1259,11 +1354,13 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         currentNode: testResponse.test,
         navigationHistory: newHistory,
         isLoading: false,
+        clearPendingAnalysis: true,
       );
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Failed to generate test: $e',
+        error: _friendlyError(e),
+        pendingRetry: generateTestFromAnalysis,
       );
     }
   }
@@ -1273,7 +1370,22 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     final pending = state.pendingTestResultNode;
     if (pending == null) return;
 
-    state = state.copyWith(isLoading: true, clearPendingAnalysis: true);
+    // Reuse existing hypothesis options if already generated from this result
+    final existingOptions =
+        pending.children.whereType<HypothesisOptionsNode>().firstOrNull;
+    if (existingOptions != null) {
+      final newHistory = state.currentNode != null
+          ? [...state.navigationHistory, state.currentNode!]
+          : state.navigationHistory;
+      state = state.copyWith(
+        currentNode: existingOptions,
+        navigationHistory: newHistory,
+        clearPendingAnalysis: true,
+      );
+      return;
+    }
+
+    state = state.copyWith(isLoading: true);
     try {
       final aiService = DiagnosticAIProvider.getService();
       final ctx = DiagnosticSessionContextBuilder(state);
@@ -1300,11 +1412,13 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         currentNode: pivotNode,
         navigationHistory: newHistory,
         isLoading: false,
+        clearPendingAnalysis: true,
       );
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Failed to generate hypotheses: $e',
+        error: _friendlyError(e),
+        pendingRetry: generateHypothesesFromAnalysis,
       );
     }
   }
@@ -1319,7 +1433,22 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     final pending = state.pendingTestResultNode;
     if (pending == null) return;
 
-    state = state.copyWith(isLoading: true, clearPendingAnalysis: true);
+    // Reuse existing diagnosis if already generated from this result
+    final existingDiagnosis =
+        pending.children.whereType<DiagnosisNode>().firstOrNull;
+    if (existingDiagnosis != null) {
+      final newHistory = state.currentNode != null
+          ? [...state.navigationHistory, state.currentNode!]
+          : state.navigationHistory;
+      state = state.copyWith(
+        currentNode: existingDiagnosis,
+        navigationHistory: newHistory,
+        clearPendingAnalysis: true,
+      );
+      return;
+    }
+
+    state = state.copyWith(isLoading: true);
     try {
       final aiService = DiagnosticAIProvider.getService();
       final ctx = DiagnosticSessionContextBuilder(state);
@@ -1339,11 +1468,13 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         currentNode: response.diagnosis,
         navigationHistory: newHistory,
         isLoading: false,
+        clearPendingAnalysis: true,
       );
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Failed to generate diagnosis: $e',
+        error: _friendlyError(e),
+        pendingRetry: generateAndConfirmDiagnosis,
       );
     }
   }
@@ -1356,7 +1487,34 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
 
   /// Clear the current error so the UI can retry the last action
   void clearError() {
-    state = state.copyWith(error: null);
+    state = state.copyWith(error: null, clearPendingRetry: true);
+  }
+
+  /// Retry the last failed action
+  void retryLastAction() {
+    final retry = state.pendingRetry;
+    if (retry != null) {
+      state = state.copyWith(error: null, clearPendingRetry: true);
+      retry();
+    }
+  }
+
+  /// Maps an exception to a user-friendly error message
+  String _friendlyError(Object e) {
+    if (e is FormatException) {
+      return 'The AI response was malformed. Please try again.';
+    }
+    final msg = e.toString().toLowerCase();
+    if (msg.contains('socketexception') ||
+        msg.contains('failed host lookup') ||
+        msg.contains('connection refused') ||
+        msg.contains('network')) {
+      return 'Connection error. Please check your internet and try again.';
+    }
+    if (msg.contains('openai api error')) {
+      return 'The AI service returned an error. Please try again.';
+    }
+    return 'Something went wrong. Please try again.';
   }
 
   /// Fetch TSBs for the current session — no-op if already cached or in flight

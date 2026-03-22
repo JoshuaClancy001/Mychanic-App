@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mychanic/models/vehicle.dart';
 import 'package:mychanic/providers/diagnostic_session_provider.dart';
+import 'package:mychanic/providers/vin_provider.dart';
 import 'package:mychanic/services/diagnostic_ai_provider.dart';
 import 'package:mychanic/utils/app_theme.dart';
 import 'package:mychanic/screens/interactive_diagnostic_sessions/select_diagnostic_version_screen.dart';
+import 'package:mychanic/widgets/vin_camera_picker.dart';
 
 /// Entry screen to start a new interactive diagnostic session
 class StartDiagnosticSessionScreen extends ConsumerStatefulWidget {
@@ -31,14 +33,32 @@ class _StartDiagnosticSessionScreenState
   void initState() {
     super.initState();
     DiagnosticAIProvider.setMode(DiagnosticAIMode.real);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showVinScanner());
+  }
 
-    // Pre-fill with example data for testing
-    _yearController.text = '2015';
-    _makeController.text = 'Honda';
-    _modelController.text = 'Civic';
-    _vinController.text = '1HGCR2F3XFA123456';
-    _symptomsController.text = 'Engine rough idle, poor acceleration';
-    _dtcCodes.addAll(['P0101', 'P0171']);
+  void _showVinScanner() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => VinCameraPicker(
+        onVinCaptured: (vin) {
+          Navigator.of(context).pop();
+          _vinController.text = vin;
+          // Trigger async VIN decoding — result handled via _populateFromVinState
+          ref.read(vinStateProvider.notifier).updateVin(vin);
+        },
+        onCancel: () => Navigator.of(context).pop(),
+      ),
+    );
+  }
+
+  void _populateFromVinState(VinState vinState) {
+    final vehicle = vinState.currentVehicle;
+    if (vehicle == null) return;
+    if (vehicle.year != null) _yearController.text = vehicle.year.toString();
+    if (vehicle.make != null) _makeController.text = vehicle.make!;
+    if (vehicle.model != null) _modelController.text = vehicle.model!;
   }
 
   @override
@@ -105,6 +125,12 @@ class _StartDiagnosticSessionScreenState
   Widget build(BuildContext context) {
     final sessionState = ref.watch(diagnosticSessionProvider);
 
+    ref.listen<VinState>(vinStateProvider, (_, next) {
+      if (next.currentVehicle != null && !next.isDecoding) {
+        _populateFromVinState(next);
+      }
+    });
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Start Diagnostic Session'),
@@ -120,44 +146,6 @@ class _StartDiagnosticSessionScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Mode selection
-                    Card(
-                      elevation: 0,
-                      color: AppTheme.backgroundGray,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(
-                          color: AppTheme.lightGray.withOpacity(0.5),
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Row(
-                              children: [
-                                Icon(
-                                  Icons.science,
-                                  color: AppTheme.primaryColor,
-                                ),
-                                SizedBox(width: 8),
-                                Text(
-                                  'Test Mode',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppTheme.charcoal,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
                     // Vehicle Information
                     const Text(
                       'Vehicle Information',
@@ -221,10 +209,15 @@ class _StartDiagnosticSessionScreenState
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _vinController,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'VIN (Optional)',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.vpn_key),
+                        border: const OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.vpn_key),
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.camera_alt, color: AppTheme.primaryColor),
+                          onPressed: _showVinScanner,
+                          tooltip: 'Scan VIN',
+                        ),
                       ),
                       maxLength: 17,
                       textCapitalization: TextCapitalization.characters,

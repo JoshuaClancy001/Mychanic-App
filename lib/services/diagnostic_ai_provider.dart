@@ -10,7 +10,7 @@ enum DiagnosticAIMode {
 
 /// Provider that returns the appropriate AI service based on mode
 class DiagnosticAIProvider {
-  static DiagnosticAIMode _mode = DiagnosticAIMode.mock; // Default to mock
+  static DiagnosticAIMode _mode = DiagnosticAIMode.real; // Default to real
   static DiagnosticAIService? _serviceInstance;
 
   /// Get the current AI service mode

@@ -52,7 +52,7 @@ class SelectDiagnosticVersionScreen extends ConsumerWidget {
             _buildVersionCard(
               context: context,
               ref: ref,
-              title: 'Chat Version',
+              title: 'Chat Mode',
               subtitle: 'Simple question & answer format',
               description:
                   'Conversational interface where you discuss the diagnostic issue with an AI assistant. Great for quick diagnostics and natural conversation.',

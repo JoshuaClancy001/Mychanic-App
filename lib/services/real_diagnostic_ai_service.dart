@@ -30,9 +30,12 @@ import 'package:mychanic/services/diagnostic_ai_service.dart';
 
 class RealDiagnosticAIService implements DiagnosticAIService {
   static const String _baseUrl = 'https://api.openai.com/v1/chat/completions';
+  static const String _responsesUrl = 'https://api.openai.com/v1/responses';
   static const _uuid = Uuid();
 
   String get _apiKey => dotenv.env['OPENAI_API_KEY'] ?? '';
+
+  static final http.Client _client = http.Client();
 
   // ---------------------------------------------------------------------------
   // Core OpenAI caller
@@ -62,7 +65,7 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       debugPrint('[RealAI] POST $_baseUrl model=$model');
     }
 
-    final response = await http.post(
+    final response = await _client.post(
       Uri.parse(_baseUrl),
       headers: {
         'Content-Type': 'application/json',
@@ -85,10 +88,78 @@ class RealDiagnosticAIService implements DiagnosticAIService {
             ['content'] as String;
 
     if (kDebugMode) {
-      debugPrint('[RealAI] Response: ${content.substring(0, content.length.clamp(0, 200))}');
+      final choice = (data['choices'] as List)[0] as Map<String, dynamic>;
+      final finishReason = choice['finish_reason'];
+      debugPrint('[RealAI] finish_reason=$finishReason length=${content.length}');
+      debugPrint('[RealAI] Response: $content');
     }
 
     return content;
+  }
+
+  /// Calls the OpenAI Responses API with the web_search_preview tool enabled,
+  /// allowing the model to look up real, current information (e.g. TSBs).
+  Future<String> _callOpenAIWithSearch({
+    required String systemPrompt,
+    required String userPrompt,
+    required String model,
+    double temperature = 0.5,
+    int? maxTokens,
+  }) async {
+    final body = <String, dynamic>{
+      'model': model,
+      'tools': [
+        {'type': 'web_search_preview'},
+      ],
+      'input': [
+        {'role': 'system', 'content': systemPrompt},
+        {'role': 'user', 'content': userPrompt},
+      ],
+      if (maxTokens != null) 'max_output_tokens': maxTokens,
+    };
+
+    if (kDebugMode) {
+      debugPrint('[RealAI] POST $_responsesUrl (web search) model=$model');
+    }
+
+    final response = await _client.post(
+      Uri.parse(_responsesUrl),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $_apiKey',
+      },
+      body: jsonEncode(body),
+    );
+
+    if (response.statusCode != 200) {
+      final error = jsonDecode(response.body) as Map<String, dynamic>;
+      final message =
+          (error['error'] as Map<String, dynamic>?)?['message'] as String? ??
+          response.body;
+      throw Exception('OpenAI API error ${response.statusCode}: $message');
+    }
+
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final output = data['output'] as List;
+
+    for (final item in output) {
+      final itemMap = item as Map<String, dynamic>;
+      if (itemMap['type'] == 'message') {
+        final content = itemMap['content'] as List;
+        for (final c in content) {
+          final cMap = c as Map<String, dynamic>;
+          if (cMap['type'] == 'output_text') {
+            final text = cMap['text'] as String;
+            if (kDebugMode) {
+              debugPrint('[RealAI] Web search response: ${text.substring(0, text.length.clamp(0, 200))}');
+            }
+            return text;
+          }
+        }
+      }
+    }
+
+    throw Exception('No message content in OpenAI Responses API response');
   }
 
   // ---------------------------------------------------------------------------
@@ -128,6 +199,26 @@ class RealDiagnosticAIService implements DiagnosticAIService {
     'interpretation': r['interpretation'],
   };
 
+  /// Normalises the `details` field, which the model sometimes returns as a
+  /// plain string and sometimes as an array of step strings.
+  String _normaliseDetails(dynamic raw) {
+    if (raw == null) return '';
+    if (raw is String) return raw;
+    if (raw is List) {
+      return raw
+          .asMap()
+          .entries
+          .map((e) {
+            final text = e.value.toString().trim();
+            // Strip any existing leading numbering ("1. ", "1) ", etc.) before adding our own
+            final stripped = text.replaceFirst(RegExp(r'^\d+[.)]\s*'), '');
+            return '${e.key + 1}. $stripped';
+          })
+          .join('\n');
+    }
+    return raw.toString();
+  }
+
   /// Builds a TestNode from raw API JSON, injecting the tree IDs.
   TestNode _buildTestNode({
     required Map<String, dynamic> raw,
@@ -144,7 +235,7 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       'parentId': parentId,
       'createdAt': DateTime.now().toUtc().toIso8601String(),
       'instruction': raw['instruction'] ?? '',
-      'details': raw['details'] ?? '',
+      'details': _normaliseDetails(raw['details']),
       'toolsRequired': raw['toolsRequired'] ?? <dynamic>[],
       'safetyWarnings': raw['safetyWarnings'] ?? <dynamic>[],
       'estimatedTimeMinutes': (raw['estimatedTimeMinutes'] as num?)?.toInt() ?? 15,
@@ -167,7 +258,7 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       '\n\nRespond with a JSON object with a single "test" key containing:\n'
       '{\n'
       '  "instruction": "Short imperative title (≤10 words)",\n'
-      '  "details": "Full step-by-step procedure",\n'
+      '  "details": "Step-by-step procedure, 3-5 steps max",\n'
       '  "toolsRequired": ["tool1", ...],\n'
       '  "safetyWarnings": ["warning1", ...],\n'
       '  "estimatedTimeMinutes": <integer>,\n'
@@ -184,9 +275,11 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       '  "confidenceAdjustment": <integer, −40 to +30>,\n'
       '  "nextStepSuggestion": "Optional next step hint"\n'
       '}\n'
-      'Use "pivot" only when results clearly contradict the hypothesis.\n'
-      'Use "readyForDiagnosis" when accumulated evidence is strong (confidence > 70%).\n'
-      'Use "continueTesting" in most other cases.';
+      'Decision rules — read carefully:\n'
+      '- "readyForDiagnosis": ONLY when results CONFIRM the CURRENT hypothesis with high confidence. The evidence must support THIS specific hypothesis, not a different one.\n'
+      '- "pivot": when results CONTRADICT the current hypothesis OR point toward a DIFFERENT cause. If the test result suggests the problem is something other than the current hypothesis, always use "pivot".\n'
+      '- "continueTesting": when results are inconclusive, partially supportive, or more data is needed.\n'
+      'CRITICAL: Never use "readyForDiagnosis" when the evidence points away from the current hypothesis. Use "pivot" instead.';
 
   static const String _diagnosisSuffix =
       '\n\nRespond with a JSON object with a single "diagnosis" key containing:\n'
@@ -240,8 +333,9 @@ class RealDiagnosticAIService implements DiagnosticAIService {
   ) async {
     const suffix =
         '\n\nRespond with a JSON object containing a "questions" array of EXACTLY 3 items. '
-        'Each element must have: question (string, ≤10 words), options (3–4 short strings, ≤5 words each), answerKey (snake_case string). '
-        'Be concise — no explanation outside the JSON.';
+        'Each element must have: question (string — a genuine question about observable state, not an instruction), '
+        'options (3–4 strings describing specific observable values or conditions), answerKey (snake_case string). '
+        'No explanation outside the JSON.';
 
     final content = await _callOpenAI(
       systemPrompt: request.systemPrompt + suffix,
@@ -383,7 +477,7 @@ class RealDiagnosticAIService implements DiagnosticAIService {
     AIGeneralQuestionRequest request,
   ) async {
     const suffix =
-        '\n\nRespond with a JSON object: {"answer": "<your response text>"}';
+        '\n\nRespond with a JSON object: {"answer": "<concise answer, 1–3 sentences>"}';
 
     final content = await _callOpenAI(
       systemPrompt: request.systemPrompt + suffix,
@@ -407,11 +501,17 @@ class RealDiagnosticAIService implements DiagnosticAIService {
   Future<TSBResponse> getTechnicalServiceBulletinsFromRequest(
     TSBRequest request,
   ) async {
-    const suffix =
-        '\n\nRespond with a JSON object containing a "tsbs" array. '
-        'Each element must have: title (string), number (string, e.g. "TSB-2019-042"), url (string).';
+    final year = request.vehicle.year?.toString() ?? '';
+    final suffix =
+        '\n\nSearch the web for real Technical Service Bulletins for this exact vehicle. '
+        'IMPORTANT: Only include TSBs that explicitly apply to the $year model year — exclude any TSBs for other years. '
+        'Perform multiple searches to find as many relevant TSBs as possible — aim for 3 to 5 results. '
+        'Only include TSBs you actually find via search — do not invent any or hallucinate in ANY WAY. '
+        'Respond with ONLY a raw JSON object (no markdown, no code fences) containing a "tsbs" array. '
+        'Each element must have: title (string), number (string), url (string — a real link to the TSB or source page). '
+        'If no real TSBs are found, return {"tsbs": []}.';
 
-    final content = await _callOpenAI(
+    final content = await _callOpenAIWithSearch(
       systemPrompt: request.systemPrompt + suffix,
       userPrompt: request.userPrompt,
       model: request.model,
@@ -419,9 +519,12 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       maxTokens: request.maxTokens,
     );
 
+    const blockedDomains = ['dev-website.carmd.com', 'carmd.com'];
+
     final json = _parseJsonObject(content);
     final tsbs = _toList(json['tsbs'])
         .map(TechnicalServiceBulletin.fromJson)
+        .where((t) => !blockedDomains.any((d) => t.url.contains(d)))
         .toList();
 
     return TSBResponse(
@@ -475,7 +578,8 @@ class RealDiagnosticAIService implements DiagnosticAIService {
     );
 
     final json = _parseJsonObject(content);
-    final d = json['diagnosis'] as Map<String, dynamic>? ?? json;
+    final rawDiagnosis = json['diagnosis'];
+    final d = rawDiagnosis is Map<String, dynamic> ? rawDiagnosis : json;
 
     final diagnosis = DiagnosisNode.fromJson({
       'id': _uuid.v4(),

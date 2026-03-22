@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mychanic/models/decision_tree/decision_node.dart';
@@ -364,9 +366,11 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 24),
             ElevatedButton(
-              onPressed: () => ref
-                  .read(diagnosticSessionProvider.notifier)
-                  .submitFollowUpAnswers(answers: sessionState.followUpAnswers),
+              onPressed: sessionState.pendingRetry != null
+                  ? () => ref
+                      .read(diagnosticSessionProvider.notifier)
+                      .retryLastAction()
+                  : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.mychanicBlue,
                 foregroundColor: Colors.white,
@@ -614,17 +618,13 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       builder: (sheetContext) => _ChatSheet(ref: ref),
     );
   }
 
   void _showTSBLinksSheet(BuildContext context, WidgetRef ref) {
-    // Trigger fetch — no-op if already cached
-    ref.read(diagnosticSessionProvider.notifier).fetchTSBsIfNeeded();
-
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -637,6 +637,7 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
             final sessionState = ref.watch(diagnosticSessionProvider);
             final tsbLinks = sessionState.tsbResponse?.tsbs ?? [];
             final isLoading = sessionState.isFetchingTSBs;
+            final hasFetched = sessionState.tsbResponse != null;
 
         return Padding(
           padding: const EdgeInsets.only(
@@ -678,6 +679,22 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 32),
                   child: Center(child: CircularProgressIndicator()),
+                )
+              else if (!hasFetched)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 32),
+                  child: Center(
+                    child: ElevatedButton.icon(
+                      onPressed: () => ref.read(diagnosticSessionProvider.notifier).fetchTSBsIfNeeded(),
+                      icon: const Icon(Icons.search),
+                      label: const Text('Search for TSBs'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFDB2777),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                      ),
+                    ),
+                  ),
                 )
               else
               Flexible(
@@ -726,25 +743,35 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.link,
-                                  size: 16,
-                                  color: Color(0xFFDB2777),
-                                ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    tsb.url,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: Color(0xFFDB2777),
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
+                            GestureDetector(
+                              onTap: () async {
+                                final uri = Uri.tryParse(tsb.url);
+                                if (uri != null && await canLaunchUrl(uri)) {
+                                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                }
+                              },
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.link,
+                                    size: 16,
+                                    color: Color(0xFFDB2777),
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      tsb.url,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFFDB2777),
+                                        decoration: TextDecoration.underline,
+                                        decorationColor: Color(0xFFDB2777),
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -923,10 +950,10 @@ class _ChatSheetState extends State<_ChatSheet> {
   @override
   Widget build(BuildContext context) {
     return DraggableScrollableSheet(
-      initialChildSize: 0.6,
-      minChildSize: 0.4,
-      maxChildSize: 0.92,
-      expand: false,
+      initialChildSize: 1.0,
+      minChildSize: 1.0,
+      maxChildSize: 1.0,
+      expand: true,
       builder: (_, scrollController) {
         return Column(
           children: [

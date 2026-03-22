@@ -28,7 +28,8 @@ class AIGeneralQuestionRequest extends AIRequest {
   @override
   String get systemPrompt =>
       'You are an expert automotive diagnostic assistant. '
-      'Provide clear, accurate answers to diagnostic questions. '
+      'Answer questions briefly and directly — 1 to 3 sentences max. '
+      'No preamble, no restating the question, no trailing summaries. '
       'Context: $diagnosticContext';
 
   @override

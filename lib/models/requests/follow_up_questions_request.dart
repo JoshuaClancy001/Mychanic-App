@@ -27,19 +27,16 @@ class FollowUpQuestionsRequest extends AIRequest {
   @override
   String get systemPrompt =>
       'You are an expert automotive diagnostic AI assisting a professional mechanic. '
-      'Your task is to generate targeted follow-up questions that a mechanic can answer '
-      'by inspecting the vehicle in the shop right now — things they can observe, measure, '
-      'or test with standard tools. '
+      'Generate 3 diagnostic questions that ask about the CURRENT STATE of the vehicle — '
+      'readings, conditions, or observations the mechanic can check right now. '
+      'Each question must ask WHAT something is or WHAT the mechanic observes — not what to do. '
+      'Answer options must be specific observable values or conditions '
       'NEVER ask about driving history, owner behaviour, when the problem started, '
-      'warranty status, or anything the mechanic would have to ask the customer to find out. '
-      'Focus on observable vehicle state: scan data, live readings, visual inspections, '
-      'fluid conditions, component behaviour under test, and recent shop findings.';
+      'warranty status, or anything requiring customer input.';
 
   @override
   String get userPrompt {
     final buffer = StringBuffer();
-    buffer.writeln('Generate follow-up diagnostic questions for this vehicle:');
-    buffer.writeln('');
     buffer.writeln('Vehicle: ${vehicle.year} ${vehicle.make} ${vehicle.model}');
     if (vehicle.engine != null) {
       buffer.writeln('Engine: ${vehicle.engine}');
@@ -48,23 +45,6 @@ class FollowUpQuestionsRequest extends AIRequest {
       'DTC Codes: ${dtcCodes.isEmpty ? "None" : dtcCodes.join(", ")}',
     );
     buffer.writeln('Symptoms: $symptoms');
-    buffer.writeln('');
-    buffer.writeln(
-      'Generate 3 questions the mechanic can answer right now by inspecting or '
-      'testing the vehicle — no customer knowledge required. '
-      'Each question must have 3–5 short, specific answer options. '
-      'Return the response as a JSON array with this structure:',
-    );
-    buffer.writeln('[');
-    buffer.writeln('  {');
-    buffer.writeln('    "question": "string - the question to ask the mechanic",');
-    buffer.writeln('    "options": ["option1", "option2", "option3", ...],');
-    buffer.writeln(
-      '    "answerKey": "string - snake_case key for storing the answer"',
-    );
-    buffer.writeln('  },');
-    buffer.writeln('  ...more questions');
-    buffer.writeln(']');
 
     return buffer.toString();
   }

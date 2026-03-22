@@ -62,7 +62,8 @@ class TestAnalysisRequest extends AIRequest {
     }
 
     buffer.writeln(
-        '\n\nShould we pivot to a different hypothesis or continue with this one?');
+        '\n\nDoes this result support or contradict the current hypothesis? '
+        'Choose: confirm it (readyForDiagnosis), rule it out and pivot to a different cause (pivot), or gather more data (continueTesting).');
 
     return buffer.toString();
   }

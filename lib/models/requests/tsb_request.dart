@@ -45,9 +45,11 @@ class TSBRequest extends AIRequest {
   @override
   String get userPrompt {
     final buffer = StringBuffer();
-    buffer.writeln('Find relevant Technical Service Bulletins for this vehicle:');
+    buffer.writeln('Find all Technical Service Bulletins for this vehicle:');
     buffer.writeln('');
     buffer.writeln('Vehicle: ${vehicle.year} ${vehicle.make} ${vehicle.model}');
+    buffer.writeln('');
+    buffer.writeln('Return as many TSBs as possible for this vehicle. Then, if any are especially relevant to the following, note them first:');
     buffer.writeln('DTC Codes: ${dtcCodes.join(", ")}');
     buffer.writeln('Symptoms: $symptoms');
 
@@ -59,13 +61,6 @@ class TSBRequest extends AIRequest {
       });
     }
 
-    buffer.writeln('');
-    buffer.writeln('Return a JSON array of TSBs with this structure for each:');
-    buffer.writeln('{');
-    buffer.writeln('  "title": "string - TSB title",');
-    buffer.writeln('  "number": "string - TSB identifier (e.g., TSB-2024-001)",');
-    buffer.writeln('  "url": "string - URL to the bulletin (use valid example URLs)"');
-    buffer.writeln('}');
 
     return buffer.toString();
   }
