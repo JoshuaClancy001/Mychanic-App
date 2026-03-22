@@ -198,7 +198,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/diagnostic-tree-view',
         name: 'diagnostic-tree-view',
-        builder: (context, state) => const DiagnosticTreeViewScreen(),
+        builder: (context, state) {
+          final isResuming = state.uri.queryParameters['resuming'] == 'true';
+          return DiagnosticTreeViewScreen(isResuming: isResuming);
+        },
       ),
     ],
     errorBuilder: (context, state) {

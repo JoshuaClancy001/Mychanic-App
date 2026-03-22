@@ -1009,8 +1009,13 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
 
       if (!mounted) return;
 
-      // Navigate to diagnostic flow screen
-      context.go('/interactive-diagnostic-flow');
+      if (isCompleted) {
+        // View-only sessions go straight to the flow screen
+        context.go('/interactive-diagnostic-flow');
+      } else {
+        // Resuming an in-progress session: show tree so user can pick a node
+        context.go('/diagnostic-tree-view?resuming=true');
+      }
     } catch (e) {
       if (!mounted) return;
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mychanic/models/decision_tree/decision_node.dart';
 import 'package:mychanic/models/decision_tree/decision_root_node.dart';
 import 'package:mychanic/models/decision_tree/hypothesis_options_node.dart';
@@ -15,7 +16,12 @@ import 'package:mychanic/utils/app_theme.dart';
 
 /// Screen for visualizing the entire diagnostic tree structure
 class DiagnosticTreeViewScreen extends ConsumerStatefulWidget {
-  const DiagnosticTreeViewScreen({super.key});
+  /// When true, this screen is the entry point for a resumed session.
+  /// The back button is hidden and node taps navigate to the flow screen
+  /// instead of popping.
+  final bool isResuming;
+
+  const DiagnosticTreeViewScreen({super.key, this.isResuming = false});
 
   @override
   ConsumerState<DiagnosticTreeViewScreen> createState() =>
@@ -72,9 +78,21 @@ class _DiagnosticTreeViewScreenState
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Diagnostic Tree'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Diagnostic Tree'),
+            if (widget.isResuming)
+              const Text(
+                'Tap a node to resume from that point',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.normal),
+              ),
+          ],
+        ),
         backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
+        automaticallyImplyLeading: !widget.isResuming,
       ),
       body: Column(
         children: [
@@ -202,6 +220,7 @@ class _DiagnosticTreeViewScreenState
                         ref,
                         state.rootNode!,
                         state.currentNode,
+                        widget.isResuming,
                       ),
                     ),
                   ),
@@ -253,6 +272,7 @@ class _DiagnosticTreeViewScreenState
     WidgetRef ref,
     DecisionNode node,
     DecisionNode? currentNode,
+    bool isResuming,
   ) {
     final isCurrent = node.id == currentNode?.id;
     final (icon, color, label) = _getNodeDisplay(node);
@@ -263,7 +283,7 @@ class _DiagnosticTreeViewScreenState
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         // Node card
-        _buildNodeCard(context, ref, node, isCurrent, icon, color, label),
+        _buildNodeCard(context, ref, node, isCurrent, icon, color, label, isResuming),
 
         // Children with connectors
         if (hasChildren) ...[
@@ -284,13 +304,14 @@ class _DiagnosticTreeViewScreenState
                   ref,
                   node.children[0],
                   currentNode,
+                  isResuming,
                 ),
               ],
             )
           else
             // Multiple children with branching connectors
             // Use a Stack to overlay a single horizontal bar across all children
-            _buildMultiChildBranch(context, ref, node.children, currentNode),
+            _buildMultiChildBranch(context, ref, node.children, currentNode, isResuming),
         ],
       ],
     );
@@ -306,6 +327,7 @@ class _DiagnosticTreeViewScreenState
     WidgetRef ref,
     List<DecisionNode> children,
     DecisionNode? currentNode,
+    bool isResuming,
   ) {
     return _MultiChildBranch(
       lineColor: _lineColor,
@@ -314,7 +336,7 @@ class _DiagnosticTreeViewScreenState
       dropHeight: _dropHeight,
       children: [
         for (final child in children)
-          _buildVerticalTreeNode(context, ref, child, currentNode),
+          _buildVerticalTreeNode(context, ref, child, currentNode, isResuming),
       ],
     );
   }
@@ -330,11 +352,13 @@ class _DiagnosticTreeViewScreenState
     IconData icon,
     Color color,
     String label,
+    bool isResuming,
   ) {
     final isRootNode = node is RootNode;
     final isHypothesisSelected = node is HypothesisSelectedNode;
     final isTestResult = node is TestResultNode;
-    final isNonClickable = isRootNode || isHypothesisSelected || isTestResult;
+    final isInitialQuestions = node is InitialQuestionsNode;
+    final isNonClickable = isRootNode || isHypothesisSelected || isTestResult || isInitialQuestions;
 
     return InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -344,7 +368,11 @@ class _DiagnosticTreeViewScreenState
               ref
                   .read(diagnosticSessionProvider.notifier)
                   .navigateToNode(node, pushToHistory: true);
-              Navigator.pop(context);
+              if (isResuming) {
+                context.go('/interactive-diagnostic-flow');
+              } else {
+                Navigator.pop(context);
+              }
             },
       child: Container(
         width: 200,

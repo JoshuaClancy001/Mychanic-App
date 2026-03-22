@@ -471,6 +471,20 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
           : <String>[];
       final symptoms = (sessionData['symptoms'] as String?) ?? '';
 
+      // Restore TSB cache if available
+      TSBResponse? cachedTSBResponse;
+      try {
+        final cachedData =
+            await _diagnosticRepository.getTSBCache(sessionId);
+        if (cachedData != null) {
+          cachedTSBResponse = TSBResponse.fromJson(cachedData);
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          print('[DiagnosticSessionProvider] Error loading TSB cache: $e');
+        }
+      }
+
       state = state.copyWith(
         sessionId: sessionId,
         rootNode: rootNode,
@@ -478,6 +492,7 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         vehicle: vehicle,
         dtcCodes: dtcCodes,
         symptoms: symptoms,
+        tsbResponse: cachedTSBResponse,
         isLoading: false,
         isViewOnly: false,
         clearPendingAnalysis: true,
@@ -1528,6 +1543,16 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       final tsbResponse = await aiService
           .getTechnicalServiceBulletinsFromRequest(ctx.buildTSBRequest());
       state = state.copyWith(tsbResponse: tsbResponse, isFetchingTSBs: false);
+
+      // Persist to DB cache
+      if (state.sessionId != null) {
+        unawaited(
+          _diagnosticRepository.cacheTSBResponse(
+            sessionId: state.sessionId!,
+            tsbData: tsbResponse.toJson(),
+          ),
+        );
+      }
     } catch (e) {
       if (kDebugMode) debugPrint('[fetchTSBsIfNeeded] ERROR: $e');
       state = state.copyWith(isFetchingTSBs: false);

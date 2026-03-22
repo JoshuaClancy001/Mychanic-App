@@ -220,7 +220,6 @@ class _UserPromptScreenState extends ConsumerState<UserPromptScreen> {
                   decoration: const InputDecoration(
                     hintText: 'Type your answer here...',
                     border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.edit),
                     helperText: 'Be as detailed as possible',
                   ),
                   maxLines: 5,

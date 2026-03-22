@@ -519,7 +519,7 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       maxTokens: request.maxTokens,
     );
 
-    const blockedDomains = ['dev-website.carmd.com', 'carmd.com'];
+    const blockedDomains = ['dev-website.carmd.com', 'carmd.com', 'justanswer.com'];
 
     final json = _parseJsonObject(content);
     final tsbs = _toList(json['tsbs'])

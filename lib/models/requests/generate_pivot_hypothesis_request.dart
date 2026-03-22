@@ -45,7 +45,10 @@ class GeneratePivotHypothesisRequest extends AIRequest {
       'You are an expert automotive diagnostic AI. Your task is to generate alternative diagnostic hypotheses '
       'when the initial diagnosis path has not resolved the issue. Consider that the previous hypothesis did not '
       'lead to a solution and provide new possibilities that account for the test results already gathered. '
-      'Provide practical, specific diagnostic possibilities that a mechanic could investigate next.';
+      'Provide practical, specific diagnostic possibilities that a mechanic could investigate next. '
+      'IMPORTANT: If the user has provided a suggestion in "Additional Context", you MUST include that suggestion '
+      'as one of the hypotheses (first, with high confidence) even if you think other causes are more likely. '
+      'The mechanic may have physical observations that are not captured in the data.';
 
   @override
   String get userPrompt {
@@ -66,7 +69,7 @@ class GeneratePivotHypothesisRequest extends AIRequest {
 
     if (additionalContext != null && additionalContext!.isNotEmpty) {
       buffer.writeln('');
-      buffer.writeln('Additional Context: $additionalContext');
+      buffer.writeln('Mechanic\'s Suggestion (MUST be included as a hypothesis): $additionalContext');
     }
 
 

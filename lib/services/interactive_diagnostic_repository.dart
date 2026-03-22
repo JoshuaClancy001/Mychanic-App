@@ -305,6 +305,7 @@ class InteractiveDiagnosticRepository {
       final now = DateTime.now().toUtc().toIso8601String();
 
       final cacheData = {
+        'id': sessionId,
         'session_id': sessionId,
         'tsb_data': tsbData,
         'cached_at': now,
