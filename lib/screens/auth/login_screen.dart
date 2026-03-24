@@ -188,7 +188,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     Flexible(
                       child: TextButton(
-                        onPressed: () => _navigateToPasswordReset(),
+                        onPressed: () async => await _navigateToPasswordReset(),
                         child: Text(l10n.forgotPassword),
                       ),
                     ),
@@ -290,8 +290,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  void _navigateToPasswordReset() {
-    context.push('/password-reset-otp');
+  Future<void> _navigateToPasswordReset() async {
+    final url = Uri.parse('https://mychanic.ai/login?reset=true');
+    if (await canLaunchUrl(url)) {
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+    }
   }
 
   Future<void> _openWebsiteRegistration() async {

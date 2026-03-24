@@ -3,14 +3,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../providers/auth_provider.dart';
 import '../providers/language_provider.dart';
+import '../providers/notifications_provider.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/app_theme.dart';
 
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    ref.read(notificationsProvider.notifier).load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
 
     return Scaffold(
@@ -90,6 +102,7 @@ class SettingsScreen extends ConsumerWidget {
                   label: 'Language',
                   onTap: () => _showLanguageDialog(context, ref),
                 ),
+                _buildNotificationsTile(ref),
                 _buildSettingsTile(
                   icon: Icons.info,
                   label: 'About',
@@ -132,6 +145,36 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNotificationsTile(WidgetRef ref) {
+    final enabled = ref.watch(notificationsProvider);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        border: Border.all(color: AppTheme.lightGray),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.notifications, color: AppTheme.primaryColor),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Text(
+              'Daily Reminders',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+            ),
+          ),
+          Switch(
+            value: enabled,
+            onChanged: (value) =>
+                ref.read(notificationsProvider.notifier).setEnabled(value),
+            activeColor: AppTheme.primaryColor,
           ),
         ],
       ),
@@ -235,6 +278,13 @@ class SettingsScreen extends ConsumerWidget {
                   Navigator.pop(context);
                 }
               },
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Text(
+                '* Spanish is not currently available for the interactive diagnosis.',
+                style: TextStyle(fontSize: 12, color: AppTheme.mediumGray),
+              ),
             ),
           ],
         ),

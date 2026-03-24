@@ -138,109 +138,9 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
               tooltip: 'Vehicle Info',
               onPressed: () => _showVehicleInfoDialog(context, sessionState),
             ),
-            PopupMenuButton<String>(
-              onSelected: (value) {
-                switch (value) {
-                  case 'question':
-                    _showGeneralQuestionSheet(context, ref);
-                    break;
-                  case 'tsb':
-                    _showTSBLinksSheet(context, ref);
-                    break;
-                  case 'tree':
-                    context.push('/diagnostic-tree-view');
-                    break;
-                  case 'save':
-                    _handleSaveSession(context, ref);
-                    break;
-                  case 'exit':
-                    _handleExitSession(context, ref);
-                    break;
-                }
-              },
-              itemBuilder: (context) {
-                final items = <PopupMenuEntry<String>>[
-                  const PopupMenuItem(
-                    value: 'question',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.auto_awesome,
-                          size: 28,
-                          color: Color(0xFFE91E63),
-                        ),
-                        SizedBox(width: 16),
-                        Text('Ask a Question'),
-                      ],
-                    ),
-                  ),
-                ];
-
-                // Only add TSB option if available
-                if (sessionState.currentNode != null &&
-                    sessionState.currentNode is! InitialQuestionsNode) {
-                  items.add(
-                    const PopupMenuItem(
-                      value: 'tsb',
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.library_books,
-                            size: 28,
-                            color: Color(0xFF4CAF50),
-                          ),
-                          SizedBox(width: 16),
-                          Text('View TSBs'),
-                        ],
-                      ),
-                    ),
-                  );
-                }
-
-                items.addAll([
-                  const PopupMenuItem(
-                    value: 'tree',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.account_tree,
-                          size: 28,
-                          color: Color(0xFF2196F3),
-                        ),
-                        SizedBox(width: 16),
-                        Text('View Tree'),
-                      ],
-                    ),
-                  ),
-                  const PopupMenuDivider(),
-                  const PopupMenuItem(
-                    value: 'save',
-                    child: Row(
-                      children: [
-                        Icon(Icons.save, size: 28, color: Color(0xFFFFC107)),
-                        SizedBox(width: 16),
-                        Text('Save & Exit'),
-                      ],
-                    ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'exit',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.exit_to_app,
-                          size: 28,
-                          color: Color(0xFFF44336),
-                        ),
-                        SizedBox(width: 16),
-                        Text('Exit Without Saving'),
-                      ],
-                    ),
-                  ),
-                ]);
-
-                return items;
-              },
+            IconButton(
+              icon: const Icon(Icons.more_vert),
+              onPressed: () => _showActionsMenu(context, ref, sessionState),
             ),
           ],
         ),
@@ -533,8 +433,10 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
   ) {
     showDialog(
       context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
+      barrierDismissible: false,
+      builder: (BuildContext dialogContext) {
+        return _ReadyBarrierDialog(
+          child: AlertDialog(
           title: const Text('Vehicle & Diagnostic Info'),
           content: SingleChildScrollView(
             child: Column(
@@ -582,10 +484,11 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () => Navigator.of(dialogContext).pop(),
               child: const Text('Close'),
             ),
           ],
+        ),
         );
       },
     );
@@ -610,6 +513,45 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showActionsMenu(
+    BuildContext context,
+    WidgetRef ref,
+    DiagnosticSessionState sessionState,
+  ) {
+    final showTSB = sessionState.currentNode != null &&
+        sessionState.currentNode is! InitialQuestionsNode;
+
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.transparent,
+      barrierDismissible: false,
+      builder: (dialogContext) => _CornerMenu(
+        showTSB: showTSB,
+        onAskQuestion: () {
+          Navigator.pop(dialogContext);
+          _showGeneralQuestionSheet(context, ref);
+        },
+        onViewTSBs: () {
+          Navigator.pop(dialogContext);
+          _showTSBLinksSheet(context, ref);
+        },
+        onViewTree: () {
+          Navigator.pop(dialogContext);
+          context.push('/diagnostic-tree-view');
+        },
+        onSave: () {
+          Navigator.pop(dialogContext);
+          _handleSaveSession(context, ref);
+        },
+        onExit: () {
+          Navigator.pop(dialogContext);
+          _handleExitSession(context, ref);
+        },
+        onDismiss: () => Navigator.pop(dialogContext),
       ),
     );
   }
@@ -866,6 +808,140 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
         }
       }
     }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Wraps any dialog child and defers barrier dismissal to the next frame,
+// preventing the opening touch from immediately closing the dialog on iOS.
+// ---------------------------------------------------------------------------
+
+class _ReadyBarrierDialog extends StatefulWidget {
+  const _ReadyBarrierDialog({required this.child});
+  final Widget child;
+
+  @override
+  State<_ReadyBarrierDialog> createState() => _ReadyBarrierDialogState();
+}
+
+class _ReadyBarrierDialogState extends State<_ReadyBarrierDialog> {
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _ready = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: _ready,
+      child: widget.child,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Corner popup menu — rendered as a Dialog so it uses a proper ModalRoute
+// (immune to the PopupMenuButton iOS auto-close bug). barrierDismissible is
+// false so Flutter's barrier can't accidentally close it; instead we use our
+// own GestureDetector that only activates after the first frame, guaranteeing
+// the opening touch is fully consumed before we listen for outside taps.
+// ---------------------------------------------------------------------------
+
+class _CornerMenu extends StatefulWidget {
+  const _CornerMenu({
+    required this.showTSB,
+    required this.onAskQuestion,
+    required this.onViewTSBs,
+    required this.onViewTree,
+    required this.onSave,
+    required this.onExit,
+    required this.onDismiss,
+  });
+
+  final bool showTSB;
+  final VoidCallback onAskQuestion;
+  final VoidCallback onViewTSBs;
+  final VoidCallback onViewTree;
+  final VoidCallback onSave;
+  final VoidCallback onExit;
+  final VoidCallback onDismiss;
+
+  @override
+  State<_CornerMenu> createState() => _CornerMenuState();
+}
+
+class _CornerMenuState extends State<_CornerMenu> {
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _ready = true);
+    });
+  }
+
+  Widget _item(IconData icon, Color color, String label, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 24, color: color),
+            const SizedBox(width: 16),
+            Text(label),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _ready ? widget.onDismiss : null,
+      child: Align(
+        alignment: Alignment.topRight,
+        child: GestureDetector(
+          onTap: () {}, // absorb taps so they don't reach the outer dismisser
+          child: Padding(
+            padding: const EdgeInsets.only(top: 56, right: 8),
+            child: Material(
+              elevation: 8,
+              borderRadius: BorderRadius.circular(4),
+              child: IntrinsicWidth(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _item(Icons.auto_awesome, const Color(0xFFE91E63),
+                        'Ask Mychanic', widget.onAskQuestion),
+                    if (widget.showTSB)
+                      _item(Icons.library_books, const Color(0xFF4CAF50),
+                          'View TSBs', widget.onViewTSBs),
+                    _item(Icons.account_tree, const Color(0xFF2196F3),
+                        'View Tree', widget.onViewTree),
+                    const Divider(height: 1),
+                    _item(Icons.save, const Color(0xFFFFC107), 'Save & Exit',
+                        widget.onSave),
+                    _item(Icons.exit_to_app, const Color(0xFFF44336),
+                        'Exit Without Saving', widget.onExit),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

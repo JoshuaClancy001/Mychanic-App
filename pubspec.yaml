@@ -68,6 +68,11 @@ dependencies:
   # Native notifications/toasts
   fluttertoast: ^8.2.4
 
+  # Scheduled local notifications
+  flutter_local_notifications: ^18.0.0
+  timezone: ^0.9.4
+  flutter_timezone: ^5.0.2
+
   # URL launcher
   url_launcher: ^6.2.2
 
