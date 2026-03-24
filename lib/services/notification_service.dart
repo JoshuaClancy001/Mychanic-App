@@ -81,35 +81,35 @@ class NotificationService {
       id: _morningId,
       title: 'Mychanic',
       body: 'Got a vehicle issue? Let Mychanic help diagnose it.',
-      hour: 22,
-      minute: 43,
+      hour: 10,
+      minute: 00,
     );
 
     await _scheduleDaily(
       id: _afternoonId,
       title: 'Mychanic',
-      body: 'Check in with Mychanic — your AI mechanic is ready.',
-      hour: 23,
-      minute: 53,
+      body: 'Check in with Mychanic, your AI mechanic is ready to help!',
+      hour: 14,
+      minute: 00,
     );
   }
 
-  static Future<void> testNow() async {
-    await _plugin.show(
-      99,
-      'Mychanic',
-      'Notifications are working!',
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'mychanic_daily',
-          'Daily Reminders',
-          importance: Importance.high,
-          priority: Priority.high,
-        ),
-        iOS: DarwinNotificationDetails(),
-      ),
-    );
-  }
+  // static Future<void> testNow() async {
+  //   await _plugin.show(
+  //     99,
+  //     'Mychanic',
+  //     'Notifications are working!',
+  //     const NotificationDetails(
+  //       android: AndroidNotificationDetails(
+  //         'mychanic_daily',
+  //         'Daily Reminders',
+  //         importance: Importance.high,
+  //         priority: Priority.high,
+  //       ),
+  //       iOS: DarwinNotificationDetails(),
+  //     ),
+  //   );
+  // }
 
   static Future<void> _scheduleDaily({
     required int id,

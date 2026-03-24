@@ -24,8 +24,6 @@ void main() async {
 
   // Initialize notifications and request permissions
   await NotificationService.initialize();
-  NotificationService.testNow(); // TODO: remove after testing — fires 3s after launch
-
   runApp(
     ProviderScope(
       overrides: [
