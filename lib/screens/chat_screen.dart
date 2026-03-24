@@ -3604,17 +3604,12 @@ Example inputs/outputs:
   /// Upload selected images to Supabase Storage
   /// Returns list of public URLs or null on failure
   Future<List<String>?> _uploadSelectedImages() async {
-    if (_selectedImages.isEmpty || _sessionId == null) {
-      print('❌ No images or session ID');
-      return null;
-    }
+    if (_selectedImages.isEmpty || _sessionId == null) return null;
 
-    print('📸 Uploading ${_selectedImages.length} images...');
     final uploadedUrls = <String>[];
 
     for (int i = 0; i < _selectedImages.length; i++) {
       final imageFile = _selectedImages[i];
-      print('📤 Uploading image ${i + 1}/${_selectedImages.length}');
 
       try {
         final imageUrl = await _supabaseService.uploadChatImage(
@@ -3624,9 +3619,7 @@ Example inputs/outputs:
 
         if (imageUrl != null) {
           uploadedUrls.add(imageUrl);
-          print('✅ Image ${i + 1} uploaded successfully');
         } else {
-          print('❌ Failed to upload image ${i + 1}');
           // Failed to upload one image - cleanup and return null
           for (final url in uploadedUrls) {
             await _supabaseService.deleteChatImage(url);
@@ -3634,7 +3627,6 @@ Example inputs/outputs:
           return null;
         }
       } catch (e) {
-        print('❌ Error uploading image ${i + 1}: $e');
         // Failed to upload - cleanup and return null
         for (final url in uploadedUrls) {
           await _supabaseService.deleteChatImage(url);
@@ -3643,7 +3635,6 @@ Example inputs/outputs:
       }
     }
 
-    print('✅ All ${uploadedUrls.length} images uploaded successfully');
     return uploadedUrls.isEmpty ? null : uploadedUrls;
   }
 
@@ -3862,12 +3853,6 @@ Then stop - do not provide the requested off-topic information.''';
         ? totalMessages - contextWindowSize
         : 0;
 
-    print('🧠 RAG: Using smart context window');
-    print('   Total messages: $totalMessages');
-    print(
-      '   Context window: ${totalMessages - startIndex} messages (last $contextWindowSize)',
-    );
-
     // Add conversation history with smart windowing
     for (int i = startIndex; i < totalMessages; i++) {
       final msg = _messages[i];
@@ -3887,13 +3872,11 @@ Then stop - do not provide the requested off-topic information.''';
             });
           }
           messages.add({'role': 'user', 'content': contentParts});
-          print('   ✓ Added current message with ${imageUrls.length} images');
         } else {
           messages.add({
             'role': 'user',
             'content': userMessage, // This includes the vehicle context
           });
-          print('   ✓ Added current message (text only)');
         }
       } else if (msg.hasImages && msg.imageAnalysis != null) {
         // RAG: Image caching - use stored description instead of re-sending image
@@ -3906,7 +3889,6 @@ Then stop - do not provide the requested off-topic information.''';
           'role': msg.isUser ? 'user' : 'assistant',
           'content': cachedContext,
         });
-        print('   ✓ Using cached image description (saved ~1500 tokens)');
       } else {
         // Regular message without images
         messages.add({
@@ -4078,8 +4060,6 @@ Then stop - do not provide the requested off-topic information.''';
     final userMessage = _messages[userMessageIndex];
     if (!userMessage.hasImages) return;
 
-    print('🔍 RAG: Extracting image analysis from AI response');
-
     // Extract first paragraph or first 200 chars of AI's visual analysis
     // This is what the AI "saw" in the image - save it for context
     final lines = aiResponse.split('\n');
@@ -4116,9 +4096,6 @@ Then stop - do not provide the requested off-topic information.''';
           imageAnalysis: truncatedAnalysis,
         );
       });
-      print(
-        '   ✓ Cached analysis: "${truncatedAnalysis.substring(0, truncatedAnalysis.length > 50 ? 50 : truncatedAnalysis.length)}..."',
-      );
       _markMessagesUnsaved(); // Save the updated message with analysis
     }
   }

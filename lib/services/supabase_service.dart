@@ -723,57 +723,36 @@ class SupabaseService {
     required String imagePath,
     required String sessionId,
   }) async {
-    if (!isAvailable) {
-      print('❌ Supabase not available');
-      return null;
-    }
+    if (!isAvailable) return null;
 
     try {
       final currentUser = client.auth.currentUser;
-      if (currentUser == null) {
-        print('❌ No authenticated user');
-        return null;
-      }
-
-      print('📤 Uploading image: $imagePath');
-      print('👤 User ID: ${currentUser.id}');
-      print('📁 Session ID: $sessionId');
+      if (currentUser == null) return null;
 
       // Generate unique filename
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final fileName = '${timestamp}_${imagePath.split('/').last}';
       final storagePath = '${currentUser.id}/$sessionId/$fileName';
-      print('🗂️ Storage path: $storagePath');
 
       // Read the image file as bytes
       final bytes = await _readFileAsBytes(imagePath);
-      if (bytes == null) {
-        print('❌ Failed to read file as bytes');
-        return null;
-      }
-      print('✅ Read ${bytes.length} bytes');
+      if (bytes == null) return null;
 
       // Convert List<int> to Uint8List
       final uint8bytes = Uint8List.fromList(bytes);
 
       // Upload to Supabase Storage
-      print('⬆️ Uploading to Supabase Storage...');
       await client.storage
           .from('chat_images')
           .uploadBinary(storagePath, uint8bytes);
-
-      print('✅ Upload successful');
 
       // Get public URL
       final publicUrl = client.storage
           .from('chat_images')
           .getPublicUrl(storagePath);
 
-      print('🔗 Public URL: $publicUrl');
       return publicUrl;
-    } catch (e, stackTrace) {
-      print('❌ Failed to upload chat image: $e');
-      print('Stack trace: $stackTrace');
+    } catch (e) {
       return null;
     }
   }

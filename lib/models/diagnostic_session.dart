@@ -238,8 +238,6 @@ class DiagnosticSession {
         updatedAt: updatedAt,
       );
     } catch (e) {
-      print('❌ Error parsing Supabase session: $e');
-      print('📋 Map data: $map');
       rethrow;
     }
   }

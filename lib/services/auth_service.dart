@@ -55,8 +55,6 @@ class AuthService {
 
         shopResponse = shopQuery as Map<String, dynamic>?;
       } catch (shopError) {
-        // Log the actual error for debugging
-        print('Shop lookup error: $shopError');
         throw Exception(
           'Unable to verify shop code. This may be a database permission issue. Error: ${shopError.toString()}',
         );

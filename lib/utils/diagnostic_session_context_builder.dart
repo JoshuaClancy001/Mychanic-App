@@ -25,24 +25,7 @@ class DiagnosticSessionContextBuilder {
 
   DiagnosticSessionContextBuilder(this.state);
 
-  /// Logs the OpenAI request context to console
-  void _logRequest(String requestType, Map<String, dynamic> context) {
-    print('\n' + ('=' * 80));
-    print('📋 OpenAI Request: $requestType');
-    print('=' * 80);
-    context.forEach((key, value) {
-      if (value is String && value.length > 200) {
-        print('$key: ${value.substring(0, 200)}...');
-      } else if (value is List && value.length > 5) {
-        print('$key: [${value.take(3).join(", ")}... (${value.length} total)]');
-      } else {
-        print('$key: $value');
-      }
-    });
-    print('=' * 80 + '\n');
-  }
-
-  /// Builds an InitialHypothesesRequest with full context
+/// Builds an InitialHypothesesRequest with full context
   ///
   /// Used at session start. Sends vehicle + DTCs + symptoms + follow-up answers (if any).
   InitialHypothesesRequest buildInitialHypothesesRequest() {
@@ -52,16 +35,9 @@ class DiagnosticSessionContextBuilder {
       symptoms: state.symptoms,
       additionalContext:
           state.followUpAnswers.isNotEmpty ? state.followUpAnswers : null,
-      model: 'gpt-4o-mini',
+      model: 'gpt-4o',
       maxTokens: 500,
     );
-    _logRequest('InitialHypothesesRequest', {
-      'vehicle': '${state.vehicle!.year} ${state.vehicle!.make} ${state.vehicle!.model}',
-      'engine': state.vehicle!.engine ?? 'N/A',
-      'dtcCodes': state.dtcCodes,
-      'symptoms': state.symptoms,
-      'followUpAnswers': state.followUpAnswers.isNotEmpty ? state.followUpAnswers.toString() : 'None',
-    });
     return request;
   }
 
@@ -71,14 +47,9 @@ class DiagnosticSessionContextBuilder {
       vehicle: state.vehicle!,
       dtcCodes: state.dtcCodes,
       symptoms: state.symptoms,
-      model: 'gpt-4o-mini',
+      model: 'gpt-4o',
       maxTokens: 400,
     );
-    _logRequest('FollowUpQuestionsRequest', {
-      'vehicle': '${state.vehicle!.year} ${state.vehicle!.make} ${state.vehicle!.model}',
-      'dtcCodes': state.dtcCodes,
-      'symptoms': state.symptoms,
-    });
     return request;
   }
 
@@ -90,17 +61,10 @@ class DiagnosticSessionContextBuilder {
       symptoms: state.symptoms,
       followUpAnswers:
           state.followUpAnswers.isNotEmpty ? state.followUpAnswers : null,
-      model: 'gpt-4o-mini',
+      model: 'gpt-4o',
       maxTokens: 500,
     );
 
-    _logRequest('GenerateHypothesisRequest', {
-      'vehicle': '${state.vehicle!.year} ${state.vehicle!.make} ${state.vehicle!.model}',
-      'dtcCodes': state.dtcCodes,
-      'symptoms': state.symptoms,
-      'followUpAnswers': state.followUpAnswers.isNotEmpty ? state.followUpAnswers.toString() : 'None',
-    });
-    
     return request;
   }
 
@@ -122,16 +86,9 @@ class DiagnosticSessionContextBuilder {
       additionalContext:
           state.followUpAnswers.isNotEmpty ? state.followUpAnswers : null,
       priorTestsWithResults: priorTestsMap,
-      model: 'gpt-4o-mini',
+      model: 'gpt-4o',
       maxTokens: 650,
     );
-    _logRequest('GenerateTestRequest', {
-      'vehicle': '${state.vehicle!.year} ${state.vehicle!.make} ${state.vehicle!.model}',
-      'dtcCodes': state.dtcCodes,
-      'symptoms': state.symptoms,
-      'selectedHypothesis': selectedHypothesis.name ?? 'Unknown',
-      'priorTestsWithResults': priorTestsMap,
-    });
     return request;
   }
 
@@ -163,20 +120,10 @@ class DiagnosticSessionContextBuilder {
       vehicle: state.vehicle,
       dtcCodes: state.dtcCodes,
       testHistorySummary: testHistorySummary,
-      model: 'gpt-4o-mini',
+      model: 'gpt-4o',
       temperature: 0.5,
       maxTokens: 300,
     );
-    
-    _logRequest('TestAnalysisRequest', {
-      'hypothesis': hypothesisName,
-      'testInstruction': testInstruction,
-      'result': resultText,
-      'confidence': '$currentConfidence%',
-      'testCount': currentPathTests.length,
-      'compressed': shouldCompress ? 'YES' : 'NO',
-      'testHistorySummary': testHistorySummary ?? 'Full history included',
-    });
     
     return request;
   }
@@ -214,19 +161,10 @@ class DiagnosticSessionContextBuilder {
       hypothesisName: _currentHypothesisName(),
       priorTestsWithResults: priorTestsMap,
       userContext: userContext,
-      model: 'gpt-4o-mini',
+      model: 'gpt-4o',
       maxTokens: 650,
     );
 
-    _logRequest('GeneratePivotTestRequest', {
-      'vehicle': '${state.vehicle!.year} ${state.vehicle!.make} ${state.vehicle!.model}',
-      'hypothesis': _currentHypothesisName(),
-      'testCount': currentPathTests.length,
-      'compressed': currentPathTests.length > 3 ? 'YES' : 'NO',
-      'priorTestsWithResults': priorTestsMap,
-      'userContext': userContext ?? 'None',
-    });
-    
     return request;
   }
 
@@ -250,19 +188,10 @@ class DiagnosticSessionContextBuilder {
           .map((f) => f.finding)
           .toList(), // Reuse for "what was found"
       additionalContext: additionalContext,
-      model: 'gpt-4o-mini',
+      model: 'gpt-4o',
       maxTokens: 500,
     );
 
-    _logRequest('GeneratePivotHypothesisRequest', {
-      'failedHypothesis': _currentHypothesisName(),
-      'vehicle': '${state.vehicle!.year} ${state.vehicle!.make} ${state.vehicle!.model}',
-      'dtcCodes': state.dtcCodes,
-      'testsPerformed': keyFindings.map((f) => f.conclusion).toList(),
-      'keyFindings': keyFindings.map((f) => f.finding).toList(),
-      'additionalContext': additionalContext ?? 'None',
-    });
-    
     return request;
   }
 
@@ -287,18 +216,9 @@ class DiagnosticSessionContextBuilder {
       currentConfidence: _currentConfidence(),
       testsPerformed: testsPerformed,
       testResults: testResults,
-      model: 'gpt-4o-mini',
+      model: 'gpt-4o',
       temperature: 0.3,
     );
-    
-    _logRequest('GenerateDiagnosisRequest', {
-      'vehicle': '${state.vehicle!.year} ${state.vehicle!.make} ${state.vehicle!.model}',
-      'hypothesis': _currentHypothesisName(),
-      'confidence': '${_currentConfidence()}%',
-      'testCount': testsPerformed.length,
-      'compressed': 'NO (accuracy matters)',
-      'testsPerformed': testsPerformed,
-    });
     
     return request;
   }
@@ -315,13 +235,6 @@ class DiagnosticSessionContextBuilder {
       model: 'gpt-4o',
       maxTokens: 2000,
     );
-    
-    _logRequest('TSBRequest (MINIMAL CONTEXT)', {
-      'vehicle': '${state.vehicle!.year} ${state.vehicle!.make} ${state.vehicle!.model}',
-      'dtcCodes': state.dtcCodes,
-      'symptoms': 'EXCLUDED (minimal context)',
-      'followUpAnswers': 'EXCLUDED (minimal context)',
-    });
     
     return request;
   }
@@ -353,18 +266,10 @@ class DiagnosticSessionContextBuilder {
       userQuestion: userQuestion,
       diagnosticContext: diagnosticContext,
       conversationHistory: conversationHistory,
-      model: 'gpt-4o-mini',
+      model: 'gpt-4o',
       maxTokens: 200,
 
     );
-    
-    _logRequest('AIGeneralQuestionRequest', {
-      'userQuestion': userQuestion,
-      'hypothesis': hypothesis,
-      'testCount': testCount,
-      'referencesHistory': _questionReferencesHistory(userQuestion),
-      'diagnosticContext': diagnosticContext,
-    });
     
     return request;
   }

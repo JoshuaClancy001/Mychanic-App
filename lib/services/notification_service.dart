@@ -18,9 +18,7 @@ class NotificationService {
 
     try {
       tz.setLocalLocation(tz.getLocation(timezoneInfo.identifier));
-      print('Timezone set to: ${timezoneInfo.identifier}');
     } catch (e) {
-      print('Timezone error: $e');
       tz.setLocalLocation(tz.getLocation('UTC'));
     }
 
@@ -147,8 +145,6 @@ class NotificationService {
     if (scheduled.isBefore(now)) {
       scheduled = scheduled.add(const Duration(days: 1));
     }
-
-    print('Scheduling notification $id at $scheduled');
 
     await _plugin.zonedSchedule(
       id,
