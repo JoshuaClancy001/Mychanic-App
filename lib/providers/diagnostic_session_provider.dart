@@ -98,6 +98,7 @@ class DiagnosticSessionState {
     bool? hasUnsavedChanges,
     bool? isViewOnly,
     bool clearPendingAnalysis = false,
+    bool clearTsbResponse = false,
     void Function()? pendingRetry,
     bool clearPendingRetry = false,
   }) {
@@ -112,8 +113,8 @@ class DiagnosticSessionState {
       error: error,
       followUpAnswers: followUpAnswers ?? this.followUpAnswers,
       navigationHistory: navigationHistory ?? this.navigationHistory,
-      tsbResponse: tsbResponse ?? this.tsbResponse,
-      isFetchingTSBs: isFetchingTSBs ?? this.isFetchingTSBs,
+      tsbResponse: clearTsbResponse ? null : (tsbResponse ?? this.tsbResponse),
+      isFetchingTSBs: clearTsbResponse ? false : (isFetchingTSBs ?? this.isFetchingTSBs),
       pendingTestResultNode: clearPendingAnalysis
           ? null
           : (pendingTestResultNode ?? this.pendingTestResultNode),
@@ -194,6 +195,7 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         symptoms: symptoms,
         isLoading: false,
         clearPendingAnalysis: true,
+        clearTsbResponse: true,
       );
 
       // Upsert vehicle info to database (non-blocking)
@@ -1268,24 +1270,6 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
 
       final updatedState = state;
 
-      // Persist session to database now that follow-up questions are answered.
-      // Only do this once — guard prevents duplicate inserts if user retries.
-      if (!_sessionPersistedToDB &&
-          updatedState.sessionId != null &&
-          updatedState.rootNode != null) {
-        _sessionPersistedToDB = true;
-        unawaited(
-          _persistSessionToDB(
-            updatedState.sessionId!,
-            updatedState.rootNode!.id,
-            updatedState.vehicle!,
-            updatedState.dtcCodes,
-            updatedState.symptoms,
-            answers,
-          ),
-        );
-      }
-
       // Generate initial hypotheses with follow-up context
       final ctx = DiagnosticSessionContextBuilder(updatedState);
       final hypothesesResponse = await aiService
@@ -1306,6 +1290,27 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
 
       // Add to current node's children
       updatedState.currentNode!.addChild(hypothesesNode);
+
+      // Persist session to database now that hypotheses are generated.
+      // Includes the initialQuestions node and hypotheses node so a hard quit
+      // leaves the session in a resumable state with a clickable node.
+      // Only do this once — guard prevents duplicate inserts if user retries.
+      if (!_sessionPersistedToDB &&
+          updatedState.sessionId != null &&
+          updatedState.rootNode != null) {
+        _sessionPersistedToDB = true;
+        unawaited(
+          _persistSessionToDB(
+            updatedState.sessionId!,
+            updatedState.rootNode!.id,
+            updatedState.vehicle!,
+            updatedState.dtcCodes,
+            updatedState.symptoms,
+            answers,
+            additionalNodes: [updatedState.currentNode!, hypothesesNode],
+          ),
+        );
+      }
 
       state = updatedState.copyWith(
         followUpAnswers: answers,
@@ -1581,8 +1586,9 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     Vehicle vehicle,
     List<String> dtcCodes,
     String symptoms,
-    Map<String, String>? followUpAnswers,
-  ) async {
+    Map<String, String>? followUpAnswers, {
+    List<DecisionNode>? additionalNodes,
+  }) async {
     try {
       // Get current user ID from auth provider
       final currentUser = _ref.read(currentUserProvider);
@@ -1613,6 +1619,26 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         sessionId: sessionId,
         nodeData: rootNodeData,
       );
+
+      // Save any additional nodes (e.g. initialQuestions + hypotheses)
+      if (additionalNodes != null && additionalNodes.isNotEmpty) {
+        final nodes = <Map<String, dynamic>>[];
+        for (final node in additionalNodes) {
+          _collectNodes(node, nodes);
+        }
+        if (nodes.isNotEmpty) {
+          // Deduplicate by ID — _collectNodes recurses into children, so a node
+          // that is already a child of another in the list would be collected twice.
+          final seen = <String>{};
+          final uniqueNodes = nodes
+              .where((n) => seen.add(n['id'] as String))
+              .toList();
+          await _diagnosticRepository.saveNodes(
+            sessionId: sessionId,
+            nodes: uniqueNodes,
+          );
+        }
+      }
     } catch (e) {
       // Log silently - database persistence is non-critical
       if (kDebugMode) {

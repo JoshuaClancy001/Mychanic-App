@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mychanic/models/decision_tree/decision_node.dart';
+import 'package:mychanic/models/decision_tree/decision_root_node.dart';
 import 'package:mychanic/models/decision_tree/hypothesis_options_node.dart';
 import 'package:mychanic/models/decision_tree/test_node.dart';
 import 'package:mychanic/models/decision_tree/user_prompt_node.dart';
@@ -131,7 +132,11 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
                     ref.read(diagnosticSessionProvider.notifier).goBack();
                   },
                 )
-              : null,
+              : IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  tooltip: 'Back',
+                  onPressed: () => _handleRootBackPress(context, ref, sessionState),
+                ),
           actions: [
             IconButton(
               icon: const Icon(Icons.directions_car),
@@ -311,7 +316,9 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
     }
 
     // Route to appropriate screen based on node type
-    if (currentNode is HypothesisOptionsNode) {
+    if (currentNode is RootNode) {
+      return _buildRootNodeView(context, currentNode, sessionState);
+    } else if (currentNode is HypothesisOptionsNode) {
       return HypothesisSelectionScreen(node: currentNode);
     } else if (currentNode is TestNode) {
       return TestExecutionScreen(node: currentNode);
@@ -425,6 +432,152 @@ class DiagnosticSessionFlowScreen extends ConsumerWidget {
     if (node is AIGeneratedOptionsNode) return 'Options';
     if (node is DiagnosisNode) return 'Diagnosis';
     return node?.type.name ?? 'Unknown';
+  }
+
+  Widget _buildRootNodeView(
+    BuildContext context,
+    RootNode node,
+    DiagnosticSessionState sessionState,
+  ) {
+    final vehicle = node.vehicleInfo;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppTheme.primaryColor.withAlpha(20),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppTheme.primaryColor.withAlpha(60)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.directions_car, color: AppTheme.primaryColor),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Vehicle',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.primaryColor,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '${vehicle.year ?? ''} ${vehicle.make ?? ''} ${vehicle.model ?? ''}'.trim(),
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                ),
+                if (vehicle.engine != null) ...[
+                  const SizedBox(height: 4),
+                  Text(vehicle.engine!, style: const TextStyle(fontSize: 15, color: AppTheme.mediumGray)),
+                ],
+                if (vehicle.vin != null) ...[
+                  const SizedBox(height: 4),
+                  Text('VIN: ${vehicle.vin}', style: const TextStyle(fontSize: 13, color: AppTheme.mediumGray)),
+                ],
+              ],
+            ),
+          ),
+          if (node.dtcCodes.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            const Text('DTC Codes', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: node.dtcCodes.map((code) => Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppTheme.errorRed.withAlpha(20),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppTheme.errorRed.withAlpha(80)),
+                ),
+                child: Text(code, style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.errorRed)),
+              )).toList(),
+            ),
+          ],
+          if (node.symptoms.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            const Text('Symptoms', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Text(node.symptoms, style: const TextStyle(fontSize: 15, height: 1.5)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _handleRootBackPress(
+    BuildContext context,
+    WidgetRef ref,
+    DiagnosticSessionState sessionState,
+  ) async {
+    if (!sessionState.hasUnsavedChanges) {
+      context.go(AppRouter.home);
+      return;
+    }
+
+    final shouldSave = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('Unsaved Changes'),
+            IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () => Navigator.pop(context, null),
+            ),
+          ],
+        ),
+        content: const Text(
+          'This session has unsaved changes. Would you like to save before leaving?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Don\'t Save'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDB2777),
+            ),
+            child: const Text('Save & Exit'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldSave == null) return;
+
+    if (shouldSave) {
+      try {
+        await ref.read(diagnosticSessionProvider.notifier).saveSessionToDB();
+        if (context.mounted) context.go(AppRouter.home);
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to save: $e'),
+              backgroundColor: AppTheme.errorRed,
+            ),
+          );
+        }
+      }
+    } else {
+      ref.read(diagnosticSessionProvider.notifier).revertUnsavedChanges();
+      if (context.mounted) context.go(AppRouter.home);
+    }
   }
 
   void _showVehicleInfoDialog(
