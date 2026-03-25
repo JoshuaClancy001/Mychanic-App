@@ -4521,27 +4521,20 @@ Then stop - do not provide the requested off-topic information.''';
             // Bottom section - Input and buttons (scrollable when keyboard appears)
             // Hide when showing welcome view (messages are empty)
             if (_messages.isNotEmpty)
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.all(16.0),
-                  decoration: BoxDecoration(
-                    color: AppTheme.backgroundGray,
-                    border: Border(
-                      top: BorderSide(
-                        color: AppTheme.lightGray.withOpacity(0.5),
-                        width: 1,
-                      ),
+              Container(
+                padding: const EdgeInsets.all(16.0),
+                decoration: BoxDecoration(
+                  color: AppTheme.backgroundGray,
+                  border: Border(
+                    top: BorderSide(
+                      color: AppTheme.lightGray.withOpacity(0.5),
+                      width: 1,
                     ),
                   ),
-                  child: SingleChildScrollView(
-                    controller: _inputScrollController,
-                    physics: const ClampingScrollPhysics(),
-                    padding: EdgeInsets.only(
-                      bottom: MediaQuery.of(context).viewInsets.bottom,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                         // Active steps dropdown (if any)
                         if (_activeSteps.isNotEmpty) ...[
                           Column(
@@ -5213,8 +5206,6 @@ Then stop - do not provide the requested off-topic information.''';
                       ],
                     ),
                   ),
-                ),
-              ),
           ],
         ),
       ),
