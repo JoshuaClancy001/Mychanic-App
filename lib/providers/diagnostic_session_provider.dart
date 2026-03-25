@@ -724,15 +724,23 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
           );
 
         case TestAnalysisDecision.continueTesting:
-          // Auto-generate a follow-up test (continuation, not pivot) — child of testResultNode.
+          // Auto-generate a follow-up test — sibling of existing tests under HypothesisSelectedNode.
           final currentHypothesis = ctx.getCurrentHypothesisObject();
           if (currentHypothesis != null) {
+            final hypothesisNode = _findNearestHypothesisSelected(testNode);
+            if (hypothesisNode == null) {
+              state = state.copyWith(
+                isLoading: false,
+                error: 'Failed to find hypothesis node for continuation testing',
+              );
+              break;
+            }
             final testResponse = await aiService.generateTestFromRequest(
               ctx.buildGenerateTestRequest(currentHypothesis),
               sessionId: state.sessionId!,
-              parentId: testResultNode.id,
+              parentId: hypothesisNode.id,
             );
-            testResultNode.addChild(testResponse.test);
+            hypothesisNode.addChild(testResponse.test);
             final newHistoryContinue = state.currentNode != null
                 ? [...state.navigationHistory, state.currentNode!]
                 : state.navigationHistory;
@@ -751,7 +759,15 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
           }
 
         case TestAnalysisDecision.pivot:
-          // Auto-generate new hypotheses — child of testResultNode.
+          // Auto-generate new hypotheses — sibling of original hypotheses under InitialQuestionsNode.
+          final initialQuestionsNode = _findInitialQuestionsNode();
+          if (initialQuestionsNode == null) {
+            state = state.copyWith(
+              isLoading: false,
+              error: 'Failed to find initial questions node for pivot',
+            );
+            break;
+          }
           final pivotResponse = await aiService
               .generatePivotHypothesisFromRequest(
                 ctx.buildGeneratePivotHypothesisRequest(),
@@ -759,12 +775,12 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
           final pivotNode = HypothesisOptionsNode(
             id: _uuid.v4(),
             sessionId: state.sessionId!,
-            parentId: testResultNode.id,
+            parentId: initialQuestionsNode.id,
             options: pivotResponse.hypotheses,
             source: HypothesisSource.aiPivot,
             createdAt: DateTime.now(),
           );
-          testResultNode.addChild(pivotNode);
+          initialQuestionsNode.addChild(pivotNode);
           final newHistoryPivot = state.currentNode != null
               ? [...state.navigationHistory, state.currentNode!]
               : state.navigationHistory;
@@ -798,22 +814,20 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      // Check if this prompt is for generating a new test
-      final parent = _findParent(promptNode);
-      if (promptNode.context.source == PromptSource.test ||
-          parent is TestNode) {
+      // Check if this prompt is for generating a new test.
+      // UserPromptNode (pivot) is now a child of HypothesisSelectedNode, not TestNode.
+      if (promptNode.context.source == PromptSource.test) {
         // Generate a new test — attach as child of the UserPromptNode so the
-        // tree reads: TestNode → UserPromptNode → NewTestNode.
+        // tree reads: HypothesisSelectedNode → UserPromptNode → NewTestNode.
         state = state.copyWith(isLoading: false);
         await generateAlternativeTest(
-          currentTestNode: parent is TestNode
-              ? parent
-              : (state.currentNode as TestNode),
           userRequest: userResponse,
           attachToNode: promptNode,
         );
         return;
       }
+
+      final parent = _findParent(promptNode);
 
       // Check if this prompt is for generating more hypotheses
       if (parent is HypothesisOptionsNode) {
@@ -1053,12 +1067,19 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     navigateToNode(promptNode, pushToHistory: true);
   }
 
-  /// Navigate to a prompt screen to collect context for generating a new test
+  /// Navigate to a prompt screen to collect context for generating a new test.
+  /// The UserPromptNode (pivot) attaches to HypothesisSelectedNode as a sibling of tests.
   void requestNewTest(TestNode testNode) {
+    final hypothesisNode = _findNearestHypothesisSelected(testNode);
+    if (hypothesisNode == null) {
+      state = state.copyWith(error: 'Cannot find hypothesis node to attach pivot');
+      return;
+    }
+
     final promptNode = UserPromptNode(
       id: _uuid.v4(),
       sessionId: state.sessionId!,
-      parentId: testNode.id,
+      parentId: hypothesisNode.id,
       promptText:
           'What additional context can you provide to help generate a new test?\n\nFor example: what you have already tried, specific symptoms you are noticing, tools or equipment available, etc.',
       context: PromptContext(
@@ -1069,8 +1090,8 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       createdAt: DateTime.now(),
     );
 
-    // Add prompt as child of test node
-    testNode.addChild(promptNode);
+    // Add pivot prompt as child of HypothesisSelectedNode (sibling to tests)
+    hypothesisNode.addChild(promptNode);
 
     // Navigate to the prompt with pushToHistory so user can go back
     navigateToNode(promptNode, pushToHistory: true);
@@ -1078,9 +1099,9 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
 
   /// Generate an alternative test based on user request.
   /// If [attachToNode] is provided the new test is added as its child;
-  /// otherwise it falls back to a sibling of [currentTestNode].
+  /// otherwise it falls back to the parent of [currentTestNode].
   Future<void> generateAlternativeTest({
-    required TestNode currentTestNode,
+    TestNode? currentTestNode,
     required String userRequest,
     DecisionNode? attachToNode,
   }) async {
@@ -1095,6 +1116,7 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       if (attachToNode != null) {
         parent = attachToNode;
       } else {
+        if (currentTestNode == null) throw Exception('No attachment node provided');
         final p = _findParent(currentTestNode);
         if (p == null) throw Exception('Cannot find parent node');
         parent = p;
@@ -1358,13 +1380,24 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     try {
       final aiService = DiagnosticAIProvider.getService();
       final ctx = DiagnosticSessionContextBuilder(state);
+
+      // Attach new test to HypothesisSelectedNode as a sibling of existing tests
+      final hypothesisNode = _findNearestHypothesisSelected(pending);
+      if (hypothesisNode == null) {
+        state = state.copyWith(
+          isLoading: false,
+          error: 'Failed to find hypothesis node',
+        );
+        return;
+      }
+
       final testResponse = await aiService.generatePivotTestFromRequest(
         ctx.buildGeneratePivotTestRequest(),
         sessionId: state.sessionId!,
-        parentId: pending.id,
+        parentId: hypothesisNode.id,
       );
 
-      pending.addChild(testResponse.test);
+      hypothesisNode.addChild(testResponse.test);
 
       final newHistory = state.currentNode != null
           ? [...state.navigationHistory, state.currentNode!]
@@ -1390,9 +1423,12 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
     final pending = state.pendingTestResultNode;
     if (pending == null) return;
 
-    // Reuse existing hypothesis options if already generated from this result
-    final existingOptions =
-        pending.children.whereType<HypothesisOptionsNode>().firstOrNull;
+    // Reuse existing hypothesis options if already generated (check InitialQuestionsNode)
+    final initialQuestionsNode = _findInitialQuestionsNode();
+    final existingOptions = initialQuestionsNode?.children
+        .whereType<HypothesisOptionsNode>()
+        .where((n) => n.createdAt.isAfter(pending.createdAt))
+        .firstOrNull;
     if (existingOptions != null) {
       final newHistory = state.currentNode != null
           ? [...state.navigationHistory, state.currentNode!]
@@ -1413,16 +1449,26 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
         ctx.buildGeneratePivotHypothesisRequest(),
       );
 
+      // Attach pivot hypotheses to InitialQuestionsNode as a sibling of the original hypotheses
+      final initialQNode = _findInitialQuestionsNode();
+      if (initialQNode == null) {
+        state = state.copyWith(
+          isLoading: false,
+          error: 'Failed to find initial questions node for pivot hypotheses',
+        );
+        return;
+      }
+
       final pivotNode = HypothesisOptionsNode(
         id: _uuid.v4(),
         sessionId: state.sessionId!,
-        parentId: pending.id,
+        parentId: initialQNode.id,
         options: pivotResponse.hypotheses,
         source: HypothesisSource.aiPivot,
         createdAt: DateTime.now(),
       );
 
-      pending.addChild(pivotNode);
+      initialQNode.addChild(pivotNode);
 
       final newHistory = state.currentNode != null
           ? [...state.navigationHistory, state.currentNode!]
@@ -1577,6 +1623,23 @@ class DiagnosticSessionNotifier extends StateNotifier<DiagnosticSessionState> {
       if (found != null) return found;
     }
     return null;
+  }
+
+  /// Walk up the tree from [node] to find the nearest HypothesisSelectedNode ancestor.
+  HypothesisSelectedNode? _findNearestHypothesisSelected(DecisionNode node) {
+    DecisionNode? current = node;
+    while (current != null) {
+      if (current is HypothesisSelectedNode) return current;
+      current = _findParent(current);
+    }
+    return null;
+  }
+
+  /// Find the InitialQuestionsNode (always a direct child of root).
+  InitialQuestionsNode? _findInitialQuestionsNode() {
+    return state.rootNode?.children
+        .whereType<InitialQuestionsNode>()
+        .firstOrNull;
   }
 
   /// Persist session and root node to database (non-blocking)
