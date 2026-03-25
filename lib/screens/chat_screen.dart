@@ -3842,6 +3842,13 @@ Then stop - do not provide the requested off-topic information.''';
           'Use this feedback to understand what worked and what didn\'t, and adjust your recommendations accordingly.';
     }
 
+    // Enforce language if Spanish mode is active
+    final currentLocale = ref.read(languageProvider);
+    if (currentLocale.languageCode == 'es') {
+      systemContent +=
+          '\n\nIDIOMA CRÍTICO: DEBES responder SIEMPRE en español. Todos los términos técnicos, diagnósticos, procedimientos y cualquier otro contenido deben estar en español. Nunca respondas en inglés.';
+    }
+
     messages.add({'role': 'system', 'content': systemContent});
 
     // RAG: Smart context window - only include last 10 messages (excluding placeholder)
