@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'app.dart';
 import 'services/supabase_service.dart';
+import 'services/notification_service.dart';
 import 'providers/language_provider.dart';
 
 void main() async {
@@ -21,6 +22,8 @@ void main() async {
     // Supabase initialization failed - app requires internet
   }
 
+  // Initialize notifications and request permissions
+  await NotificationService.initialize();
   runApp(
     ProviderScope(
       overrides: [

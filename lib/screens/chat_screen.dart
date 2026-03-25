@@ -30,8 +30,17 @@ import 'package:uuid/uuid.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   final String? sessionId; // Optional session ID to load previous session
+  final Vehicle? initialVehicle; // Vehicle info from previous screen
+  final List<String>? initialDtcCodes; // DTC codes from previous screen
+  final String? initialSymptoms; // Symptoms from previous screen
 
-  const ChatScreen({super.key, this.sessionId});
+  const ChatScreen({
+    super.key,
+    this.sessionId,
+    this.initialVehicle,
+    this.initialDtcCodes,
+    this.initialSymptoms,
+  });
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -106,8 +115,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
 
-      // Check if we have vehicle info from VIN/DTC entry screens
-      if (widget.sessionId == null) {
+      // Check if we have vehicle info from previous screen or providers
+      // Load initial vehicle info first (highest priority)
+      if (widget.initialVehicle != null ||
+          widget.initialDtcCodes != null ||
+          widget.initialSymptoms != null) {
+        // Use vehicle info passed from previous screen
+        _loadInitialVehicleInfo();
+      } else if (widget.sessionId == null) {
+        // Fallback to loading from providers (VIN/DTC entry screens) only for new sessions without initial data
         _loadVehicleInfoFromProviders();
       }
 
@@ -254,6 +270,57 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       setState(() {
         _isLoadingMoreMessages = false;
       });
+    }
+  }
+
+  /// Load vehicle information from initial parameters passed from previous screen
+  void _loadInitialVehicleInfo() {
+    try {
+      if (widget.initialVehicle != null) {
+        setState(() {
+          final vehicle = widget.initialVehicle!;
+          _capturedVIN = vehicle.vin;
+          _decodedVehicle = vehicle;
+          _manualVin = vehicle.vin;
+          _manualYear = vehicle.year?.toString();
+          _manualMake = vehicle.make;
+          _manualModel = vehicle.model;
+          _manualEngine = vehicle.engine;
+          _manualMileage = vehicle.mileage?.toString();
+        });
+      }
+
+      if (widget.initialDtcCodes != null &&
+          widget.initialDtcCodes!.isNotEmpty) {
+        setState(() {
+          _manualDtcCodes = widget.initialDtcCodes!.join(', ');
+        });
+      }
+
+      if (widget.initialSymptoms != null &&
+          widget.initialSymptoms!.isNotEmpty) {
+        setState(() {
+          _manualSymptoms = widget.initialSymptoms;
+        });
+      }
+
+      // Save the vehicle info to Supabase
+      if (widget.initialVehicle != null ||
+          widget.initialDtcCodes != null ||
+          widget.initialSymptoms != null) {
+        _saveVehicleInfo(
+          widget.initialVehicle?.vin ?? '',
+          widget.initialVehicle?.year?.toString() ?? '',
+          widget.initialVehicle?.make ?? '',
+          widget.initialVehicle?.model ?? '',
+          widget.initialVehicle?.engine ?? '',
+          widget.initialVehicle?.mileage?.toString() ?? '',
+          widget.initialDtcCodes?.join(', ') ?? '',
+          widget.initialSymptoms ?? '',
+        );
+      }
+    } catch (e) {
+      // Silently fail - vehicle info is optional
     }
   }
 
@@ -665,7 +732,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             (msg) => {
               'content': msg.text,
               'is_user': msg.isUser,
-              'timestamp': msg.timestamp.toIso8601String(),
+              'timestamp': msg.timestamp.toUtc().toIso8601String(),
               if (msg.imageUrls != null && msg.imageUrls!.isNotEmpty)
                 'image_urls': msg.imageUrls, // Store image URLs
               if (msg.imageAnalysis != null)
@@ -681,7 +748,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           .update({
             'messages_data': messagesJson, // Store as JSONB array
             'message_count': _messages.length,
-            'updated_at': DateTime.now().toIso8601String(),
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', _sessionId!);
 
@@ -1658,9 +1725,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           'dtc_codes': dtcList.isNotEmpty ? dtcList : null,
           'symptoms': symptoms.isNotEmpty ? symptoms : null,
           'status': 'in_progress',
-          'session_started_at': _sessionStartTime?.toIso8601String(),
-          'created_at': _sessionStartTime?.toIso8601String(),
-          'updated_at': DateTime.now().toIso8601String(),
+          'session_started_at': _sessionStartTime?.toUtc().toIso8601String(),
+          'created_at': _sessionStartTime?.toUtc().toIso8601String(),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
         });
       } catch (e) {
         if (mounted) {
@@ -2287,7 +2354,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     'vehicle_year': null,
                     'vehicle_make': null,
                     'vehicle_model': null,
-                    'updated_at': DateTime.now().toIso8601String(),
+                    'updated_at': DateTime.now().toUtc().toIso8601String(),
                   })
                   .eq('id', sessionIdToDelete)
                   .eq(
@@ -2728,7 +2795,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               .from('diagnostic_sessions')
               .update({
                 'status': 'in_progress',
-                'updated_at': DateTime.now().toIso8601String(),
+                'updated_at': DateTime.now().toUtc().toIso8601String(),
               })
               .eq('id', _sessionId!)
               .eq('user_id', currentUser.id);
@@ -2872,7 +2939,7 @@ Example inputs/outputs:
         final vehicleData = json.decode(content);
 
         // Extract fields
-        final year = vehicleData['year'] as int?;
+        final year = vehicleData['year'] as String?;
         final make = vehicleData['make'] as String?;
         final model = vehicleData['model'] as String?;
         final mileage = vehicleData['mileage'] as int?;
@@ -2881,7 +2948,7 @@ Example inputs/outputs:
         if (make != null && make.isNotEmpty) {
           return Vehicle(
             vin: null,
-            year: year,
+            year: year != null ? int.tryParse(year) : null,
             make: make,
             model: model,
             mileage: mileage,
@@ -3537,17 +3604,12 @@ Example inputs/outputs:
   /// Upload selected images to Supabase Storage
   /// Returns list of public URLs or null on failure
   Future<List<String>?> _uploadSelectedImages() async {
-    if (_selectedImages.isEmpty || _sessionId == null) {
-      print('❌ No images or session ID');
-      return null;
-    }
+    if (_selectedImages.isEmpty || _sessionId == null) return null;
 
-    print('📸 Uploading ${_selectedImages.length} images...');
     final uploadedUrls = <String>[];
 
     for (int i = 0; i < _selectedImages.length; i++) {
       final imageFile = _selectedImages[i];
-      print('📤 Uploading image ${i + 1}/${_selectedImages.length}');
 
       try {
         final imageUrl = await _supabaseService.uploadChatImage(
@@ -3557,9 +3619,7 @@ Example inputs/outputs:
 
         if (imageUrl != null) {
           uploadedUrls.add(imageUrl);
-          print('✅ Image ${i + 1} uploaded successfully');
         } else {
-          print('❌ Failed to upload image ${i + 1}');
           // Failed to upload one image - cleanup and return null
           for (final url in uploadedUrls) {
             await _supabaseService.deleteChatImage(url);
@@ -3567,7 +3627,6 @@ Example inputs/outputs:
           return null;
         }
       } catch (e) {
-        print('❌ Error uploading image ${i + 1}: $e');
         // Failed to upload - cleanup and return null
         for (final url in uploadedUrls) {
           await _supabaseService.deleteChatImage(url);
@@ -3576,7 +3635,6 @@ Example inputs/outputs:
       }
     }
 
-    print('✅ All ${uploadedUrls.length} images uploaded successfully');
     return uploadedUrls.isEmpty ? null : uploadedUrls;
   }
 
@@ -3784,6 +3842,13 @@ Then stop - do not provide the requested off-topic information.''';
           'Use this feedback to understand what worked and what didn\'t, and adjust your recommendations accordingly.';
     }
 
+    // Enforce language if Spanish mode is active
+    final currentLocale = ref.read(languageProvider);
+    if (currentLocale.languageCode == 'es') {
+      systemContent +=
+          '\n\nIDIOMA CRÍTICO: DEBES responder SIEMPRE en español. Todos los términos técnicos, diagnósticos, procedimientos y cualquier otro contenido deben estar en español. Nunca respondas en inglés.';
+    }
+
     messages.add({'role': 'system', 'content': systemContent});
 
     // RAG: Smart context window - only include last 10 messages (excluding placeholder)
@@ -3794,12 +3859,6 @@ Then stop - do not provide the requested off-topic information.''';
     final startIndex = totalMessages > contextWindowSize
         ? totalMessages - contextWindowSize
         : 0;
-
-    print('🧠 RAG: Using smart context window');
-    print('   Total messages: $totalMessages');
-    print(
-      '   Context window: ${totalMessages - startIndex} messages (last $contextWindowSize)',
-    );
 
     // Add conversation history with smart windowing
     for (int i = startIndex; i < totalMessages; i++) {
@@ -3820,13 +3879,11 @@ Then stop - do not provide the requested off-topic information.''';
             });
           }
           messages.add({'role': 'user', 'content': contentParts});
-          print('   ✓ Added current message with ${imageUrls.length} images');
         } else {
           messages.add({
             'role': 'user',
             'content': userMessage, // This includes the vehicle context
           });
-          print('   ✓ Added current message (text only)');
         }
       } else if (msg.hasImages && msg.imageAnalysis != null) {
         // RAG: Image caching - use stored description instead of re-sending image
@@ -3839,7 +3896,6 @@ Then stop - do not provide the requested off-topic information.''';
           'role': msg.isUser ? 'user' : 'assistant',
           'content': cachedContext,
         });
-        print('   ✓ Using cached image description (saved ~1500 tokens)');
       } else {
         // Regular message without images
         messages.add({
@@ -4011,8 +4067,6 @@ Then stop - do not provide the requested off-topic information.''';
     final userMessage = _messages[userMessageIndex];
     if (!userMessage.hasImages) return;
 
-    print('🔍 RAG: Extracting image analysis from AI response');
-
     // Extract first paragraph or first 200 chars of AI's visual analysis
     // This is what the AI "saw" in the image - save it for context
     final lines = aiResponse.split('\n');
@@ -4049,9 +4103,6 @@ Then stop - do not provide the requested off-topic information.''';
           imageAnalysis: truncatedAnalysis,
         );
       });
-      print(
-        '   ✓ Cached analysis: "${truncatedAnalysis.substring(0, truncatedAnalysis.length > 50 ? 50 : truncatedAnalysis.length)}..."',
-      );
       _markMessagesUnsaved(); // Save the updated message with analysis
     }
   }
@@ -4176,7 +4227,7 @@ Then stop - do not provide the requested off-topic information.''';
             .from('diagnostic_sessions')
             .update({
               'title': title,
-              'updated_at': DateTime.now().toIso8601String(),
+              'updated_at': DateTime.now().toUtc().toIso8601String(),
             })
             .eq('id', _sessionId!);
       }
@@ -4219,37 +4270,6 @@ Then stop - do not provide the requested off-topic information.''';
             ),
 
             const SizedBox(height: 48),
-
-            // VIN scan button - centered above input field
-            if (_capturedVIN == null)
-              Column(
-                children: [
-                  ElevatedButton.icon(
-                    onPressed: _handleScanCode,
-                    icon: const Icon(Icons.camera_alt, size: 24),
-                    label: Text(
-                      AppLocalizations.of(context)!.scanVin,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.mychanicBlue,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 14,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      elevation: 0,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
-              ),
 
             // Centered input field with rounded edges
             TextField(
@@ -4501,27 +4521,20 @@ Then stop - do not provide the requested off-topic information.''';
             // Bottom section - Input and buttons (scrollable when keyboard appears)
             // Hide when showing welcome view (messages are empty)
             if (_messages.isNotEmpty)
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.all(16.0),
-                  decoration: BoxDecoration(
-                    color: AppTheme.backgroundGray,
-                    border: Border(
-                      top: BorderSide(
-                        color: AppTheme.lightGray.withOpacity(0.5),
-                        width: 1,
-                      ),
+              Container(
+                padding: const EdgeInsets.all(16.0),
+                decoration: BoxDecoration(
+                  color: AppTheme.backgroundGray,
+                  border: Border(
+                    top: BorderSide(
+                      color: AppTheme.lightGray.withOpacity(0.5),
+                      width: 1,
                     ),
                   ),
-                  child: SingleChildScrollView(
-                    controller: _inputScrollController,
-                    physics: const ClampingScrollPhysics(),
-                    padding: EdgeInsets.only(
-                      bottom: MediaQuery.of(context).viewInsets.bottom,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                         // Active steps dropdown (if any)
                         if (_activeSteps.isNotEmpty) ...[
                           Column(
@@ -5193,8 +5206,6 @@ Then stop - do not provide the requested off-topic information.''';
                       ],
                     ),
                   ),
-                ),
-              ),
           ],
         ),
       ),

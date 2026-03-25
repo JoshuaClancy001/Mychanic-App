@@ -20,6 +20,20 @@ enum SessionStatus {
   }
 }
 
+enum NodeType {
+  root,
+  hypothesisOptions,
+  hypothesisSelected,
+  test,
+  testResult,
+  initialQuestions,
+  userPrompt,
+  aiGeneratedOptions,
+  diagnosis;
+
+  String toJsonString() => name;
+}
+
 enum StepStatus {
   pending,
   passed,

@@ -510,18 +510,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dtcCodesHelper => 'Format: Letter + 4 digits (P0301, B0001, etc.)';
 
   @override
-  String get symptomsDescription => 'Symptoms Description';
+  String get symptomsDescription => 'Symptoms / Additional Info';
 
   @override
   String get describeSymptomsPrompt =>
       'Describe what symptoms you\'re experiencing with the vehicle';
 
   @override
-  String get symptomsLabel => 'Symptoms';
+  String get symptomsLabel => 'Symptoms / Additional Info';
 
   @override
   String get symptomsHint =>
-      'e.g., Engine rough idle, check engine light, poor acceleration...';
+      'e.g., Engine rough idle, check engine light, poor acceleration, any additional context...';
 
   @override
   String get describeSymptoms =>
@@ -1208,11 +1208,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addedCodes => 'Added Codes';
 
   @override
-  String get describeSymptomsHeader => 'Describe Symptoms';
+  String get describeSymptomsHeader => 'Symptoms / Additional Info';
 
   @override
   String get whatSymptomsExperiencing =>
-      'What symptoms or issues is the vehicle experiencing?';
+      'What symptoms or issues is the vehicle experiencing? Include any additional context that may help.';
 
   @override
   String get doneEnteringCarInfo => 'Done Entering Car Info';
@@ -1247,7 +1247,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get symptoms => 'Symptoms';
+  String get symptoms => 'Symptoms / Info';
 
   @override
   String get nextStep => 'Next Step';

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../providers/auth_provider.dart';
+import '../screens/app_shell.dart';
 import '../screens/home_screen.dart';
 import '../screens/chat_screen.dart';
 import '../screens/vin_entry_screen.dart';
@@ -11,6 +12,11 @@ import '../screens/diagnostic_summary_screen.dart';
 import '../screens/session_history_screen.dart';
 import '../screens/comprehensive_diagnosis_setup_screen.dart';
 import '../screens/auth/login_screen.dart';
+import '../screens/interactive_diagnostic_sessions/start_diagnostic_session_screen.dart';
+import '../screens/interactive_diagnostic_sessions/select_diagnostic_version_screen.dart';
+import '../screens/interactive_diagnostic_sessions/diagnostic_session_flow_screen.dart';
+import '../screens/interactive_diagnostic_sessions/diagnostic_tree_view_screen.dart';
+import '../screens/settings_screen.dart';
 import '../l10n/app_localizations.dart';
 // import '../screens/auth/signup_screen.dart'; // Disabled - registration now handled via website
 // import '../screens/auth/email_verification_screen.dart'; // Disabled - keeping for potential future use
@@ -99,19 +105,43 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       //   },
       // ),
 
-      // Protected routes
-      GoRoute(
-        path: '/',
-        name: 'chat',
-        builder: (context, state) {
-          final sessionId = state.uri.queryParameters['sessionId'];
-          return ChatScreen(sessionId: sessionId);
+      // Protected routes with bottom navigation shell
+      ShellRoute(
+        builder: (context, state, child) {
+          return AppShell(currentLocation: state.matchedLocation, child: child);
         },
+        routes: [
+          GoRoute(
+            path: '/',
+            name: 'chat',
+            builder: (context, state) {
+              final sessionId = state.uri.queryParameters['sessionId'];
+              return ChatScreen(sessionId: sessionId);
+            },
+          ),
+          GoRoute(
+            path: '/home',
+            name: 'home',
+            builder: (context, state) => const HomeScreen(),
+          ),
+          GoRoute(
+            path: '/sessions',
+            name: 'sessions',
+            builder: (context, state) => const SessionHistoryScreen(),
+          ),
+          GoRoute(
+            path: '/settings',
+            name: 'settings',
+            builder: (context, state) => const SettingsScreen(),
+          ),
+        ],
       ),
+
+      // Other protected routes (without bottom nav)
       GoRoute(
-        path: '/home',
-        name: 'home',
-        builder: (context, state) => const HomeScreen(),
+        path: '/new-session',
+        name: 'new-session',
+        builder: (context, state) => const ComprehensiveDiagnosisSetupScreen(),
       ),
       GoRoute(
         path: '/vin-entry',
@@ -142,6 +172,36 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: '/session-history',
         name: 'session-history',
         builder: (context, state) => const SessionHistoryScreen(),
+      ),
+      GoRoute(
+        path: '/start-diagnostic-session',
+        name: 'start-diagnostic-session',
+        builder: (context, state) => const StartDiagnosticSessionScreen(),
+      ),
+      GoRoute(
+        path: '/select-diagnostic-version',
+        name: 'select-diagnostic-version',
+        builder: (context, state) {
+          final extra = state.extra as Map<String, dynamic>?;
+          return SelectDiagnosticVersionScreen(
+            vehicle: extra?['vehicle'],
+            dtcCodes: extra?['dtcCodes'] ?? [],
+            symptoms: extra?['symptoms'] ?? '',
+          );
+        },
+      ),
+      GoRoute(
+        path: '/interactive-diagnostic-flow',
+        name: 'interactive-diagnostic-flow',
+        builder: (context, state) => const DiagnosticSessionFlowScreen(),
+      ),
+      GoRoute(
+        path: '/diagnostic-tree-view',
+        name: 'diagnostic-tree-view',
+        builder: (context, state) {
+          final isResuming = state.uri.queryParameters['resuming'] == 'true';
+          return DiagnosticTreeViewScreen(isResuming: isResuming);
+        },
       ),
     ],
     errorBuilder: (context, state) {
@@ -175,7 +235,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
 class AppRouter {
   static const String chat = '/';
   static const String home = '/home';
+  static const String sessions = '/sessions';
   static const String login = '/login';
+  static const String newSession = '/new-session';
+  static const String settings = '/settings';
   // static const String signup = '/signup'; // Disabled - registration now handled via website
   // static const String verifyEmail = '/verify-email'; // Disabled
   static const String vinEntry = '/vin-entry';
@@ -184,4 +247,9 @@ class AppRouter {
   static const String diagnosticStepper = '/diagnostic-stepper';
   static const String diagnosticSummary = '/diagnostic-summary';
   static const String sessionHistory = '/session-history';
+  static const String startDiagnosticSession = '/start-diagnostic-session';
+  static const String selectDiagnosticVersion = '/select-diagnostic-version';
+  static const String interactiveDiagnosticFlow =
+      '/interactive-diagnostic-flow';
+  static const String diagnosticTreeView = '/diagnostic-tree-view';
 }

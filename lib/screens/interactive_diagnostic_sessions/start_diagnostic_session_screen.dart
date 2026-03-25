@@ -1,0 +1,360 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mychanic/models/vehicle.dart';
+import 'package:mychanic/providers/diagnostic_session_provider.dart';
+import 'package:mychanic/providers/vin_provider.dart';
+import 'package:mychanic/services/diagnostic_ai_provider.dart';
+import 'package:mychanic/utils/app_theme.dart';
+import 'package:mychanic/screens/interactive_diagnostic_sessions/select_diagnostic_version_screen.dart';
+import 'package:mychanic/widgets/vin_camera_picker.dart';
+
+/// Entry screen to start a new interactive diagnostic session
+class StartDiagnosticSessionScreen extends ConsumerStatefulWidget {
+  const StartDiagnosticSessionScreen({super.key});
+
+  @override
+  ConsumerState<StartDiagnosticSessionScreen> createState() =>
+      _StartDiagnosticSessionScreenState();
+}
+
+class _StartDiagnosticSessionScreenState
+    extends ConsumerState<StartDiagnosticSessionScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _yearController = TextEditingController();
+  final _makeController = TextEditingController();
+  final _modelController = TextEditingController();
+  final _vinController = TextEditingController();
+  final _dtcController = TextEditingController();
+  final _symptomsController = TextEditingController();
+
+  final List<String> _dtcCodes = [];
+
+  @override
+  void initState() {
+    super.initState();
+    DiagnosticAIProvider.setMode(DiagnosticAIMode.real);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showVinScanner());
+  }
+
+  void _showVinScanner() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => VinCameraPicker(
+        onVinCaptured: (vin) {
+          Navigator.of(context).pop();
+          _vinController.text = vin;
+          // Trigger async VIN decoding — result handled via _populateFromVinState
+          ref.read(vinStateProvider.notifier).updateVin(vin);
+        },
+        onCancel: () => Navigator.of(context).pop(),
+      ),
+    );
+  }
+
+  void _populateFromVinState(VinState vinState) {
+    final vehicle = vinState.currentVehicle;
+    if (vehicle == null) return;
+    if (vehicle.year != null) _yearController.text = vehicle.year.toString();
+    if (vehicle.make != null) _makeController.text = vehicle.make!;
+    if (vehicle.model != null) _modelController.text = vehicle.model!;
+  }
+
+  @override
+  void dispose() {
+    _yearController.dispose();
+    _makeController.dispose();
+    _modelController.dispose();
+    _vinController.dispose();
+    _dtcController.dispose();
+    _symptomsController.dispose();
+    super.dispose();
+  }
+
+  void _addDtcCode() {
+    final code = _dtcController.text.trim().toUpperCase();
+    if (code.isNotEmpty && !_dtcCodes.contains(code)) {
+      setState(() {
+        _dtcCodes.add(code);
+        _dtcController.clear();
+      });
+    }
+  }
+
+  void _removeDtcCode(String code) {
+    setState(() {
+      _dtcCodes.remove(code);
+    });
+  }
+
+  Future<void> _startSession() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (_dtcCodes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please add at least one DTC code')),
+      );
+      return;
+    }
+
+    final vehicle = Vehicle(
+      year: int.parse(_yearController.text),
+      make: _makeController.text.trim(),
+      model: _modelController.text.trim(),
+      vin: _vinController.text.trim(),
+    );
+
+    final symptoms = _symptomsController.text.trim();
+
+    // Navigate to version selection screen
+    if (mounted) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => SelectDiagnosticVersionScreen(
+            vehicle: vehicle,
+            dtcCodes: _dtcCodes,
+            symptoms: symptoms,
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sessionState = ref.watch(diagnosticSessionProvider);
+
+    ref.listen<VinState>(vinStateProvider, (_, next) {
+      if (next.currentVehicle != null && !next.isDecoding) {
+        _populateFromVinState(next);
+      }
+    });
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Start Diagnostic Session'),
+        backgroundColor: AppTheme.mychanicBlue,
+        foregroundColor: Colors.white,
+      ),
+      body: sessionState.isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Vehicle Information
+                    const Text(
+                      'Vehicle Information',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.charcoal,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _yearController,
+                            decoration: const InputDecoration(
+                              labelText: 'Year',
+                              border: OutlineInputBorder(),
+                              prefixIcon: Icon(Icons.calendar_today),
+                            ),
+                            keyboardType: TextInputType.number,
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return 'Required';
+                              }
+                              final year = int.tryParse(value);
+                              if (year == null || year < 1900 || year > 2030) {
+                                return 'Invalid year';
+                              }
+                              return null;
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 2,
+                          child: TextFormField(
+                            controller: _makeController,
+                            decoration: const InputDecoration(
+                              labelText: 'Make',
+                              border: OutlineInputBorder(),
+                              prefixIcon: Icon(Icons.directions_car),
+                            ),
+                            validator: (value) =>
+                                value?.isEmpty ?? true ? 'Required' : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _modelController,
+                      decoration: const InputDecoration(
+                        labelText: 'Model',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.build),
+                      ),
+                      validator: (value) =>
+                          value?.isEmpty ?? true ? 'Required' : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _vinController,
+                      decoration: InputDecoration(
+                        labelText: 'VIN (Optional)',
+                        border: const OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.vpn_key),
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.camera_alt, color: AppTheme.primaryColor),
+                          onPressed: _showVinScanner,
+                          tooltip: 'Scan VIN',
+                        ),
+                      ),
+                      maxLength: 17,
+                      textCapitalization: TextCapitalization.characters,
+                    ),
+                    const SizedBox(height: 24),
+
+                    // DTC Codes
+                    const Text(
+                      'Diagnostic Trouble Codes',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.charcoal,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _dtcController,
+                            decoration: InputDecoration(
+                              labelText: 'DTC Code',
+                              border: const OutlineInputBorder(),
+                              prefixIcon: const Icon(
+                                Icons.code,
+                                color: AppTheme.primaryColor,
+                              ),
+                              hintText: 'e.g., P0101',
+                              suffixIcon: IconButton(
+                                icon: const Icon(Icons.add_circle),
+                                onPressed: _addDtcCode,
+                              ),
+                            ),
+                            textCapitalization: TextCapitalization.characters,
+                            onFieldSubmitted: (_) => _addDtcCode(),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    if (_dtcCodes.isNotEmpty)
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: _dtcCodes.map((code) {
+                          return Chip(
+                            label: Text(code),
+                            backgroundColor: AppTheme.primaryColor.withOpacity(
+                              0.2,
+                            ),
+                            deleteIcon: const Icon(Icons.close, size: 18),
+                            onDeleted: () => _removeDtcCode(code),
+                          );
+                        }).toList(),
+                      ),
+                    const SizedBox(height: 24),
+
+                    // Symptoms
+                    const Text(
+                      'Symptoms',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.charcoal,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _symptomsController,
+                      decoration: const InputDecoration(
+                        labelText: 'Describe the symptoms',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.description),
+                        hintText: 'e.g., Engine rough idle, poor acceleration',
+                      ),
+                      maxLines: 3,
+                      validator: (value) =>
+                          value?.isEmpty ?? true ? 'Required' : null,
+                    ),
+                    const SizedBox(height: 32),
+
+                    // Start Button
+                    ElevatedButton(
+                      onPressed: _startSession,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primaryColor,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 18),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        elevation: 0,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.play_arrow),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Start Diagnostic Session',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    if (sessionState.error != null) ...[
+                      const SizedBox(height: 16),
+                      Card(
+                        color: AppTheme.errorRed.withOpacity(0.1),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.error, color: AppTheme.errorRed),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  sessionState.error!,
+                                  style: const TextStyle(
+                                    color: AppTheme.errorRed,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+}

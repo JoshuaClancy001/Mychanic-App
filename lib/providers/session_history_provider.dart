@@ -1,53 +1,87 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/diagnostic_session.dart';
-import '../models/enums.dart';
 import '../services/supabase_service.dart';
+import '../services/interactive_diagnostic_repository.dart';
+import 'auth_provider.dart';
+
+/// Filter for session type (chat vs interactive)
+enum SessionTypeFilter { all, chatSessions, interactiveSessions }
+
+extension SessionTypeFilterExtension on SessionTypeFilter {
+  String get displayName {
+    switch (this) {
+      case SessionTypeFilter.all:
+        return 'All Sessions';
+      case SessionTypeFilter.chatSessions:
+        return 'Chat Only';
+      case SessionTypeFilter.interactiveSessions:
+        return 'Interactive Only';
+    }
+  }
+}
 
 /// State for session history management
 class SessionHistoryState {
   final List<DiagnosticSession> sessions;
+  final List<Map<String, dynamic>> interactiveSessions;
   final bool isLoading;
   final String? errorMessage;
   final String searchQuery;
   final SessionFilter filter;
+  final SessionTypeFilter sessionTypeFilter;
   final Set<String>
   chatSearchMatchingIds; // Session IDs matching chat message search
 
   const SessionHistoryState({
     this.sessions = const [],
+    this.interactiveSessions = const [],
     this.isLoading = false,
     this.errorMessage,
     this.searchQuery = '',
     this.filter = SessionFilter.all,
+    this.sessionTypeFilter = SessionTypeFilter.all,
     this.chatSearchMatchingIds = const {},
   });
 
   SessionHistoryState copyWith({
     List<DiagnosticSession>? sessions,
+    List<Map<String, dynamic>>? interactiveSessions,
     bool? isLoading,
     String? errorMessage,
     String? searchQuery,
     SessionFilter? filter,
+    SessionTypeFilter? sessionTypeFilter,
     Set<String>? chatSearchMatchingIds,
   }) {
     return SessionHistoryState(
       sessions: sessions ?? this.sessions,
+      interactiveSessions: interactiveSessions ?? this.interactiveSessions,
       isLoading: isLoading ?? this.isLoading,
       errorMessage: errorMessage,
       searchQuery: searchQuery ?? this.searchQuery,
       filter: filter ?? this.filter,
+      sessionTypeFilter: sessionTypeFilter ?? this.sessionTypeFilter,
       chatSearchMatchingIds:
           chatSearchMatchingIds ?? this.chatSearchMatchingIds,
     );
   }
 
-  List<DiagnosticSession> get filteredSessions {
-    var filtered = sessions;
+  /// Get combined list of all sessions (both types) with filtering applied
+  /// Returns List<dynamic> where items are either DiagnosticSession or Map<String, dynamic>
+  List<DiagnosticSession> get filteredChatSessions {
+    var chatFiltered = sessions;
 
-    // Apply search filter
+    // Apply session type filter
+    final includeChatSessions =
+        sessionTypeFilter == SessionTypeFilter.all ||
+        sessionTypeFilter == SessionTypeFilter.chatSessions;
+
+    if (!includeChatSessions) chatFiltered = [];
+
+    // Apply search filter to chat sessions
     if (searchQuery.isNotEmpty) {
       final query = searchQuery.toLowerCase();
-      filtered = filtered.where((session) {
+      chatFiltered = chatFiltered.where((session) {
         // Search through session metadata
         final metadataMatch =
             (session.vehicle.vin?.toLowerCase() ?? '').contains(query) ||
@@ -59,28 +93,126 @@ class SessionHistoryState {
 
         if (metadataMatch) return true;
 
-        // Search through chat messages - check if this session ID matched the chat search
+        // Search through chat messages
         return chatSearchMatchingIds.contains(session.id);
       }).toList();
     }
 
-    // Apply status filter
+    // Apply status filter to chat sessions
     switch (filter) {
       case SessionFilter.completed:
-        filtered = filtered.where((s) => s.isCompleted).toList();
+        chatFiltered = chatFiltered.where((s) => s.isCompleted).toList();
         break;
       case SessionFilter.inProgress:
-        filtered = filtered.where((s) => !s.isCompleted).toList();
+        chatFiltered = chatFiltered.where((s) => !s.isCompleted).toList();
         break;
       case SessionFilter.all:
         break;
     }
 
-    return filtered;
+    return chatFiltered;
+  }
+
+  List<Map<String, dynamic>> get filteredInteractiveSessions {
+    var interactiveFiltered = interactiveSessions;
+
+    // Apply session type filter
+    final includeInteractiveSessions =
+        sessionTypeFilter == SessionTypeFilter.all ||
+        sessionTypeFilter == SessionTypeFilter.interactiveSessions;
+
+    if (!includeInteractiveSessions) interactiveFiltered = [];
+
+    // Apply search filter to interactive sessions
+    // Note: Interactive sessions store vehicle info denormalized (vin, vehicle_year, vehicle_make, vehicle_model)
+    if (searchQuery.isNotEmpty) {
+      final query = searchQuery.toLowerCase();
+      interactiveFiltered = interactiveFiltered.where((session) {
+        final vin = session['vin']?.toString().toLowerCase() ?? '';
+        final vehicleYear = session['vehicle_year']?.toString() ?? '';
+        final vehicleMake =
+            session['vehicle_make']?.toString().toLowerCase() ?? '';
+        final vehicleModel =
+            session['vehicle_model']?.toString().toLowerCase() ?? '';
+        final dtcCodes = session['dtc_codes'] as List?;
+        final symptoms = session['symptoms']?.toString().toLowerCase() ?? '';
+
+        final metadataMatch =
+            vin.contains(query) ||
+            vehicleYear.contains(query) ||
+            vehicleMake.contains(query) ||
+            vehicleModel.contains(query) ||
+            (dtcCodes?.join(',').toLowerCase() ?? '').contains(query) ||
+            symptoms.contains(query);
+
+        return metadataMatch;
+      }).toList();
+    }
+
+    // Apply status filter to interactive sessions
+    switch (filter) {
+      case SessionFilter.completed:
+        interactiveFiltered = interactiveFiltered.where((s) {
+          final status = s['status'] as String?;
+          return status == 'completed';
+        }).toList();
+        break;
+      case SessionFilter.inProgress:
+        interactiveFiltered = interactiveFiltered.where((s) {
+          final status = s['status'] as String?;
+          return status != 'completed';
+        }).toList();
+        break;
+      case SessionFilter.all:
+        break;
+    }
+
+    return interactiveFiltered;
+  }
+
+  List<dynamic> get filteredSessions {
+    final chatFiltered = filteredChatSessions;
+    final interactiveFiltered = filteredInteractiveSessions;
+
+    // Combine and return (sort by created_at descending)
+    final combined = [...chatFiltered, ...interactiveFiltered];
+    combined.sort((a, b) {
+      DateTime aTime;
+      DateTime bTime;
+
+      if (a is DiagnosticSession) {
+        aTime = a.createdAt;
+      } else {
+        final aMap = a as Map<String, dynamic>;
+        final aTimestamp = aMap['created_at'];
+        aTime =
+            (aTimestamp is int
+                    ? DateTime.fromMillisecondsSinceEpoch(aTimestamp)
+                    : DateTime.parse(aTimestamp as String))
+                .toLocal();
+      }
+
+      if (b is DiagnosticSession) {
+        bTime = b.createdAt;
+      } else {
+        final bMap = b as Map<String, dynamic>;
+        final bTimestamp = bMap['created_at'];
+        bTime =
+            (bTimestamp is int
+                    ? DateTime.fromMillisecondsSinceEpoch(bTimestamp)
+                    : DateTime.parse(bTimestamp as String))
+                .toLocal();
+      }
+
+      return bTime.compareTo(aTime); // Descending order
+    });
+
+    return combined;
   }
 
   bool get hasError => errorMessage != null;
-  bool get isEmpty => sessions.isEmpty && !isLoading;
+  bool get isEmpty =>
+      sessions.isEmpty && interactiveSessions.isEmpty && !isLoading;
   bool get hasSearchResults =>
       searchQuery.isNotEmpty && filteredSessions.isNotEmpty;
   bool get hasNoSearchResults =>
@@ -116,14 +248,20 @@ extension SessionFilterExtension on SessionFilter {
 /// Session history notifier - Supabase-only (no local SQLite)
 class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
   final SupabaseService _supabaseService;
+  final InteractiveDiagnosticRepository _interactiveRepository;
+  final Ref _ref;
 
-  SessionHistoryNotifier(this._supabaseService)
-    : super(const SessionHistoryState());
+  SessionHistoryNotifier(
+    this._supabaseService,
+    this._interactiveRepository,
+    this._ref,
+  ) : super(const SessionHistoryState());
 
-  /// Load sessions from Supabase
+  /// Load sessions from Supabase (both chat and interactive)
   Future<void> loadSessions() async {
     // Don't show loading if we already have data (prevents flash)
-    final shouldShowLoading = state.sessions.isEmpty;
+    final shouldShowLoading =
+        state.sessions.isEmpty && state.interactiveSessions.isEmpty;
     if (shouldShowLoading) {
       state = state.copyWith(isLoading: true, errorMessage: null);
     }
@@ -138,8 +276,25 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
         return;
       }
 
-      final sessions = await _supabaseService.downloadSessions();
-      state = state.copyWith(sessions: sessions, isLoading: false);
+      // Load chat sessions
+      final chatSessions = await _supabaseService.downloadSessions();
+
+      // Load interactive sessions for current user
+      // Use _ref.read() for async operations (not _ref.watch())
+      final currentUser = _ref.read(currentUserProvider);
+      List<Map<String, dynamic>> interactiveSessions = [];
+
+      if (currentUser?.id != null) {
+        interactiveSessions = await _interactiveRepository.loadUserSessions(
+          currentUser!.id,
+        );
+      }
+
+      state = state.copyWith(
+        sessions: chatSessions,
+        interactiveSessions: interactiveSessions,
+        isLoading: false,
+      );
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
@@ -149,6 +304,7 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
   }
 
   /// Refresh sessions from Supabase (pull-to-refresh)
+  /// Loads both chat and interactive sessions
   Future<void> refreshSessions() async {
     state = state.copyWith(isLoading: true, errorMessage: null);
 
@@ -161,9 +317,23 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
         return;
       }
 
-      final sessions = await _supabaseService.downloadSessions();
+      // Load chat sessions
+      final chatSessions = await _supabaseService.downloadSessions();
+
+      // Load interactive sessions for current user
+      // Use _ref.read() for async operations (not _ref.watch())
+      final currentUser = _ref.read(currentUserProvider);
+      List<Map<String, dynamic>> interactiveSessions = [];
+
+      if (currentUser?.id != null) {
+        interactiveSessions = await _interactiveRepository.loadUserSessions(
+          currentUser!.id,
+        );
+      }
+
       state = state.copyWith(
-        sessions: sessions,
+        sessions: chatSessions,
+        interactiveSessions: interactiveSessions,
         isLoading: false,
         errorMessage: null,
       );
@@ -196,15 +366,13 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
             .select('id')
             .ilike('messages_data::text', '%$query%');
 
-        if (results != null) {
-          final matchingIds = results.map((row) => row['id'] as String).toSet();
+        final matchingIds = results.map((row) => row['id'] as String).toSet();
 
-          // Update state with matching session IDs
-          state = state.copyWith(
-            searchQuery: query,
-            chatSearchMatchingIds: matchingIds,
-          );
-        }
+        // Update state with matching session IDs
+        state = state.copyWith(
+          searchQuery: query,
+          chatSearchMatchingIds: matchingIds,
+        );
       }
     } catch (e) {
       // Continue with metadata-only search on error
@@ -216,9 +384,14 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
     state = state.copyWith(searchQuery: '', chatSearchMatchingIds: {});
   }
 
-  /// Set filter
+  /// Set status filter (completed/inProgress/all)
   void setFilter(SessionFilter filter) {
     state = state.copyWith(filter: filter);
+  }
+
+  /// Set session type filter (chat/interactive/all)
+  void setSessionTypeFilter(SessionTypeFilter filter) {
+    state = state.copyWith(sessionTypeFilter: filter);
   }
 
   /// Delete a session from Supabase
@@ -293,7 +466,6 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
         (s) => s.id == sessionId,
         orElse: () => throw Exception('Session not found'),
       );
-      if (session == null) return null;
 
       // For now, return JSON string
       // In a real app, you'd implement PDF/CSV export
@@ -317,12 +489,17 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
 final sessionHistoryProvider =
     StateNotifierProvider<SessionHistoryNotifier, SessionHistoryState>((ref) {
       final supabaseService = SupabaseService();
+      final interactiveRepository = InteractiveDiagnosticRepository();
 
-      return SessionHistoryNotifier(supabaseService);
+      return SessionHistoryNotifier(
+        supabaseService,
+        interactiveRepository,
+        ref,
+      );
     });
 
 /// Convenience providers
-final filteredSessionsProvider = Provider<List<DiagnosticSession>>((ref) {
+final filteredSessionsProvider = Provider<List<dynamic>>((ref) {
   return ref.watch(sessionHistoryProvider).filteredSessions;
 });
 
@@ -331,8 +508,9 @@ final filteredSessionsProvider = Provider<List<DiagnosticSession>>((ref) {
 final sessionStatisticsProvider = Provider<Map<String, dynamic>>((ref) {
   final state = ref.watch(sessionHistoryProvider);
   final sessions = state.sessions;
+  final interactiveSessions = state.interactiveSessions;
 
-  if (sessions.isEmpty) {
+  if (sessions.isEmpty && interactiveSessions.isEmpty) {
     return {
       'total': 0,
       'completed': 0,
@@ -379,7 +557,7 @@ final sessionStatisticsProvider = Provider<Map<String, dynamic>>((ref) {
       : 'None';
 
   return {
-    'total': sessions.length,
+    'total': sessions.length + interactiveSessions.length,
     'completed': completedSessions,
     'inProgress': inProgressSessions,
     'completion_rate': completionRate,

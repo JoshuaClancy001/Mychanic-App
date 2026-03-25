@@ -158,7 +158,6 @@ class SupabaseService {
           rethrow;
         }
       }
-
       return sessions;
     } catch (e) {
       // Failed to download sessions
@@ -420,7 +419,7 @@ class SupabaseService {
         'response_time_ms': responseTimeMs,
         'model_used': modelUsed,
         'metadata': metadata,
-        'timestamp': DateTime.now().toIso8601String(),
+        'timestamp': DateTime.now().toUtc().toUtc().toIso8601String(),
       });
       return true;
     } catch (e) {
@@ -490,7 +489,7 @@ class SupabaseService {
             existingData?['step_index'] ?? stepIndex, // Preserve original index
         'rating': rating,
         'is_working': isWorking,
-        'rated_at': DateTime.now().toIso8601String(),
+        'rated_at': DateTime.now().toUtc().toIso8601String(),
       };
 
       // Update the session with new step_ratings
@@ -498,7 +497,7 @@ class SupabaseService {
           .from('diagnostic_sessions')
           .update({
             'step_ratings': stepRatings,
-            'updated_at': DateTime.now().toIso8601String(),
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', sessionId)
           .eq('user_id', currentUser.id);
@@ -532,7 +531,7 @@ class SupabaseService {
         'total_steps_rated': totalStepsRated,
         'thumbs_up_count': thumbsUpCount,
         'thumbs_down_count': thumbsDownCount,
-        'created_at': DateTime.now().toIso8601String(),
+        'created_at': DateTime.now().toUtc().toIso8601String(),
       });
       return true;
     } catch (e) {
@@ -565,12 +564,14 @@ class SupabaseService {
             'status': 'completed',
             'overall_rating': overallRating,
             'overall_feedback': overallFeedback,
-            'completed_at': (completedAt ?? DateTime.now()).toIso8601String(),
+            'completed_at': (completedAt ?? DateTime.now())
+                .toUtc()
+                .toIso8601String(),
             'session_duration_minutes': sessionDurationMinutes,
             'identified_issue': identifiedIssue,
             'parts_replaced': partsReplaced,
             'resolution_status': resolutionStatus,
-            'updated_at': DateTime.now().toIso8601String(),
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', sessionId)
           .eq(
@@ -722,57 +723,36 @@ class SupabaseService {
     required String imagePath,
     required String sessionId,
   }) async {
-    if (!isAvailable) {
-      print('❌ Supabase not available');
-      return null;
-    }
+    if (!isAvailable) return null;
 
     try {
       final currentUser = client.auth.currentUser;
-      if (currentUser == null) {
-        print('❌ No authenticated user');
-        return null;
-      }
-
-      print('📤 Uploading image: $imagePath');
-      print('👤 User ID: ${currentUser.id}');
-      print('📁 Session ID: $sessionId');
+      if (currentUser == null) return null;
 
       // Generate unique filename
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final fileName = '${timestamp}_${imagePath.split('/').last}';
       final storagePath = '${currentUser.id}/$sessionId/$fileName';
-      print('🗂️ Storage path: $storagePath');
 
       // Read the image file as bytes
       final bytes = await _readFileAsBytes(imagePath);
-      if (bytes == null) {
-        print('❌ Failed to read file as bytes');
-        return null;
-      }
-      print('✅ Read ${bytes.length} bytes');
+      if (bytes == null) return null;
 
       // Convert List<int> to Uint8List
       final uint8bytes = Uint8List.fromList(bytes);
 
       // Upload to Supabase Storage
-      print('⬆️ Uploading to Supabase Storage...');
       await client.storage
           .from('chat_images')
           .uploadBinary(storagePath, uint8bytes);
-
-      print('✅ Upload successful');
 
       // Get public URL
       final publicUrl = client.storage
           .from('chat_images')
           .getPublicUrl(storagePath);
 
-      print('🔗 Public URL: $publicUrl');
       return publicUrl;
-    } catch (e, stackTrace) {
-      print('❌ Failed to upload chat image: $e');
-      print('Stack trace: $stackTrace');
+    } catch (e) {
       return null;
     }
   }

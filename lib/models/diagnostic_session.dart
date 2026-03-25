@@ -103,7 +103,8 @@ class DiagnosticSession {
       'status': status.toJson(),
       'created_at': createdAt.toIso8601String(),
       'updated_at':
-          updatedAt?.toIso8601String() ?? DateTime.now().toIso8601String(),
+          updatedAt?.toUtc().toIso8601String() ??
+          DateTime.now().toUtc().toIso8601String(),
     };
   }
 
@@ -147,12 +148,14 @@ class DiagnosticSession {
       syncStatus: map['sync_status'] != null
           ? SyncStatus.fromJson(map['sync_status'])
           : SyncStatus.localOnly,
-      createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] ?? 0),
+      createdAt: DateTime.fromMillisecondsSinceEpoch(
+        map['created_at'] ?? 0,
+      ).toLocal(),
       updatedAt: map['updated_at'] != null
-          ? DateTime.fromMillisecondsSinceEpoch(map['updated_at'])
+          ? DateTime.fromMillisecondsSinceEpoch(map['updated_at']).toLocal()
           : null,
       completedAt: map['completed_at'] != null
-          ? DateTime.fromMillisecondsSinceEpoch(map['completed_at'])
+          ? DateTime.fromMillisecondsSinceEpoch(map['completed_at']).toLocal()
           : null,
     );
   }
@@ -187,13 +190,15 @@ class DiagnosticSession {
         }
       }
 
-      // Parse created_at - Supabase returns it as integer (milliseconds)
+      // Parse created_at - Supabase returns it as ISO 8601 string (UTC)
       DateTime createdAt;
       final createdAtValue = map['created_at'];
       if (createdAtValue is int) {
-        createdAt = DateTime.fromMillisecondsSinceEpoch(createdAtValue);
+        createdAt = DateTime.fromMillisecondsSinceEpoch(
+          createdAtValue,
+        ).toLocal();
       } else if (createdAtValue is String) {
-        createdAt = DateTime.parse(createdAtValue);
+        createdAt = DateTime.parse(createdAtValue).toLocal();
       } else {
         createdAt = DateTime.now();
       }
@@ -203,9 +208,11 @@ class DiagnosticSession {
       if (map['updated_at'] != null) {
         final updatedAtValue = map['updated_at'];
         if (updatedAtValue is int) {
-          updatedAt = DateTime.fromMillisecondsSinceEpoch(updatedAtValue);
+          updatedAt = DateTime.fromMillisecondsSinceEpoch(
+            updatedAtValue,
+          ).toLocal();
         } else if (updatedAtValue is String) {
-          updatedAt = DateTime.parse(updatedAtValue);
+          updatedAt = DateTime.parse(updatedAtValue).toLocal();
         }
       }
 
@@ -231,8 +238,6 @@ class DiagnosticSession {
         updatedAt: updatedAt,
       );
     } catch (e) {
-      print('❌ Error parsing Supabase session: $e');
-      print('📋 Map data: $map');
       rethrow;
     }
   }

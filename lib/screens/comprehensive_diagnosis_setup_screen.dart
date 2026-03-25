@@ -4,13 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/vin_provider.dart';
-import '../providers/dtc_provider.dart';
 import '../utils/app_theme.dart';
-import '../utils/app_router.dart';
 import '../utils/vin_validator.dart';
 import '../utils/dtc_validator.dart';
 import '../models/vehicle.dart';
 import '../widgets/vin_camera_picker.dart';
+import 'interactive_diagnostic_sessions/select_diagnostic_version_screen.dart';
 
 class ComprehensiveDiagnosisSetupScreen extends ConsumerStatefulWidget {
   const ComprehensiveDiagnosisSetupScreen({super.key});
@@ -38,9 +37,9 @@ class _ComprehensiveDiagnosisSetupScreenState
     super.initState();
     _vinController.addListener(_onVinChanged);
 
-    // Open VIN scanner automatically on first load
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _showVinScanner();
+    // Open VIN scanner automatically on first load — delay to let route animation finish
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (mounted) _showVinScanner();
     });
   }
 
@@ -170,15 +169,18 @@ class _ComprehensiveDiagnosisSetupScreenState
       return;
     }
 
-    // Update the DTC provider with the added codes and symptoms
-    final dtcInput = _addedDtcCodes.join(', ');
-    ref.read(dtcStateProvider.notifier).updateDtcInput(dtcInput);
-    ref
-        .read(dtcStateProvider.notifier)
-        .updateSymptoms(_symptomsController.text.trim());
+    final vehicle = vinState.currentVehicle!;
+    final symptoms = _symptomsController.text.trim();
 
-    // Navigate to chat screen (describe your car problem)
-    context.push(AppRouter.chat);
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SelectDiagnosticVersionScreen(
+          vehicle: vehicle,
+          dtcCodes: _addedDtcCodes,
+          symptoms: symptoms,
+        ),
+      ),
+    );
   }
 
   @override
@@ -202,7 +204,13 @@ class _ComprehensiveDiagnosisSetupScreenState
           foregroundColor: Colors.white,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
-            onPressed: () => context.pop(),
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/home');
+              }
+            },
           ),
         ),
         body: SingleChildScrollView(

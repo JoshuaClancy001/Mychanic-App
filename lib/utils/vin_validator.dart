@@ -114,7 +114,7 @@ class VinValidator {
       wmi: vinUpper.substring(0, 3),           // World Manufacturer Identifier
       vds: vinUpper.substring(3, 9),           // Vehicle Descriptor Section  
       vis: vinUpper.substring(9, 17),          // Vehicle Identifier Section
-      modelYear: _decodeModelYear(vinUpper[9]), // Position 10 (index 9)
+      modelYear: int.tryParse(vinUpper[9]), // Position 10 (index 9)
       plantCode: vinUpper[10],                 // Manufacturing plant
       countryCode: _decodeCountryCode(vinUpper[0]),
       manufacturerHint: _getManufacturerHint(vinUpper.substring(0, 3)),
@@ -122,7 +122,7 @@ class VinValidator {
   }
 
   /// Decode model year from VIN position 10
-  static int? _decodeModelYear(String yearCode) {
+  static String? _decodeModelYear(String yearCode) {
     // Model year encoding (30-year cycle)
     // First cycle: 1980-2009, Second cycle: 2010-2039
     const baseCycleYears = {
@@ -138,10 +138,10 @@ class VinValidator {
     // If base year is before 1994, assume it's from the second cycle (add 30 years)
     // This handles the VIN standard that started in 1981
     if (baseYear < 1994) {
-      return baseYear + 30;
+      return (baseYear + 30).toString();
     }
     
-    return baseYear;
+    return baseYear.toString();
   }
 
   /// Get country from first character

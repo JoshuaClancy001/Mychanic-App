@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/chat_message.dart';
 import '../models/diagnostic_step.dart';
@@ -5,6 +6,7 @@ import '../models/vehicle.dart';
 import '../services/chat_service.dart';
 import '../services/openai_service.dart';
 import '../services/conversation_tracker.dart';
+import '../services/vehicle_repository.dart';
 // Note: These providers are referenced but need to be created
 // For now, we'll create mock providers for the chat functionality
 
@@ -51,6 +53,7 @@ class ChatStateNotifier extends StateNotifier<ChatState> {
         symptoms: symptoms,
         errorMessage: null,
       );
+  
     } catch (e) {
       state = state.copyWith(
         status: ChatStatus.error,

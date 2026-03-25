@@ -36,8 +36,6 @@ class DatabaseService {
         onUpgrade: _onUpgrade,
       );
     } catch (e) {
-      print('❌ Database init failed: $e');
-      print('🔧 Attempting to rebuild database...');
       
       // Nuclear option: Delete and recreate database
       await deleteDatabase(path);
@@ -56,14 +54,11 @@ class DatabaseService {
     final documentsDirectory = await getDatabasesPath();
     final path = join(documentsDirectory, _databaseName);
     
-    print('🔧 Rebuilding database...');
     await _database?.close();
     _database = null;
     
     await deleteDatabase(path);
     _database = await _initDatabase();
-    
-    print('✅ Database rebuilt successfully');
   }
 
   // Create tables
@@ -193,7 +188,6 @@ class DatabaseService {
         await db.execute('ALTER TABLE $_tableSessions ADD COLUMN title TEXT');
       } catch (e) {
         // Column might already exist, ignore error
-        print('⚠️ Migration v6: title column might already exist: $e');
       }
     }
     
@@ -204,7 +198,6 @@ class DatabaseService {
         await db.execute('ALTER TABLE $_tableSessions ADD COLUMN title TEXT');
       } catch (e) {
         // Column already exists, this is fine
-        print('✅ Migration v7: title column already exists');
       }
     }
   }

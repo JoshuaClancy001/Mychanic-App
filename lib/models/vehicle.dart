@@ -49,7 +49,7 @@ class Vehicle {
   factory Vehicle.fromMap(Map<String, dynamic> map) {
     return Vehicle(
       vin: map['vin'],
-      year: map['year']?.toInt(),
+      year: map['year'] != null ? int.parse(map['year'].toString()) : null,
       make: map['make'],
       model: map['model'],
       engine: map['engine'],
@@ -59,7 +59,8 @@ class Vehicle {
 
   String toJson() => json.encode(toMap());
 
-  factory Vehicle.fromJson(String source) => Vehicle.fromMap(json.decode(source));
+  factory Vehicle.fromJson(String source) =>
+      Vehicle.fromMap(json.decode(source));
 
   @override
   String toString() {
@@ -69,32 +70,29 @@ class Vehicle {
     return vin ?? 'No vehicle info';
   }
 
-  bool get isComplete => 
-      vin != null && 
-      year != null && 
-      make != null && 
-      model != null;
+  bool get isComplete =>
+      vin != null && year != null && make != null && model != null;
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-  
+
     return other is Vehicle &&
-      other.vin == vin &&
-      other.year == year &&
-      other.make == make &&
-      other.model == model &&
-      other.engine == engine &&
-      other.mileage == mileage;
+        other.vin == vin &&
+        other.year == year &&
+        other.make == make &&
+        other.model == model &&
+        other.engine == engine &&
+        other.mileage == mileage;
   }
 
   @override
   int get hashCode {
     return vin.hashCode ^
-      year.hashCode ^
-      make.hashCode ^
-      model.hashCode ^
-      engine.hashCode ^
-      mileage.hashCode;
+        year.hashCode ^
+        make.hashCode ^
+        model.hashCode ^
+        engine.hashCode ^
+        mileage.hashCode;
   }
 }

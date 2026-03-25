@@ -54,7 +54,7 @@ class ConversationTracker {
         'symptoms_length': request.symptoms.length,
       },
       'metadata': {
-        'timestamp': request.timestamp.toIso8601String(),
+        'timestamp': request.timestamp.toUtc().toIso8601String(),
         'session_id': request.sessionId,
         'has_vehicle_info': request.hasVehicleInfo,
         'has_vin': request.hasVin,
@@ -68,7 +68,7 @@ class ConversationTracker {
     String? errorMessage,
   ) {
     final baseData = {
-      'timestamp': DateTime.now().toIso8601String(),
+      'timestamp': DateTime.now().toUtc().toIso8601String(),
       'success': errorMessage == null,
     };
 

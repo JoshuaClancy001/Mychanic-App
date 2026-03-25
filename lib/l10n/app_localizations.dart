@@ -1067,7 +1067,7 @@ abstract class AppLocalizations {
   /// No description provided for @symptomsDescription.
   ///
   /// In en, this message translates to:
-  /// **'Symptoms Description'**
+  /// **'Symptoms / Additional Info'**
   String get symptomsDescription;
 
   /// No description provided for @describeSymptomsPrompt.
@@ -1079,13 +1079,13 @@ abstract class AppLocalizations {
   /// No description provided for @symptomsLabel.
   ///
   /// In en, this message translates to:
-  /// **'Symptoms'**
+  /// **'Symptoms / Additional Info'**
   String get symptomsLabel;
 
   /// No description provided for @symptomsHint.
   ///
   /// In en, this message translates to:
-  /// **'e.g., Engine rough idle, check engine light, poor acceleration...'**
+  /// **'e.g., Engine rough idle, check engine light, poor acceleration, any additional context...'**
   String get symptomsHint;
 
   /// No description provided for @describeSymptoms.
@@ -2369,13 +2369,13 @@ abstract class AppLocalizations {
   /// No description provided for @describeSymptomsHeader.
   ///
   /// In en, this message translates to:
-  /// **'Describe Symptoms'**
+  /// **'Symptoms / Additional Info'**
   String get describeSymptomsHeader;
 
   /// No description provided for @whatSymptomsExperiencing.
   ///
   /// In en, this message translates to:
-  /// **'What symptoms or issues is the vehicle experiencing?'**
+  /// **'What symptoms or issues is the vehicle experiencing? Include any additional context that may help.'**
   String get whatSymptomsExperiencing;
 
   /// No description provided for @doneEnteringCarInfo.
@@ -2441,7 +2441,7 @@ abstract class AppLocalizations {
   /// No description provided for @symptoms.
   ///
   /// In en, this message translates to:
-  /// **'Symptoms'**
+  /// **'Symptoms / Info'**
   String get symptoms;
 
   /// No description provided for @nextStep.
