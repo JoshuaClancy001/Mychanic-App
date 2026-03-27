@@ -31,6 +31,7 @@ class TSBRequest extends AIRequest {
     this.followUpAnswers = const {},
     super.temperature = 0.5, // Lower temperature for more focused results
     super.maxTokens,
+    super.sessionId,
   });
 
   @override

@@ -7,6 +7,8 @@ import '../models/vehicle.dart';
 import '../utils/environment_config.dart';
 import 'conversation_tracker.dart';
 
+import 'loki_service.dart';
+
 class OpenAIService {
   static const String _baseUrl = 'https://api.openai.com/v1';
   static const String _model = 'gpt-4o';
@@ -62,15 +64,18 @@ class OpenAIService {
 
   /// Extract VIN from image using OpenAI Vision API
   Future<String?> extractVinFromImage(String imagePath) async {
+    final stopwatch = Stopwatch()..start();
+    int imageSizeBytes = 0;
+
     try {
-      // Read image and convert to base64
       final imageBytes = await File(imagePath).readAsBytes();
+      imageSizeBytes = imageBytes.length;
       final base64Image = base64Encode(imageBytes);
-      
+
       final response = await _dio.post(
         '/chat/completions',
         data: {
-          'model': 'gpt-4o-mini', // Faster model, still excellent for OCR tasks
+          'model': 'gpt-4o-mini',
           'messages': [
             {
               'role': 'user',
@@ -83,41 +88,63 @@ class OpenAIService {
                   'type': 'image_url',
                   'image_url': {
                     'url': 'data:image/jpeg;base64,$base64Image',
-                    'detail': 'auto' // Auto detail for faster processing
+                    'detail': 'auto'
                   }
                 }
               ]
             }
           ],
-          'max_tokens': 50, // VIN is only 17 characters
+          'max_tokens': 50,
           'temperature': 0.0,
         },
       );
 
+      stopwatch.stop();
       final content = response.data['choices'][0]['message']['content'] as String;
-      
-      // Clean up the response - remove spaces, hyphens, and convert to uppercase
+
       final cleanedVin = content
           .trim()
           .toUpperCase()
           .replaceAll(RegExp(r'[\s\-_]'), '');
-      
-      // Validate VIN format
+
       if (cleanedVin == 'NONE' || cleanedVin.isEmpty) {
+        LokiService.instance.logVinExtraction(
+          result: 'none_response',
+          imageSizeBytes: imageSizeBytes,
+          responseTimeMs: stopwatch.elapsedMilliseconds,
+          rawModelOutput: content,
+        );
         return null;
       }
-      
-      // Extract exactly 17 characters if response is longer
+
       final vinPattern = RegExp(r'[A-HJ-NPR-Z0-9]{17}');
       final match = vinPattern.firstMatch(cleanedVin);
-      
+
       if (match != null) {
-        final vin = match.group(0)!;
-        return vin;
+        LokiService.instance.logVinExtraction(
+          result: 'success',
+          imageSizeBytes: imageSizeBytes,
+          responseTimeMs: stopwatch.elapsedMilliseconds,
+        );
+        return match.group(0)!;
       }
-      
+
+      LokiService.instance.logVinExtraction(
+        result: 'no_match',
+        imageSizeBytes: imageSizeBytes,
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        rawModelOutput: content,
+      );
       return null;
+
     } catch (e) {
+      stopwatch.stop();
+      LokiService.instance.logVinExtraction(
+        result: 'error',
+        imageSizeBytes: imageSizeBytes,
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        errorMessage: e.toString(),
+      );
       return null;
     }
   }
@@ -128,9 +155,10 @@ class OpenAIService {
     required Vehicle? vehicle,
     required List<String> dtcCodes,
     required String symptoms,
+    int attemptNumber = 1,
   }) async {
     final stopwatch = Stopwatch()..start();
-    
+
     final request = OpenAIRequest(
       sessionId: sessionId,
       vin: vehicle?.vin,
@@ -144,12 +172,16 @@ class OpenAIService {
 
     try {
       final prompt = _buildPrompt(request);
-      
+
       final response = await _callOpenAI(prompt);
       stopwatch.stop();
 
       final parsedResponse = _parseResponse(response.data);
-      final tokensUsed = _extractTokenUsage(response.data);
+      LokiService.instance.logOpenAISuccess(
+        callType: 'diagnostic',
+        model: _model,
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+      );
 
       // Track conversation data
       final conversationData = await _conversationTracker.trackConversation(
@@ -157,22 +189,38 @@ class OpenAIService {
         request: request,
         aiResponse: response.data,
         responseTimeMs: stopwatch.elapsedMilliseconds,
-        tokensUsed: tokensUsed,
+        tokensUsed: 0,
       );
 
       return OpenAIResponse.success(
         steps: parsedResponse['steps'],
         dtcExplanations: parsedResponse['explanations'],
         conversationData: conversationData,
-        tokensUsed: tokensUsed,
+        tokensUsed: 0,
         responseTimeMs: stopwatch.elapsedMilliseconds,
       );
 
     } catch (e) {
       stopwatch.stop();
-      
+
       final errorMessage = _extractErrorMessage(e);
-      
+      final errorDetails = _extractErrorDetails(e);
+      final isParsError = e is! DioException;
+
+      LokiService.instance.logOpenAIError(
+        callType: 'diagnostic',
+        sessionId: sessionId,
+        model: _model,
+        attemptNumber: attemptNumber,
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        errorCategory: errorDetails['error_category'] as String,
+        errorMessage: errorMessage,
+        httpStatus: errorDetails['http_status'] as int?,
+        openaiRequestId: errorDetails['openai_request_id'] as String?,
+        rateLimitRemaining: errorDetails['ratelimit_remaining'] as String?,
+        rawContent: isParsError ? e.toString() : null,
+      );
+
       // Track failed conversation
       final conversationData = await _conversationTracker.trackConversation(
         sessionId: sessionId,
@@ -309,14 +357,35 @@ Important: Return ONLY valid JSON. Do not include any text before or after the J
     }
   }
 
-  /// Extract token usage from response
-  int _extractTokenUsage(Map<String, dynamic> response) {
-    try {
-      final usage = response['usage'] as Map<String, dynamic>?;
-      return usage?['total_tokens'] as int? ?? 0;
-    } catch (e) {
-      return 0;
+  /// Extract loggable error details from an exception
+  Map<String, dynamic> _extractErrorDetails(dynamic error) {
+    if (error is DioException) {
+      final httpStatus = error.response?.statusCode;
+      String errorCategory;
+      switch (error.type) {
+        case DioExceptionType.connectionTimeout:
+        case DioExceptionType.receiveTimeout:
+          errorCategory = 'timeout';
+          break;
+        case DioExceptionType.connectionError:
+          errorCategory = 'network';
+          break;
+        case DioExceptionType.badResponse:
+          if (httpStatus == 401) errorCategory = 'auth';
+          else if (httpStatus == 429) errorCategory = 'rate_limit';
+          else errorCategory = 'server_error';
+          break;
+        default:
+          errorCategory = 'unknown';
+      }
+      return {
+        'error_category': errorCategory,
+        'http_status': httpStatus,
+        'openai_request_id': error.response?.headers.value('x-request-id'),
+        'ratelimit_remaining': error.response?.headers.value('x-ratelimit-remaining-requests'),
+      };
     }
+    return {'error_category': 'parse'};
   }
 
   /// Extract error message from exception
@@ -436,6 +505,7 @@ Important: Return ONLY valid JSON. Do not include any text before or after the J
           vehicle: vehicle,
           dtcCodes: dtcCodes,
           symptoms: symptoms,
+          attemptNumber: attempt,
         );
         
         if (response.success) {
@@ -536,9 +606,13 @@ extension ChatCompletion on OpenAIService {
 
       stopwatch.stop();
       final responseTimeMs = stopwatch.elapsedMilliseconds;
-      
+
       final content = response.data['choices'][0]['message']['content'] as String;
-      final tokensUsed = response.data['usage']['total_tokens'] as int;
+      LokiService.instance.logOpenAISuccess(
+        callType: 'chat',
+        model: model,
+        responseTimeMs: responseTimeMs,
+      );
 
       // Track conversation for analytics with proper session data
       final request = OpenAIRequest(
@@ -551,25 +625,39 @@ extension ChatCompletion on OpenAIService {
         symptoms: symptoms.isNotEmpty ? symptoms : 'Chat conversation',
         timestamp: DateTime.now(),
       );
-      
+
       await _conversationTracker.trackConversation(
         sessionId: sessionId,
         request: request,
-        aiResponse: {'content': content, 'tokens': tokensUsed},
+        aiResponse: {'content': content},
         responseTimeMs: responseTimeMs,
-        tokensUsed: tokensUsed,
+        tokensUsed: 0,
       );
 
       return content;
     } catch (e) {
       stopwatch.stop();
+
+      final errorDetails = _extractErrorDetails(e);
+      LokiService.instance.logOpenAIError(
+        callType: 'chat',
+        sessionId: sessionId,
+        model: model,
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        errorCategory: errorDetails['error_category'] as String,
+        errorMessage: e.toString(),
+        httpStatus: errorDetails['http_status'] as int?,
+        openaiRequestId: errorDetails['openai_request_id'] as String?,
+        rateLimitRemaining: errorDetails['ratelimit_remaining'] as String?,
+      );
+
       final errorRequest = OpenAIRequest(
         sessionId: sessionId,
         dtcCodes: [],
         symptoms: 'Chat conversation (error)',
         timestamp: DateTime.now(),
       );
-      
+
       await _conversationTracker.trackConversation(
         sessionId: sessionId,
         request: errorRequest,

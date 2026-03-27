@@ -14,10 +14,14 @@ abstract class AIRequest {
   /// Maximum number of tokens in the response
   final int? maxTokens;
 
+  /// Session ID for telemetry/observability
+  final String sessionId;
+
   AIRequest({
     required this.model,
     this.temperature = 0.7,
     this.maxTokens,
+    this.sessionId = '',
   });
 
   /// Build the system prompt for this request

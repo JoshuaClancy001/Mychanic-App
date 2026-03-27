@@ -27,6 +27,7 @@ import 'package:mychanic/models/responses/initial_hypotheses_response.dart';
 import 'package:mychanic/models/responses/test_analysis_response.dart';
 import 'package:mychanic/models/responses/tsb_response.dart';
 import 'package:mychanic/services/diagnostic_ai_service.dart';
+import 'package:mychanic/services/loki_service.dart';
 
 class RealDiagnosticAIService implements DiagnosticAIService {
   static const String _baseUrl = 'https://api.openai.com/v1/chat/completions';
@@ -45,10 +46,14 @@ class RealDiagnosticAIService implements DiagnosticAIService {
     required String systemPrompt,
     required String userPrompt,
     required String model,
+    required String callType,
+    String sessionId = '',
     double temperature = 0.7,
     int? maxTokens,
     List<Map<String, String>> conversationHistory = const [],
   }) async {
+    final stopwatch = Stopwatch()..start();
+
     final body = <String, dynamic>{
       'model': model,
       'messages': [
@@ -65,31 +70,65 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       debugPrint('[RealAI] POST $_baseUrl model=$model');
     }
 
-    final response = await _client.post(
-      Uri.parse(_baseUrl),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $_apiKey',
-      },
-      body: jsonEncode(body),
-    );
+    http.Response response;
+    try {
+      response = await _client.post(
+        Uri.parse(_baseUrl),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $_apiKey',
+        },
+        body: jsonEncode(body),
+      );
+    } catch (e) {
+      stopwatch.stop();
+      LokiService.instance.logOpenAIError(
+        callType: callType,
+        sessionId: sessionId,
+        model: model,
+        attemptNumber: 1,
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        errorCategory: 'network',
+        errorMessage: e.toString(),
+      );
+      rethrow;
+    }
 
     if (response.statusCode != 200) {
+      stopwatch.stop();
       final error = jsonDecode(response.body) as Map<String, dynamic>;
       final message =
           (error['error'] as Map<String, dynamic>?)?['message'] as String? ??
           response.body;
-      throw Exception('OpenAI API error ${response.statusCode}: $message');
+      final statusCode = response.statusCode;
+      LokiService.instance.logOpenAIError(
+        callType: callType,
+        sessionId: sessionId,
+        model: model,
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        errorCategory: statusCode == 401 ? 'auth' : statusCode == 429 ? 'rate_limit' : 'server_error',
+        errorMessage: message,
+        httpStatus: statusCode,
+        openaiRequestId: response.headers['x-request-id'],
+        rateLimitRemaining: response.headers['x-ratelimit-remaining-requests'],
+      );
+      throw Exception('OpenAI API error $statusCode: $message');
     }
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
-    final content =
-        ((data['choices'] as List)[0] as Map<String, dynamic>)['message']
-            ['content'] as String;
+    final choice = (data['choices'] as List)[0] as Map<String, dynamic>;
+    final content = choice['message']['content'] as String;
+    final finishReason = choice['finish_reason'] as String? ?? 'unknown';
+
+    stopwatch.stop();
+    LokiService.instance.logOpenAISuccess(
+      callType: callType,
+      model: model,
+      responseTimeMs: stopwatch.elapsedMilliseconds,
+      finishReason: finishReason,
+    );
 
     if (kDebugMode) {
-      final choice = (data['choices'] as List)[0] as Map<String, dynamic>;
-      final finishReason = choice['finish_reason'];
       debugPrint('[RealAI] finish_reason=$finishReason length=${content.length}');
       debugPrint('[RealAI] Response: $content');
     }
@@ -103,9 +142,13 @@ class RealDiagnosticAIService implements DiagnosticAIService {
     required String systemPrompt,
     required String userPrompt,
     required String model,
+    required String callType,
+    String sessionId = '',
     double temperature = 0.5,
     int? maxTokens,
   }) async {
+    final stopwatch = Stopwatch()..start();
+
     final body = <String, dynamic>{
       'model': model,
       'tools': [
@@ -122,21 +165,48 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       debugPrint('[RealAI] POST $_responsesUrl (web search) model=$model');
     }
 
-    final response = await _client.post(
-      Uri.parse(_responsesUrl),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $_apiKey',
-      },
-      body: jsonEncode(body),
-    );
+    http.Response response;
+    try {
+      response = await _client.post(
+        Uri.parse(_responsesUrl),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $_apiKey',
+        },
+        body: jsonEncode(body),
+      );
+    } catch (e) {
+      stopwatch.stop();
+      LokiService.instance.logOpenAIError(
+        callType: callType,
+        sessionId: sessionId,
+        model: model,
+        attemptNumber: 1,
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        errorCategory: 'network',
+        errorMessage: e.toString(),
+      );
+      rethrow;
+    }
 
     if (response.statusCode != 200) {
+      stopwatch.stop();
       final error = jsonDecode(response.body) as Map<String, dynamic>;
       final message =
           (error['error'] as Map<String, dynamic>?)?['message'] as String? ??
           response.body;
-      throw Exception('OpenAI API error ${response.statusCode}: $message');
+      final statusCode = response.statusCode;
+      LokiService.instance.logOpenAIError(
+        callType: callType,
+        sessionId: sessionId,
+        model: model,
+        attemptNumber: 1,
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        errorCategory: statusCode == 401 ? 'auth' : statusCode == 429 ? 'rate_limit' : 'server_error',
+        errorMessage: message,
+        httpStatus: statusCode,
+      );
+      throw Exception('OpenAI API error $statusCode: $message');
     }
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -150,6 +220,12 @@ class RealDiagnosticAIService implements DiagnosticAIService {
           final cMap = c as Map<String, dynamic>;
           if (cMap['type'] == 'output_text') {
             final text = cMap['text'] as String;
+            stopwatch.stop();
+            LokiService.instance.logOpenAISuccess(
+              callType: callType,
+              model: model,
+              responseTimeMs: stopwatch.elapsedMilliseconds,
+            );
             if (kDebugMode) {
               debugPrint('[RealAI] Web search response: ${text.substring(0, text.length.clamp(0, 200))}');
             }
@@ -159,12 +235,40 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       }
     }
 
+    stopwatch.stop();
+    LokiService.instance.logOpenAIError(
+      callType: callType,
+      sessionId: sessionId,
+      model: model,
+      attemptNumber: 1,
+      responseTimeMs: stopwatch.elapsedMilliseconds,
+      errorCategory: 'parse',
+      errorMessage: 'No message content in OpenAI Responses API response',
+    );
     throw Exception('No message content in OpenAI Responses API response');
   }
 
   // ---------------------------------------------------------------------------
   // Helpers
   // ---------------------------------------------------------------------------
+
+  void _logParseError({
+    required String callType,
+    required String sessionId,
+    required String model,
+    required Object error,
+    required String rawContent,
+  }) {
+    LokiService.instance.logOpenAIError(
+      callType: callType,
+      sessionId: sessionId,
+      model: model,
+      responseTimeMs: 0,
+      errorCategory: 'parse',
+      errorMessage: error.toString(),
+      rawContent: rawContent,
+    );
+  }
 
   Map<String, dynamic> _parseJsonObject(String content) {
     var cleaned = content.trim();
@@ -309,22 +413,29 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       systemPrompt: request.systemPrompt + _hypothesesSuffix,
       userPrompt: request.userPrompt,
       model: request.model,
+      callType: 'initial_hypotheses',
+      sessionId: request.sessionId,
       temperature: request.temperature,
       maxTokens: request.maxTokens,
     );
 
-    final json = _parseJsonObject(content);
-    final hypotheses = _toList(json['hypotheses'])
-        .map(_normaliseHypothesis)
-        .map(Hypothesis.fromJson)
-        .toList()
-      ..sort((a, b) => b.confidence.compareTo(a.confidence));
+    try {
+      final json = _parseJsonObject(content);
+      final hypotheses = _toList(json['hypotheses'])
+          .map(_normaliseHypothesis)
+          .map(Hypothesis.fromJson)
+          .toList()
+        ..sort((a, b) => b.confidence.compareTo(a.confidence));
 
-    return InitialHypothesesResponse(
-      rawContent: content,
-      hypotheses: hypotheses,
-      generatedAt: DateTime.now().toUtc(),
-    );
+      return InitialHypothesesResponse(
+        rawContent: content,
+        hypotheses: hypotheses,
+        generatedAt: DateTime.now().toUtc(),
+      );
+    } catch (e) {
+      _logParseError(callType: 'initial_hypotheses', sessionId: request.sessionId, model: request.model, error: e, rawContent: content);
+      rethrow;
+    }
   }
 
   @override
@@ -341,24 +452,31 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       systemPrompt: request.systemPrompt + suffix,
       userPrompt: request.userPrompt,
       model: request.model,
+      callType: 'follow_up_questions',
+      sessionId: request.sessionId,
       temperature: request.temperature,
       maxTokens: request.maxTokens,
     );
 
-    final json = _parseJsonObject(content);
-    final questions = _toList(json['questions']).map((q) {
-      return FollowUpQuestion(
-        question: q['question']?.toString() ?? '',
-        options: List<String>.from(q['options'] as List? ?? []),
-        answerKey: q['answerKey']?.toString() ?? '',
-      );
-    }).toList();
+    try {
+      final json = _parseJsonObject(content);
+      final questions = _toList(json['questions']).map((q) {
+        return FollowUpQuestion(
+          question: q['question']?.toString() ?? '',
+          options: List<String>.from(q['options'] as List? ?? []),
+          answerKey: q['answerKey']?.toString() ?? '',
+        );
+      }).toList();
 
-    return FollowUpQuestionsResponse(
-      rawContent: content,
-      questions: questions,
-      generatedAt: DateTime.now().toUtc(),
-    );
+      return FollowUpQuestionsResponse(
+        rawContent: content,
+        questions: questions,
+        generatedAt: DateTime.now().toUtc(),
+      );
+    } catch (e) {
+      _logParseError(callType: 'follow_up_questions', sessionId: request.sessionId, model: request.model, error: e, rawContent: content);
+      rethrow;
+    }
   }
 
   @override
@@ -369,22 +487,29 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       systemPrompt: request.systemPrompt + _hypothesesSuffix,
       userPrompt: request.userPrompt,
       model: request.model,
+      callType: 'hypothesis',
+      sessionId: request.sessionId,
       temperature: request.temperature,
       maxTokens: request.maxTokens,
     );
 
-    final json = _parseJsonObject(content);
-    final hypotheses = _toList(json['hypotheses'])
-        .map(_normaliseHypothesis)
-        .map(Hypothesis.fromJson)
-        .toList()
-      ..sort((a, b) => b.confidence.compareTo(a.confidence));
+    try {
+      final json = _parseJsonObject(content);
+      final hypotheses = _toList(json['hypotheses'])
+          .map(_normaliseHypothesis)
+          .map(Hypothesis.fromJson)
+          .toList()
+        ..sort((a, b) => b.confidence.compareTo(a.confidence));
 
-    return GenerateHypothesisResponse(
-      rawContent: content,
-      hypotheses: hypotheses,
-      generatedAt: DateTime.now().toUtc(),
-    );
+      return GenerateHypothesisResponse(
+        rawContent: content,
+        hypotheses: hypotheses,
+        generatedAt: DateTime.now().toUtc(),
+      );
+    } catch (e) {
+      _logParseError(callType: 'hypothesis', sessionId: request.sessionId, model: request.model, error: e, rawContent: content);
+      rethrow;
+    }
   }
 
   @override
@@ -397,23 +522,30 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       systemPrompt: request.systemPrompt + _testSuffix,
       userPrompt: request.userPrompt,
       model: request.model,
+      callType: 'test',
+      sessionId: sessionId,
       temperature: request.temperature,
       maxTokens: request.maxTokens,
     );
 
-    final json = _parseJsonObject(content);
-    final raw = json['test'] as Map<String, dynamic>? ?? json;
-    final test = _buildTestNode(
-      raw: raw,
-      sessionId: sessionId,
-      parentId: parentId,
-    );
+    try {
+      final json = _parseJsonObject(content);
+      final raw = json['test'] as Map<String, dynamic>? ?? json;
+      final test = _buildTestNode(
+        raw: raw,
+        sessionId: sessionId,
+        parentId: parentId,
+      );
 
-    return GenerateTestResponse(
-      test: test,
-      rawContent: content,
-      generatedAt: DateTime.now().toUtc(),
-    );
+      return GenerateTestResponse(
+        test: test,
+        rawContent: content,
+        generatedAt: DateTime.now().toUtc(),
+      );
+    } catch (e) {
+      _logParseError(callType: 'test', sessionId: sessionId, model: request.model, error: e, rawContent: content);
+      rethrow;
+    }
   }
 
   @override
@@ -424,26 +556,33 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       systemPrompt: request.systemPrompt + _analysisSuffix,
       userPrompt: request.userPrompt,
       model: request.model,
+      callType: 'test_analysis',
+      sessionId: request.sessionId,
       temperature: request.temperature,
       maxTokens: request.maxTokens,
     );
 
-    final json = _parseJsonObject(content);
-    final decisionStr = json['decision']?.toString() ?? 'continueTesting';
-    final decision = TestAnalysisDecision.values.firstWhere(
-      (d) => d.toString().split('.').last == decisionStr,
-      orElse: () => TestAnalysisDecision.continueTesting,
-    );
+    try {
+      final json = _parseJsonObject(content);
+      final decisionStr = json['decision']?.toString() ?? 'continueTesting';
+      final decision = TestAnalysisDecision.values.firstWhere(
+        (d) => d.toString().split('.').last == decisionStr,
+        orElse: () => TestAnalysisDecision.continueTesting,
+      );
 
-    return TestAnalysisResponse(
-      rawContent: content,
-      generatedAt: DateTime.now().toUtc(),
-      decision: decision,
-      reasoning: json['reasoning']?.toString() ?? '',
-      confidenceAdjustment:
-          (json['confidenceAdjustment'] as num?)?.toInt() ?? 0,
-      nextStepSuggestion: json['nextStepSuggestion']?.toString(),
-    );
+      return TestAnalysisResponse(
+        rawContent: content,
+        generatedAt: DateTime.now().toUtc(),
+        decision: decision,
+        reasoning: json['reasoning']?.toString() ?? '',
+        confidenceAdjustment:
+            (json['confidenceAdjustment'] as num?)?.toInt() ?? 0,
+        nextStepSuggestion: json['nextStepSuggestion']?.toString(),
+      );
+    } catch (e) {
+      _logParseError(callType: 'test_analysis', sessionId: request.sessionId, model: request.model, error: e, rawContent: content);
+      rethrow;
+    }
   }
 
   @override
@@ -454,22 +593,29 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       systemPrompt: request.systemPrompt + _hypothesesSuffix,
       userPrompt: request.userPrompt,
       model: request.model,
+      callType: 'pivot_hypothesis',
+      sessionId: request.sessionId,
       temperature: request.temperature,
       maxTokens: request.maxTokens,
     );
 
-    final json = _parseJsonObject(content);
-    final hypotheses = _toList(json['hypotheses'])
-        .map(_normaliseHypothesis)
-        .map(Hypothesis.fromJson)
-        .toList()
-      ..sort((a, b) => b.confidence.compareTo(a.confidence));
+    try {
+      final json = _parseJsonObject(content);
+      final hypotheses = _toList(json['hypotheses'])
+          .map(_normaliseHypothesis)
+          .map(Hypothesis.fromJson)
+          .toList()
+        ..sort((a, b) => b.confidence.compareTo(a.confidence));
 
-    return GeneratePivotHypothesisResponse(
-      rawContent: content,
-      hypotheses: hypotheses,
-      generatedAt: DateTime.now().toUtc(),
-    );
+      return GeneratePivotHypothesisResponse(
+        rawContent: content,
+        hypotheses: hypotheses,
+        generatedAt: DateTime.now().toUtc(),
+      );
+    } catch (e) {
+      _logParseError(callType: 'pivot_hypothesis', sessionId: request.sessionId, model: request.model, error: e, rawContent: content);
+      rethrow;
+    }
   }
 
   @override
@@ -483,18 +629,25 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       systemPrompt: request.systemPrompt + suffix,
       userPrompt: request.userPrompt,
       model: request.model,
+      callType: 'general_question',
+      sessionId: request.sessionId,
       temperature: request.temperature,
       maxTokens: request.maxTokens,
       conversationHistory: request.conversationHistory,
     );
 
-    final json = _parseJsonObject(content);
+    try {
+      final json = _parseJsonObject(content);
 
-    return AIGeneralQuestionResponse(
-      answer: json['answer']?.toString() ?? '',
-      rawContent: content,
-      generatedAt: DateTime.now().toUtc(),
-    );
+      return AIGeneralQuestionResponse(
+        answer: json['answer']?.toString() ?? '',
+        rawContent: content,
+        generatedAt: DateTime.now().toUtc(),
+      );
+    } catch (e) {
+      _logParseError(callType: 'general_question', sessionId: request.sessionId, model: request.model, error: e, rawContent: content);
+      rethrow;
+    }
   }
 
   @override
@@ -515,23 +668,30 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       systemPrompt: request.systemPrompt + suffix,
       userPrompt: request.userPrompt,
       model: request.model,
+      callType: 'tsb',
+      sessionId: request.sessionId,
       temperature: request.temperature,
       maxTokens: request.maxTokens,
     );
 
     const blockedDomains = ['dev-website.carmd.com', 'carmd.com', 'justanswer.com'];
 
-    final json = _parseJsonObject(content);
-    final tsbs = _toList(json['tsbs'])
-        .map(TechnicalServiceBulletin.fromJson)
-        .where((t) => !blockedDomains.any((d) => t.url.contains(d)))
-        .toList();
+    try {
+      final json = _parseJsonObject(content);
+      final tsbs = _toList(json['tsbs'])
+          .map(TechnicalServiceBulletin.fromJson)
+          .where((t) => !blockedDomains.any((d) => t.url.contains(d)))
+          .toList();
 
-    return TSBResponse(
-      rawContent: content,
-      tsbs: tsbs,
-      generatedAt: DateTime.now().toUtc(),
-    );
+      return TSBResponse(
+        rawContent: content,
+        tsbs: tsbs,
+        generatedAt: DateTime.now().toUtc(),
+      );
+    } catch (e) {
+      _logParseError(callType: 'tsb', sessionId: request.sessionId, model: request.model, error: e, rawContent: content);
+      rethrow;
+    }
   }
 
   @override
@@ -544,23 +704,30 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       systemPrompt: request.systemPrompt + _testSuffix,
       userPrompt: request.userPrompt,
       model: request.model,
+      callType: 'pivot_test',
+      sessionId: sessionId,
       temperature: request.temperature,
       maxTokens: request.maxTokens,
     );
 
-    final json = _parseJsonObject(content);
-    final raw = json['test'] as Map<String, dynamic>? ?? json;
-    final test = _buildTestNode(
-      raw: raw,
-      sessionId: sessionId,
-      parentId: parentId,
-    );
+    try {
+      final json = _parseJsonObject(content);
+      final raw = json['test'] as Map<String, dynamic>? ?? json;
+      final test = _buildTestNode(
+        raw: raw,
+        sessionId: sessionId,
+        parentId: parentId,
+      );
 
-    return GeneratePivotTestResponse(
-      test: test,
-      rawContent: content,
-      generatedAt: DateTime.now().toUtc(),
-    );
+      return GeneratePivotTestResponse(
+        test: test,
+        rawContent: content,
+        generatedAt: DateTime.now().toUtc(),
+      );
+    } catch (e) {
+      _logParseError(callType: 'pivot_test', sessionId: sessionId, model: request.model, error: e, rawContent: content);
+      rethrow;
+    }
   }
 
   @override
@@ -573,41 +740,48 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       systemPrompt: request.systemPrompt + _diagnosisSuffix,
       userPrompt: request.userPrompt,
       model: request.model,
+      callType: 'diagnosis',
+      sessionId: sessionId,
       temperature: request.temperature,
       maxTokens: request.maxTokens,
     );
 
-    final json = _parseJsonObject(content);
-    final rawDiagnosis = json['diagnosis'];
-    final d = rawDiagnosis is Map<String, dynamic> ? rawDiagnosis : json;
+    try {
+      final json = _parseJsonObject(content);
+      final rawDiagnosis = json['diagnosis'];
+      final d = rawDiagnosis is Map<String, dynamic> ? rawDiagnosis : json;
 
-    final diagnosis = DiagnosisNode.fromJson({
-      'id': _uuid.v4(),
-      'sessionId': sessionId,
-      'parentId': parentId,
-      'createdAt': DateTime.now().toUtc().toIso8601String(),
-      'type': 'diagnosis',
-      'diagnosis': d['diagnosis'] ?? '',
-      'confidence': (d['confidence'] as num?)?.toInt() ?? request.currentConfidence,
-      'reasoning': d['reasoning'] ?? <dynamic>[],
-      'repairRecommendation': d['repairRecommendation'] ?? '',
-      'repairSteps': d['repairSteps'] ?? <dynamic>[],
-      'costEstimate': d['costEstimate'] ?? {
-        'partsMin': 0.0,
-        'partsMax': 0.0,
-        'laborHours': 0.0,
-        'laborRate': 125.0,
-      },
-      'confirmed': false,
-      'repairCompleted': false,
-      'children': <dynamic>[],
-    });
+      final diagnosis = DiagnosisNode.fromJson({
+        'id': _uuid.v4(),
+        'sessionId': sessionId,
+        'parentId': parentId,
+        'createdAt': DateTime.now().toUtc().toIso8601String(),
+        'type': 'diagnosis',
+        'diagnosis': d['diagnosis'] ?? '',
+        'confidence': (d['confidence'] as num?)?.toInt() ?? request.currentConfidence,
+        'reasoning': d['reasoning'] ?? <dynamic>[],
+        'repairRecommendation': d['repairRecommendation'] ?? '',
+        'repairSteps': d['repairSteps'] ?? <dynamic>[],
+        'costEstimate': d['costEstimate'] ?? {
+          'partsMin': 0.0,
+          'partsMax': 0.0,
+          'laborHours': 0.0,
+          'laborRate': 125.0,
+        },
+        'confirmed': false,
+        'repairCompleted': false,
+        'children': <dynamic>[],
+      });
 
-    return GenerateDiagnosisResponse(
-      diagnosis: diagnosis,
-      rawContent: content,
-      generatedAt: DateTime.now().toUtc(),
-    );
+      return GenerateDiagnosisResponse(
+        diagnosis: diagnosis,
+        rawContent: content,
+        generatedAt: DateTime.now().toUtc(),
+      );
+    } catch (e) {
+      _logParseError(callType: 'diagnosis', sessionId: sessionId, model: request.model, error: e, rawContent: content);
+      rethrow;
+    }
   }
 
 }

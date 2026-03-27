@@ -26,6 +26,7 @@ import '../models/diagnostic_step.dart';
 import '../models/enums.dart';
 import '../models/chat_message.dart';
 import '../services/supabase_service.dart';
+import '../services/loki_service.dart';
 import 'package:uuid/uuid.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
@@ -2881,11 +2882,26 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
         return cleaned;
       } else {
-        // Fallback: return empty if API fails (don't use original text)
+        LokiService.instance.logOpenAIError(
+          callType: 'symptom_extraction',
+          sessionId: _sessionId ?? '',
+          model: 'gpt-4o-mini',
+          responseTimeMs: 0,
+          errorCategory: response.statusCode == 429 ? 'rate_limit' : 'server_error',
+          errorMessage: 'HTTP ${response.statusCode}',
+          httpStatus: response.statusCode,
+        );
         return '';
       }
     } catch (e) {
-      // Fallback: return empty on error (don't use original text)
+      LokiService.instance.logOpenAIError(
+        callType: 'symptom_extraction',
+        sessionId: _sessionId ?? '',
+        model: 'gpt-4o-mini',
+        responseTimeMs: 0,
+        errorCategory: 'network',
+        errorMessage: e.toString(),
+      );
       return '';
     }
   }
@@ -2954,9 +2970,26 @@ Example inputs/outputs:
             mileage: mileage,
           );
         }
+      } else {
+        LokiService.instance.logOpenAIError(
+          callType: 'vehicle_parse',
+          sessionId: _sessionId ?? '',
+          model: 'gpt-4o-mini',
+          responseTimeMs: 0,
+          errorCategory: response.statusCode == 429 ? 'rate_limit' : 'server_error',
+          errorMessage: 'HTTP ${response.statusCode}',
+          httpStatus: response.statusCode,
+        );
       }
     } catch (e) {
-      // Silently fall back to null if parsing fails
+      LokiService.instance.logOpenAIError(
+        callType: 'vehicle_parse',
+        sessionId: _sessionId ?? '',
+        model: 'gpt-4o-mini',
+        responseTimeMs: 0,
+        errorCategory: 'network',
+        errorMessage: e.toString(),
+      );
     }
 
     return null;
@@ -3907,32 +3940,47 @@ Then stop - do not provide the requested off-topic information.''';
 
     // Make streaming API call
     final dio = Dio();
-    final response = await dio.post(
-      'https://api.openai.com/v1/chat/completions',
-      options: Options(
-        headers: {
-          'Authorization': 'Bearer ${EnvironmentConfig.openAIApiKey}',
-          'Content-Type': 'application/json',
+    final streamStopwatch = Stopwatch()..start();
+    late final Response streamResponse;
+    try {
+      streamResponse = await dio.post(
+        'https://api.openai.com/v1/chat/completions',
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer ${EnvironmentConfig.openAIApiKey}',
+            'Content-Type': 'application/json',
+          },
+          responseType: ResponseType.stream,
+        ),
+        data: {
+          'model': 'gpt-4o',
+          'messages': messages,
+          'max_tokens': 1500,
+          'temperature': 0.7,
+          'stream': true,
+          'stream_options': {'include_usage': true},
         },
-        responseType: ResponseType.stream,
-      ),
-      data: {
-        'model': 'gpt-4o',
-        'messages': messages,
-        'max_tokens': 1500,
-        'temperature': 0.7,
-        'stream': true,
-      },
-    );
+      );
+    } on DioException catch (e) {
+      streamStopwatch.stop();
+      LokiService.instance.logOpenAIError(
+        callType: 'chat',
+        sessionId: _sessionId ?? '',
+        model: 'gpt-4o',
+        responseTimeMs: streamStopwatch.elapsedMilliseconds,
+        errorCategory: e.response?.statusCode == 429 ? 'rate_limit' : e.type == DioExceptionType.connectionError ? 'network' : 'server_error',
+        errorMessage: e.message ?? e.toString(),
+        httpStatus: e.response?.statusCode,
+      );
+      rethrow;
+    }
 
     String bufferedResponse = '';
     String displayedResponse = '';
     bool isBuffering = true;
     final startTime = DateTime.now();
     const minimumLoadingDuration = Duration(milliseconds: 800);
-    final stream = response.data.stream as Stream<List<int>>;
-    const String modelUsed = 'gpt-4o'; // Track model being used
-
+    final stream = streamResponse.data.stream as Stream<List<int>>;
     // First, collect all chunks during the minimum duration
     await for (final chunk in stream) {
       final chunkString = utf8.decode(chunk);
@@ -4011,6 +4059,12 @@ Then stop - do not provide the requested off-topic information.''';
 
     // Calculate response time
     final responseTimeMs = DateTime.now().difference(startTime).inMilliseconds;
+
+    LokiService.instance.logOpenAISuccess(
+      callType: 'chat',
+      model: 'gpt-4o',
+      responseTimeMs: responseTimeMs,
+    );
 
     // Ensure we always update the message, even if bufferedResponse is empty or buffering didn't complete
     if (mounted) {
@@ -4161,7 +4215,17 @@ Then stop - do not provide the requested off-topic information.''';
         body: json.encode(request),
       );
 
-      if (response.statusCode == 200) {
+      if (response.statusCode != 200) {
+        LokiService.instance.logOpenAIError(
+          callType: 'session_title',
+          sessionId: _sessionId ?? '',
+          model: 'gpt-4o-mini',
+          responseTimeMs: 0,
+          errorCategory: response.statusCode == 429 ? 'rate_limit' : 'server_error',
+          errorMessage: 'HTTP ${response.statusCode}',
+          httpStatus: response.statusCode,
+        );
+      } else {
         final data = json.decode(response.body);
         String generatedTitle =
             data['choices'][0]['message']['content']?.trim() ?? '';
@@ -4199,7 +4263,14 @@ Then stop - do not provide the requested off-topic information.''';
         }
       }
     } catch (e) {
-      // Silently handle error
+      LokiService.instance.logOpenAIError(
+        callType: 'session_title',
+        sessionId: _sessionId ?? '',
+        model: 'gpt-4o-mini',
+        responseTimeMs: 0,
+        errorCategory: 'network',
+        errorMessage: e.toString(),
+      );
       // Fallback to symptom-based title
       final fallbackTitle = _generateSessionTitle(
         vin: _capturedVIN ?? _decodedVehicle?.vin,

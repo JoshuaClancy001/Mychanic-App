@@ -1,3 +1,4 @@
+
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class EnvironmentConfig {
@@ -43,6 +44,10 @@ class EnvironmentConfig {
     }
     return key;
   }
+
+  static String get lokiHost => getRequired('LOKI_HOST');
+  static String get lokiUsername => getRequired('LOKI_USERNAME');
+  static String get lokiApiKey => getRequired('LOKI_API_KEY');
 
   static bool get isOpenAIConfigured {
     try {

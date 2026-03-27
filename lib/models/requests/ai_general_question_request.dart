@@ -23,7 +23,8 @@ class AIGeneralQuestionRequest extends AIRequest {
     required String model,
     double temperature = 0.7,
     int? maxTokens,
-  }) : super(model: model, temperature: temperature, maxTokens: maxTokens);
+    String sessionId = '',
+  }) : super(model: model, temperature: temperature, maxTokens: maxTokens, sessionId: sessionId);
 
   @override
   String get systemPrompt =>

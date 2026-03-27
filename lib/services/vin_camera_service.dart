@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:dio/dio.dart';
+import '../services/loki_service.dart';
 import '../utils/environment_config.dart';
 
 /// Service for capturing VIN images from camera or gallery
@@ -89,9 +90,13 @@ class VinCameraService {
   /// Extract VIN from image using OpenAI Vision API
   /// This is FAST - typically responds in 1-2 seconds!
   Future<String?> _extractVinFromImage(String imagePath) async {
+    final stopwatch = Stopwatch()..start();
+    int imageSizeBytes = 0;
+
     try {
       // Read image and convert to base64
       final imageBytes = await File(imagePath).readAsBytes();
+      imageSizeBytes = imageBytes.length;
       final base64Image = base64Encode(imageBytes);
 
       // Call OpenAI Vision API (gpt-4o)
@@ -165,18 +170,43 @@ OUTPUT: Return ONLY the 17-character VIN with no spaces, punctuation, or explana
       final vinMatch = RegExp(r'[A-HJ-NPR-Z0-9]{17}').firstMatch(cleanedVin);
 
       if (vinMatch != null) {
-        final vin = vinMatch.group(0)!;
-        return vin;
+        stopwatch.stop();
+        LokiService.instance.logVinExtraction(
+          result: 'success',
+          imageSizeBytes: imageSizeBytes,
+          responseTimeMs: stopwatch.elapsedMilliseconds,
+        );
+        return vinMatch.group(0)!;
       }
 
+      stopwatch.stop();
       if (cleanedVin == 'NONE' ||
           cleanedVin.contains('CANNOT') ||
           cleanedVin.contains('NO VIN')) {
+        LokiService.instance.logVinExtraction(
+          result: 'none_response',
+          imageSizeBytes: imageSizeBytes,
+          responseTimeMs: stopwatch.elapsedMilliseconds,
+          rawModelOutput: content,
+        );
         return '';
       }
 
+      LokiService.instance.logVinExtraction(
+        result: 'no_match',
+        imageSizeBytes: imageSizeBytes,
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        rawModelOutput: content,
+      );
       return '';
     } catch (e) {
+      stopwatch.stop();
+      LokiService.instance.logVinExtraction(
+        result: 'error',
+        imageSizeBytes: imageSizeBytes,
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        errorMessage: e.toString(),
+      );
       rethrow;
     }
   }
