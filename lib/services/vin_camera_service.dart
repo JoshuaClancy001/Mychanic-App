@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:dio/dio.dart';
-import '../services/loki_service.dart';
+import 'loki_service.dart';
 import '../utils/environment_config.dart';
 
 /// Service for capturing VIN images from camera or gallery
