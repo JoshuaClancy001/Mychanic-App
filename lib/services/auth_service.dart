@@ -5,6 +5,7 @@ import '../models/auth_state.dart' as models;
 import '../models/enums.dart';
 import '../utils/environment_config.dart';
 import 'supabase_service.dart';
+import 'loki_service.dart';
 
 class AuthService {
   static SupabaseClient get _client => Supabase.instance.client;
@@ -26,6 +27,7 @@ class AuthService {
     String? inviteCode,
     String? shopCode,
   }) async {
+    final sw = Stopwatch()..start();
     try {
       // Step 1: Validate that shop code is provided
       if (shopCode == null || shopCode.trim().isEmpty) {
@@ -95,6 +97,8 @@ class AuthService {
       });
 
       // Step 5: Return authenticated status - user is signed in immediately
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'sign_up', table: 'auth', responseTimeMs: sw.elapsedMilliseconds);
       return models.AuthState(
         status: AuthStatus.authenticated,
         user: models.User.fromJson({
@@ -126,6 +130,8 @@ class AuthService {
         isInitialized: true,
       );
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'sign_up', table: 'auth', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       return models.AuthState(
         status: AuthStatus.error,
         errorMessage: _formatErrorMessage(e),
@@ -188,6 +194,7 @@ class AuthService {
     required String email,
     required String password,
   }) async {
+    final sw = Stopwatch()..start();
     try {
       final response = await _client.auth.signInWithPassword(
         email: email,
@@ -205,6 +212,8 @@ class AuthService {
       // Update last login
       await _updateLastLogin(response.user!.id);
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'sign_in', table: 'auth', responseTimeMs: sw.elapsedMilliseconds);
       return models.AuthState(
         status: AuthStatus.authenticated,
         user: user,
@@ -212,6 +221,8 @@ class AuthService {
         isInitialized: true,
       );
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'sign_in', table: 'auth', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       return models.AuthState(
         status: AuthStatus.error,
         errorMessage: _formatErrorMessage(e),
@@ -222,15 +233,21 @@ class AuthService {
 
   // Sign out
   static Future<void> signOut() async {
+    final sw = Stopwatch()..start();
     try {
       await _client.auth.signOut();
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'sign_out', table: 'auth', responseTimeMs: sw.elapsedMilliseconds);
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'sign_out', table: 'auth', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       // Continue anyway - clear local state
     }
   }
 
   // Get current user session
   static Future<models.AuthState> getCurrentSession() async {
+    final sw = Stopwatch()..start();
     try {
       final session = _client.auth.currentSession;
 
@@ -246,6 +263,8 @@ class AuthService {
         final user = await _getUserProfile(session!.user.id);
         final shop = await _getShopProfile(user.shopId);
 
+        sw.stop();
+        LokiService.instance.logSupabaseSuccess(operation: 'get_session', table: 'auth', responseTimeMs: sw.elapsedMilliseconds);
         return models.AuthState(
           status: AuthStatus.authenticated,
           user: user,
@@ -261,6 +280,8 @@ class AuthService {
         );
       }
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'get_session', table: 'auth', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       return models.AuthState(
         status: AuthStatus.error,
         errorMessage: _formatErrorMessage(e),
@@ -271,6 +292,7 @@ class AuthService {
 
   // Reset password - sends OTP email
   static Future<bool> resetPassword(String email) async {
+    final sw = Stopwatch()..start();
     try {
       // Check if Supabase is available
       if (!SupabaseService.isAvailable) {
@@ -280,8 +302,12 @@ class AuthService {
       // Send password reset OTP email
       await _client.auth.resetPasswordForEmail(email);
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'reset_password', table: 'auth', responseTimeMs: sw.elapsedMilliseconds);
       return true;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'reset_password', table: 'auth', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       return false;
     }
   }
@@ -292,6 +318,7 @@ class AuthService {
     required String token,
     required String newPassword,
   }) async {
+    final sw = Stopwatch()..start();
     try {
       // Check if Supabase is available
       if (!SupabaseService.isAvailable) {
@@ -312,18 +339,27 @@ class AuthService {
       // Update the password
       await _client.auth.updateUser(UserAttributes(password: newPassword));
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'verify_otp', table: 'auth', responseTimeMs: sw.elapsedMilliseconds);
       return true;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'verify_otp', table: 'auth', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       return false;
     }
   }
 
   // Update password
   static Future<bool> updatePassword(String newPassword) async {
+    final sw = Stopwatch()..start();
     try {
       await _client.auth.updateUser(UserAttributes(password: newPassword));
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'update_password', table: 'auth', responseTimeMs: sw.elapsedMilliseconds);
       return true;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'update_password', table: 'auth', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       return false;
     }
   }
@@ -335,6 +371,7 @@ class AuthService {
     String? phoneNumber,
     String? department,
   }) async {
+    final sw = Stopwatch()..start();
     try {
       final currentUser = _client.auth.currentUser;
       if (currentUser == null) return null;
@@ -347,8 +384,13 @@ class AuthService {
 
       await _client.from('users').update(updates).eq('id', currentUser.id);
 
-      return await _getUserProfile(currentUser.id);
+      final user = await _getUserProfile(currentUser.id);
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'users', responseTimeMs: sw.elapsedMilliseconds);
+      return user;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'update', table: 'users', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       return null;
     }
   }
@@ -364,6 +406,7 @@ class AuthService {
     String? phoneNumber,
     String? department,
   }) async {
+    final sw = Stopwatch()..start();
     try {
       final authResponse = await _client.auth.signUp(
         email: email,
@@ -386,14 +429,20 @@ class AuthService {
         'is_active': true,
       });
 
-      return await _getUserProfile(authResponse.user!.id);
+      final user = await _getUserProfile(authResponse.user!.id);
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'add_user', table: 'users', responseTimeMs: sw.elapsedMilliseconds);
+      return user;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'add_user', table: 'users', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       return null;
     }
   }
 
   // Get users in shop
   static Future<List<models.User>> getShopUsers(String shopId) async {
+    final sw = Stopwatch()..start();
     try {
       final response = await _client
           .from('users')
@@ -402,10 +451,14 @@ class AuthService {
           .eq('is_active', true)
           .order('created_at');
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'users', responseTimeMs: sw.elapsedMilliseconds);
       return (response as List)
           .map((userData) => models.User.fromJson(userData))
           .toList();
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'select', table: 'users', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       return [];
     }
   }
@@ -454,40 +507,63 @@ class AuthService {
 
   // Helper methods
   static Future<models.User> _getUserProfile(String userId) async {
-    final response = await _client
-        .from('users')
-        .select('*')
-        .eq('id', userId)
-        .single();
+    final sw = Stopwatch()..start();
+    try {
+      final response = await _client
+          .from('users')
+          .select('*')
+          .eq('id', userId)
+          .single();
 
-    if (response == null) {
-      throw Exception('User profile not found');
+      if (response == null) {
+        throw Exception('User profile not found');
+      }
+
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'users', responseTimeMs: sw.elapsedMilliseconds);
+      return models.User.fromJson(response);
+    } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'select', table: 'users', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
+      rethrow;
     }
-
-    return models.User.fromJson(response);
   }
 
   static Future<Shop> _getShopProfile(String shopId) async {
-    final response = await _client
-        .from('shops')
-        .select('*')
-        .eq('id', shopId)
-        .single();
+    final sw = Stopwatch()..start();
+    try {
+      final response = await _client
+          .from('shops')
+          .select('*')
+          .eq('id', shopId)
+          .single();
 
-    if (response == null) {
-      throw Exception('Shop profile not found');
+      if (response == null) {
+        throw Exception('Shop profile not found');
+      }
+
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'shops', responseTimeMs: sw.elapsedMilliseconds);
+      return Shop.fromJson(response);
+    } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'select', table: 'shops', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
+      rethrow;
     }
-
-    return Shop.fromJson(response);
   }
 
   static Future<void> _updateLastLogin(String userId) async {
+    final sw = Stopwatch()..start();
     try {
       await _client
           .from('users')
           .update({'last_login_at': DateTime.now().toUtc().toIso8601String()})
           .eq('id', userId);
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'users', responseTimeMs: sw.elapsedMilliseconds);
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'update', table: 'users', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       // Non-critical, continue
     }
   }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/diagnostic_session.dart';
 import '../services/supabase_service.dart';
 import '../services/interactive_diagnostic_repository.dart';
+import '../services/loki_service.dart';
 import 'auth_provider.dart';
 
 /// Filter for session type (chat vs interactive)
@@ -358,6 +359,7 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
 
     // Industry standard: Search through chat messages in database
     // This searches the messages_data JSONB column in Supabase
+    final sw = Stopwatch()..start();
     try {
       if (SupabaseService.isAvailable) {
         // Search in Supabase messages_data JSONB field
@@ -366,6 +368,8 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
             .select('id')
             .ilike('messages_data::text', '%$query%');
 
+        sw.stop();
+        LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
         final matchingIds = results.map((row) => row['id'] as String).toSet();
 
         // Update state with matching session IDs
@@ -375,6 +379,8 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
         );
       }
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       // Continue with metadata-only search on error
     }
   }

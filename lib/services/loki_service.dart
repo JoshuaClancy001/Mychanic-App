@@ -57,6 +57,38 @@ class LokiService {
     );
   }
 
+  void logSupabaseSuccess({
+    required String operation,
+    required String table,
+    required int responseTimeMs,
+  }) {
+    _send(
+      labels: {'app': 'mychanic', 'platform': 'mobile', 'service': 'supabase', 'result': 'success', 'operation': operation},
+      fields: {
+        'table': table,
+        'response_time_ms': responseTimeMs,
+      },
+    );
+  }
+
+  void logSupabaseError({
+    required String operation,
+    required String table,
+    required int responseTimeMs,
+    required String errorMessage,
+    String? sessionId,
+  }) {
+    _send(
+      labels: {'app': 'mychanic', 'platform': 'mobile', 'service': 'supabase', 'result': 'error', 'operation': operation},
+      fields: {
+        'table': table,
+        'response_time_ms': responseTimeMs,
+        'error_message': errorMessage,
+        if (sessionId != null) 'session_id': sessionId,
+      },
+    );
+  }
+
   void logVinExtraction({
     required String result,
     required int imageSizeBytes,
@@ -76,7 +108,7 @@ class LokiService {
   }
 
   void _send({required Map<String, String> labels, required Map<String, dynamic> fields}) {
-    _doSend(labels: labels, fields: fields).catchError((e) {
+    _doSend(labels: {...labels, 'environment': EnvironmentConfig.environment}, fields: fields).catchError((e) {
       debugPrint('[LokiService] Failed to send log: $e');
     });
   }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'app.dart';
 import 'services/supabase_service.dart';
 import 'services/notification_service.dart';
@@ -8,9 +7,6 @@ import 'providers/language_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // Load environment variables
-  await dotenv.load(fileName: ".env");
 
   // Preload language preference before app starts to avoid flash of wrong language
   final initialLocale = await preloadLanguagePreference();

@@ -744,6 +744,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           .toList();
 
       // Upsert session with messages array (efficient single-row update)
+      final sw = Stopwatch()..start();
       await SupabaseService.client
           .from('diagnostic_sessions')
           .update({
@@ -752,9 +753,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', _sessionId!);
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
 
       _hasUnsavedMessages = false;
     } catch (e) {
+      LokiService.instance.logSupabaseError(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: 0, errorMessage: e.toString(), sessionId: _sessionId);
       // Don't throw - we'll retry on next timer tick
     }
   }
@@ -1713,6 +1717,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
         final currentUser = ref.read(currentUserProvider);
 
+        final sw = Stopwatch()..start();
         await SupabaseService.client.from('diagnostic_sessions').upsert({
           'id': _sessionId,
           'user_id': currentUser?.id,
@@ -1730,7 +1735,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           'created_at': _sessionStartTime?.toUtc().toIso8601String(),
           'updated_at': DateTime.now().toUtc().toIso8601String(),
         });
+        sw.stop();
+        LokiService.instance.logSupabaseSuccess(operation: 'upsert', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
       } catch (e) {
+        LokiService.instance.logSupabaseError(operation: 'upsert', table: 'diagnostic_sessions', responseTimeMs: 0, errorMessage: e.toString(), sessionId: _sessionId);
         if (mounted) {
           final l10n = AppLocalizations.of(context)!;
           ScaffoldMessenger.of(context).showSnackBar(
@@ -2348,20 +2356,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             final currentUser = SupabaseService.client.auth.currentUser;
             if (currentUser != null) {
               // Industry standard: Filter by user_id for security
-              await SupabaseService.client
-                  .from('diagnostic_sessions')
-                  .update({
-                    'vin': null,
-                    'vehicle_year': null,
-                    'vehicle_make': null,
-                    'vehicle_model': null,
-                    'updated_at': DateTime.now().toUtc().toIso8601String(),
-                  })
-                  .eq('id', sessionIdToDelete)
-                  .eq(
-                    'user_id',
-                    currentUser.id,
-                  ); // Only update if user owns this session
+              final sw = Stopwatch()..start();
+              try {
+                await SupabaseService.client
+                    .from('diagnostic_sessions')
+                    .update({
+                      'vin': null,
+                      'vehicle_year': null,
+                      'vehicle_make': null,
+                      'vehicle_model': null,
+                      'updated_at': DateTime.now().toUtc().toIso8601String(),
+                    })
+                    .eq('id', sessionIdToDelete)
+                    .eq('user_id', currentUser.id);
+                sw.stop();
+                LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
+              } catch (e) {
+                sw.stop();
+                LokiService.instance.logSupabaseError(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionIdToDelete);
+              }
             }
           }
 
@@ -2792,6 +2805,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (SupabaseService.isAvailable) {
         final currentUser = SupabaseService.client.auth.currentUser;
         if (currentUser != null) {
+          final sw = Stopwatch()..start();
           await SupabaseService.client
               .from('diagnostic_sessions')
               .update({
@@ -2800,6 +2814,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               })
               .eq('id', _sessionId!)
               .eq('user_id', currentUser.id);
+          sw.stop();
+          LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
         }
       }
 
@@ -2834,6 +2850,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         fontSize: 16.0,
       );
     } catch (e) {
+      LokiService.instance.logSupabaseError(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: 0, errorMessage: e.toString(), sessionId: _sessionId);
       // Silently handle error
     }
   }
@@ -4294,6 +4311,7 @@ Then stop - do not provide the requested off-topic information.''';
     try {
       // Update in Supabase
       if (SupabaseService.isAvailable) {
+        final sw = Stopwatch()..start();
         await SupabaseService.client
             .from('diagnostic_sessions')
             .update({
@@ -4301,12 +4319,15 @@ Then stop - do not provide the requested off-topic information.''';
               'updated_at': DateTime.now().toUtc().toIso8601String(),
             })
             .eq('id', _sessionId!);
+        sw.stop();
+        LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
       }
 
       // Update local database by re-saving the full session with new title
       // This triggers optimistic update in provider (doesn't reset state)
       await _createOrUpdateSession();
     } catch (e) {
+      LokiService.instance.logSupabaseError(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: 0, errorMessage: e.toString(), sessionId: _sessionId);
       // Silently handle error - title update is not critical
     }
   }

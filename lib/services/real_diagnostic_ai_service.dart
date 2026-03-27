@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 import 'package:mychanic/models/decision_tree/diagnosis_node.dart';
@@ -28,13 +27,14 @@ import 'package:mychanic/models/responses/test_analysis_response.dart';
 import 'package:mychanic/models/responses/tsb_response.dart';
 import 'package:mychanic/services/diagnostic_ai_service.dart';
 import 'package:mychanic/services/loki_service.dart';
+import 'package:mychanic/utils/environment_config.dart';
 
 class RealDiagnosticAIService implements DiagnosticAIService {
   static const String _baseUrl = 'https://api.openai.com/v1/chat/completions';
   static const String _responsesUrl = 'https://api.openai.com/v1/responses';
   static const _uuid = Uuid();
 
-  String get _apiKey => dotenv.env['OPENAI_API_KEY'] ?? '';
+  String get _apiKey => EnvironmentConfig.openAIApiKey;
 
   static final http.Client _client = http.Client();
 

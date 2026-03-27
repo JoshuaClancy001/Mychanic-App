@@ -1,9 +1,10 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../models/diagnostic_session.dart';
 import '../models/conversation_data.dart';
+import '../utils/environment_config.dart';
+import 'loki_service.dart';
 
 class SupabaseService {
   static SupabaseClient? _client;
@@ -25,16 +26,13 @@ class SupabaseService {
 
   // Initialize Supabase (call this in main.dart)
   static Future<void> initialize() async {
-    final url = dotenv.env['SUPABASE_URL'];
-    final anonKey = dotenv.env['SUPABASE_ANON_KEY'];
-
-    if (url == null || anonKey == null || url.isEmpty || anonKey.isEmpty) {
-      // Supabase credentials not found
-      return;
-    }
+    if (!isAvailable) return;
 
     try {
-      await Supabase.initialize(url: url, anonKey: anonKey);
+      await Supabase.initialize(
+        url: EnvironmentConfig.supabaseUrl,
+        anonKey: EnvironmentConfig.supabaseAnonKey,
+      );
       // Supabase initialized
     } catch (e) {
       // Failed to initialize Supabase
@@ -43,34 +41,19 @@ class SupabaseService {
   }
 
   // Check if Supabase is available
-  static bool get isAvailable {
-    try {
-      final url = dotenv.env['SUPABASE_URL'];
-      final anonKey = dotenv.env['SUPABASE_ANON_KEY'];
-      return url != null &&
-          anonKey != null &&
-          url.isNotEmpty &&
-          anonKey.isNotEmpty;
-    } catch (e) {
-      return false;
-    }
-  }
+  static bool get isAvailable => EnvironmentConfig.isSupabaseConfigured;
 
   // DIAGNOSTIC SESSIONS
 
   // Upload session to Supabase
   Future<String?> uploadSession(DiagnosticSession session) async {
-    if (!isAvailable) {
-      return null;
-    }
+    if (!isAvailable) return null;
+    final sw = Stopwatch()..start();
 
     try {
       final currentUser = client.auth.currentUser;
-      if (currentUser == null) {
-        return null;
-      }
+      if (currentUser == null) return null;
 
-      // Get current shop ID from user profile
       final userResponse = await client
           .from('users')
           .select('shop_id')
@@ -79,32 +62,31 @@ class SupabaseService {
 
       final shopId = userResponse['shop_id'] as String?;
 
-      // Use upsert to insert or update if exists
       final response = await client
           .from('diagnostic_sessions')
           .upsert(session.toSupabaseMap(userId: currentUser.id, shopId: shopId))
           .select('id')
           .single();
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'upsert', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
       return response['id'] as String;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'upsert', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: session.id);
       return null;
     }
   }
 
   // Update session in Supabase
   Future<bool> updateSession(DiagnosticSession session) async {
-    if (!isAvailable) {
-      return false;
-    }
+    if (!isAvailable) return false;
+    final sw = Stopwatch()..start();
 
     try {
       final currentUser = client.auth.currentUser;
-      if (currentUser == null) {
-        return false;
-      }
+      if (currentUser == null) return false;
 
-      // Get current shop ID from user profile
       final userResponse = await client
           .from('users')
           .select('shop_id')
@@ -118,49 +100,46 @@ class SupabaseService {
           .update(session.toSupabaseMap(userId: currentUser.id, shopId: shopId))
           .eq('id', session.id);
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
       return true;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: session.id);
       return false;
     }
   }
 
   // Download all sessions from Supabase
   Future<List<DiagnosticSession>> downloadSessions() async {
-    if (!isAvailable) {
-      return [];
-    }
+    if (!isAvailable) return [];
+    final sw = Stopwatch()..start();
 
     try {
       final currentUser = client.auth.currentUser;
-      if (currentUser == null) {
-        return []; // No user logged in
-      }
+      if (currentUser == null) return [];
 
-      // Industry standard: Filter by user_id for data isolation and security
       final response = await client
           .from('diagnostic_sessions')
           .select('*')
-          .eq('user_id', currentUser.id) // Only load current user's sessions
+          .eq('user_id', currentUser.id)
           .order('created_at', ascending: false);
 
-      if ((response as List).isEmpty) {
-        return [];
-      }
+      if ((response as List).isEmpty) return [];
 
       final sessions = <DiagnosticSession>[];
-
       for (int i = 0; i < response.length; i++) {
-        try {
-          final sessionMap = response[i];
-          final session = DiagnosticSession.fromSupabaseMap(sessionMap);
-          sessions.add(session);
-        } catch (e) {
-          rethrow;
-        }
+        final sessionMap = response[i];
+        final session = DiagnosticSession.fromSupabaseMap(sessionMap);
+        sessions.add(session);
       }
+
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
       return sessions;
     } catch (e) {
-      // Failed to download sessions
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       rethrow;
     }
   }
@@ -168,22 +147,25 @@ class SupabaseService {
   // Download specific session
   Future<DiagnosticSession?> downloadSession(String supabaseId) async {
     if (!isAvailable) return null;
+    final sw = Stopwatch()..start();
 
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) return null;
 
-      // Industry standard: Filter by user_id for security
       final response = await client
           .from('diagnostic_sessions')
           .select('*')
           .eq('id', supabaseId)
-          .eq('user_id', currentUser.id) // Ensure user owns this session
+          .eq('user_id', currentUser.id)
           .single();
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
       return DiagnosticSession.fromSupabaseMap(response);
     } catch (e) {
-      // Failed to download session
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: supabaseId);
       return null;
     }
   }
@@ -191,24 +173,24 @@ class SupabaseService {
   // Delete session from Supabase
   Future<bool> deleteSession(String supabaseId) async {
     if (!isAvailable) return false;
+    final sw = Stopwatch()..start();
 
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) return false;
 
-      // Industry standard: Filter by user_id for security
       await client
           .from('diagnostic_sessions')
           .delete()
           .eq('id', supabaseId)
-          .eq(
-            'user_id',
-            currentUser.id,
-          ); // Only delete if user owns this session
+          .eq('user_id', currentUser.id);
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'delete', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
       return true;
     } catch (e) {
-      // Failed to delete session
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'delete', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: supabaseId);
       return false;
     }
   }
@@ -221,6 +203,7 @@ class SupabaseService {
     String supabaseSessionId,
   ) async {
     if (!isAvailable) return null;
+    final sw = Stopwatch()..start();
 
     try {
       final response = await client
@@ -229,9 +212,12 @@ class SupabaseService {
           .eq('session_id', supabaseSessionId)
           .maybeSingle();
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'session_feedback', responseTimeMs: sw.elapsedMilliseconds);
       return response;
     } catch (e) {
-      // Failed to download feedback
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'select', table: 'session_feedback', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: supabaseSessionId);
       return null;
     }
   }
@@ -241,15 +227,19 @@ class SupabaseService {
   // Upload conversation data to Supabase
   Future<bool> uploadConversationData(ConversationData conversation) async {
     if (!isAvailable) return false;
+    final sw = Stopwatch()..start();
 
     try {
       await client
           .from('conversation_data')
           .insert(conversation.toSupabaseMap());
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'insert', table: 'conversation_data', responseTimeMs: sw.elapsedMilliseconds);
       return true;
     } catch (e) {
-      // Failed to upload conversation data
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'insert', table: 'conversation_data', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       return false;
     }
   }
@@ -264,6 +254,7 @@ class SupabaseService {
     String supabaseSessionId,
   ) async {
     if (!isAvailable) return [];
+    final sw = Stopwatch()..start();
 
     try {
       final response = await client
@@ -272,11 +263,14 @@ class SupabaseService {
           .eq('session_id', supabaseSessionId)
           .order('created_at', ascending: true);
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'conversation_data', responseTimeMs: sw.elapsedMilliseconds);
       return (response as List)
           .map((conversationMap) => ConversationData.fromMap(conversationMap))
           .toList();
     } catch (e) {
-      // Failed to download conversation data
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'select', table: 'conversation_data', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: supabaseSessionId);
       return [];
     }
   }
@@ -286,6 +280,7 @@ class SupabaseService {
   // Get feedback statistics
   Future<Map<String, dynamic>> getFeedbackStats() async {
     if (!isAvailable) return {};
+    final sw = Stopwatch()..start();
 
     try {
       // Count by feedback type
@@ -312,6 +307,8 @@ class SupabaseService {
         }
       }
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'session_feedback', responseTimeMs: sw.elapsedMilliseconds);
       return {
         'feedback_counts': feedbackCounts,
         'total_sessions': response.length,
@@ -325,7 +322,8 @@ class SupabaseService {
         'total_ratings': totalRatings,
       };
     } catch (e) {
-      // Failed to get feedback stats
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'select', table: 'session_feedback', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       return {};
     }
   }
@@ -333,6 +331,7 @@ class SupabaseService {
   // Get conversation analytics
   Future<Map<String, dynamic>> getConversationAnalytics() async {
     if (!isAvailable) return {};
+    final sw = Stopwatch()..start();
 
     try {
       final response = await client
@@ -349,6 +348,8 @@ class SupabaseService {
       responseTimes.sort();
       tokenUsage.sort();
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'conversation_data', responseTimeMs: sw.elapsedMilliseconds);
       return {
         'total_conversations': response.length,
         'avg_response_time':
@@ -358,7 +359,8 @@ class SupabaseService {
         'total_tokens': tokenUsage.reduce((a, b) => a + b),
       };
     } catch (e) {
-      // Failed to get conversation analytics
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'select', table: 'conversation_data', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       return {};
     }
   }
@@ -366,14 +368,18 @@ class SupabaseService {
   // Test connection
   Future<bool> testConnection() async {
     if (!isAvailable) return false;
+    final sw = Stopwatch()..start();
 
     try {
       // Simple query to test connection
       await client.from('diagnostic_sessions').select('count').limit(1);
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
       return true;
     } catch (e) {
-      // Connection test failed
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       return false;
     }
   }
@@ -381,13 +387,17 @@ class SupabaseService {
   // Get server time (for sync purposes)
   Future<DateTime?> getServerTime() async {
     if (!isAvailable) return null;
+    final sw = Stopwatch()..start();
 
     try {
       final response = await client.rpc('get_server_time');
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'rpc', table: 'system', responseTimeMs: sw.elapsedMilliseconds);
       return DateTime.parse(response as String);
     } catch (e) {
-      // Failed to get server time
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'rpc', table: 'system', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       return null;
     }
   }
@@ -407,6 +417,7 @@ class SupabaseService {
     Map<String, dynamic>? metadata,
   }) async {
     if (!isAvailable) return false;
+    final sw = Stopwatch()..start();
 
     try {
       await client.from('chat_messages').insert({
@@ -419,10 +430,14 @@ class SupabaseService {
         'response_time_ms': responseTimeMs,
         'model_used': modelUsed,
         'metadata': metadata,
-        'timestamp': DateTime.now().toUtc().toUtc().toIso8601String(),
+        'timestamp': DateTime.now().toUtc().toIso8601String(),
       });
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'insert', table: 'chat_messages', responseTimeMs: sw.elapsedMilliseconds);
       return true;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'insert', table: 'chat_messages', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
       return false;
     }
   }
@@ -433,11 +448,11 @@ class SupabaseService {
     required String userId,
     required String stepText,
     required int stepIndex,
-    String?
-    rating, // 'solved', 'not_applicable', 'not_helpful', or null (no rating yet)
-    bool? isWorking, // Is user currently working on this step?
+    String? rating,
+    bool? isWorking,
   }) async {
     if (!isAvailable) return false;
+    final sw = Stopwatch()..start();
 
     try {
       // Get current session to update step_ratings JSONB column
@@ -502,8 +517,12 @@ class SupabaseService {
           .eq('id', sessionId)
           .eq('user_id', currentUser.id);
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
       return true;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
       return false;
     }
   }
@@ -520,6 +539,7 @@ class SupabaseService {
     required int thumbsDownCount,
   }) async {
     if (!isAvailable) return false;
+    final sw = Stopwatch()..start();
 
     try {
       await client.from('session_reviews').insert({
@@ -533,9 +553,12 @@ class SupabaseService {
         'thumbs_down_count': thumbsDownCount,
         'created_at': DateTime.now().toUtc().toIso8601String(),
       });
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'insert', table: 'session_reviews', responseTimeMs: sw.elapsedMilliseconds);
       return true;
     } catch (e) {
-      // Failed to save session review
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'insert', table: 'session_reviews', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
       return false;
     }
   }
@@ -552,21 +575,19 @@ class SupabaseService {
     String? resolutionStatus,
   }) async {
     if (!isAvailable) return false;
+    final sw = Stopwatch()..start();
 
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) return false;
 
-      // Industry standard: Filter by user_id for security
       await client
           .from('diagnostic_sessions')
           .update({
             'status': 'completed',
             'overall_rating': overallRating,
             'overall_feedback': overallFeedback,
-            'completed_at': (completedAt ?? DateTime.now())
-                .toUtc()
-                .toIso8601String(),
+            'completed_at': (completedAt ?? DateTime.now()).toUtc().toIso8601String(),
             'session_duration_minutes': sessionDurationMinutes,
             'identified_issue': identifiedIssue,
             'parts_replaced': partsReplaced,
@@ -574,13 +595,13 @@ class SupabaseService {
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', sessionId)
-          .eq(
-            'user_id',
-            currentUser.id,
-          ); // Only update if user owns this session
+          .eq('user_id', currentUser.id);
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
       return true;
     } catch (e) {
-      // Failed to complete session
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
       return false;
     }
   }
@@ -599,6 +620,7 @@ class SupabaseService {
     bool loadAll = false,
   }) async {
     if (!isAvailable) return [];
+    final sw = Stopwatch()..start();
 
     try {
       final currentUser = client.auth.currentUser;
@@ -630,26 +652,28 @@ class SupabaseService {
       }
 
       // Apply pagination/filtering
+      List<Map<String, dynamic>> result;
       if (loadAll) {
-        // Return all messages
-        return messages;
+        result = messages;
       } else {
         if (before != null) {
-          // Filter messages before the given timestamp
           messages = messages.where((msg) {
             final timestamp = DateTime.parse(msg['timestamp'] as String);
             return timestamp.isBefore(before);
           }).toList();
         }
-
-        // Return most recent N messages (newest last)
         if (messages.length > limit) {
-          return messages.sublist(messages.length - limit);
+          result = messages.sublist(messages.length - limit);
+        } else {
+          result = messages;
         }
-
-        return messages;
       }
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
+      return result;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
       return [];
     }
   }
@@ -657,12 +681,12 @@ class SupabaseService {
   /// Get step ratings for a session - Load from diagnostic_sessions table
   Future<List<Map<String, dynamic>>> getStepRatings(String sessionId) async {
     if (!isAvailable) return [];
+    final sw = Stopwatch()..start();
 
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) return [];
 
-      // Get step_ratings from diagnostic_sessions table
       final sessionResponse = await client
           .from('diagnostic_sessions')
           .select('step_ratings')
@@ -670,14 +694,11 @@ class SupabaseService {
           .eq('user_id', currentUser.id)
           .single();
 
-      // Parse step ratings from JSONB column
       List<Map<String, dynamic>> results = [];
       if (sessionResponse['step_ratings'] != null) {
         final stepRatingsMap = Map<String, dynamic>.from(
           sessionResponse['step_ratings'] as Map,
         );
-
-        // Convert map to list format for compatibility
         stepRatingsMap.forEach((key, value) {
           if (value is Map<String, dynamic>) {
             results.add(Map<String, dynamic>.from(value));
@@ -685,8 +706,12 @@ class SupabaseService {
         });
       }
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
       return results;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
       return [];
     }
   }
@@ -694,22 +719,25 @@ class SupabaseService {
   /// Get session review
   Future<Map<String, dynamic>?> getSessionReview(String sessionId) async {
     if (!isAvailable) return null;
+    final sw = Stopwatch()..start();
 
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) return null;
 
-      // Industry standard: Filter by user_id for security
       final response = await client
           .from('session_reviews')
           .select('*')
           .eq('session_id', sessionId)
-          .eq('user_id', currentUser.id) // Ensure user owns this review
+          .eq('user_id', currentUser.id)
           .maybeSingle();
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'session_reviews', responseTimeMs: sw.elapsedMilliseconds);
       return response;
     } catch (e) {
-      // Failed to get session review
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'select', table: 'session_reviews', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
       return null;
     }
   }
@@ -724,35 +752,35 @@ class SupabaseService {
     required String sessionId,
   }) async {
     if (!isAvailable) return null;
+    final sw = Stopwatch()..start();
 
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) return null;
 
-      // Generate unique filename
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final fileName = '${timestamp}_${imagePath.split('/').last}';
       final storagePath = '${currentUser.id}/$sessionId/$fileName';
 
-      // Read the image file as bytes
       final bytes = await _readFileAsBytes(imagePath);
       if (bytes == null) return null;
 
-      // Convert List<int> to Uint8List
       final uint8bytes = Uint8List.fromList(bytes);
 
-      // Upload to Supabase Storage
       await client.storage
           .from('chat_images')
           .uploadBinary(storagePath, uint8bytes);
 
-      // Get public URL
       final publicUrl = client.storage
           .from('chat_images')
           .getPublicUrl(storagePath);
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'storage_upload', table: 'chat_images', responseTimeMs: sw.elapsedMilliseconds);
       return publicUrl;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'storage_upload', table: 'chat_images', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
       return null;
     }
   }
@@ -760,17 +788,15 @@ class SupabaseService {
   /// Delete a chat image from Supabase Storage
   Future<bool> deleteChatImage(String imageUrl) async {
     if (!isAvailable) return false;
+    final sw = Stopwatch()..start();
 
     try {
       final currentUser = client.auth.currentUser;
       if (currentUser == null) return false;
 
-      // Extract the storage path from the public URL
-      // URL format: https://.../storage/v1/object/public/chat_images/{user_id}/{session_id}/{filename}
       final uri = Uri.parse(imageUrl);
       final pathSegments = uri.pathSegments;
 
-      // Find 'chat_images' bucket and get path after it
       final bucketIndex = pathSegments.indexOf('chat_images');
       if (bucketIndex == -1 || bucketIndex >= pathSegments.length - 1) {
         return false;
@@ -778,17 +804,18 @@ class SupabaseService {
 
       final storagePath = pathSegments.sublist(bucketIndex + 1).join('/');
 
-      // Verify user owns this image (path should start with user_id)
       if (!storagePath.startsWith(currentUser.id)) {
         return false;
       }
 
-      // Delete from storage
       await client.storage.from('chat_images').remove([storagePath]);
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'storage_delete', table: 'chat_images', responseTimeMs: sw.elapsedMilliseconds);
       return true;
     } catch (e) {
-      // Failed to delete chat image
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'storage_delete', table: 'chat_images', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       return false;
     }
   }

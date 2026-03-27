@@ -1,91 +1,53 @@
-
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-
 class EnvironmentConfig {
-  // Industry standard: Use dart-define for production builds, .env for development
   static String get openAIApiKey {
-    // Try dart-define first (production), fallback to .env (development)
-    const dartDefineKey = String.fromEnvironment('OPENAI_API_KEY');
-    if (dartDefineKey.isNotEmpty) {
-      return dartDefineKey;
-    }
-    
-    final key = dotenv.env['OPENAI_API_KEY'];
-    if (key == null || key.isEmpty) {
-      throw Exception('OPENAI_API_KEY not found in environment variables');
-    }
+    const key = String.fromEnvironment('OPENAI_API_KEY');
+    if (key.isEmpty) throw Exception('OPENAI_API_KEY not configured');
     return key;
   }
 
   static String get supabaseUrl {
-    // Try dart-define first (production), fallback to .env (development)
-    const dartDefineUrl = String.fromEnvironment('SUPABASE_URL');
-    if (dartDefineUrl.isNotEmpty) {
-      return dartDefineUrl;
-    }
-    
-    final url = dotenv.env['SUPABASE_URL'];
-    if (url == null || url.isEmpty) {
-      throw Exception('SUPABASE_URL not found in environment variables');
-    }
+    const url = String.fromEnvironment('SUPABASE_URL');
+    if (url.isEmpty) throw Exception('SUPABASE_URL not configured');
     return url;
   }
 
   static String get supabaseAnonKey {
-    // Try dart-define first (production), fallback to .env (development)
-    const dartDefineKey = String.fromEnvironment('SUPABASE_ANON_KEY');
-    if (dartDefineKey.isNotEmpty) {
-      return dartDefineKey;
-    }
-    
-    final key = dotenv.env['SUPABASE_ANON_KEY'];
-    if (key == null || key.isEmpty) {
-      throw Exception('SUPABASE_ANON_KEY not found in environment variables');
-    }
+    const key = String.fromEnvironment('SUPABASE_ANON_KEY');
+    if (key.isEmpty) throw Exception('SUPABASE_ANON_KEY not configured');
     return key;
   }
 
-  static String get lokiHost => getRequired('LOKI_HOST');
-  static String get lokiUsername => getRequired('LOKI_USERNAME');
-  static String get lokiApiKey => getRequired('LOKI_API_KEY');
+  static String get lokiHost {
+    const value = String.fromEnvironment('LOKI_HOST');
+    if (value.isEmpty) throw Exception('LOKI_HOST not configured');
+    return value;
+  }
+
+  static String get lokiUsername {
+    const value = String.fromEnvironment('LOKI_USERNAME');
+    if (value.isEmpty) throw Exception('LOKI_USERNAME not configured');
+    return value;
+  }
+
+  static String get lokiApiKey {
+    const value = String.fromEnvironment('LOKI_API_KEY');
+    if (value.isEmpty) throw Exception('LOKI_API_KEY not configured');
+    return value;
+  }
+
+  static String get environment {
+    const value = String.fromEnvironment('ENVIRONMENT');
+    return value.isEmpty ? 'development' : value;
+  }
 
   static bool get isOpenAIConfigured {
-    try {
-      openAIApiKey;
-      return true;
-    } catch (e) {
-      return false;
-    }
+    const key = String.fromEnvironment('OPENAI_API_KEY');
+    return key.isNotEmpty;
   }
 
   static bool get isSupabaseConfigured {
-    try {
-      supabaseUrl;
-      supabaseAnonKey;
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  static Map<String, String> get allEnvironmentVariables {
-    return Map<String, String>.from(dotenv.env);
-  }
-
-  static bool isConfigured(String key) {
-    final value = dotenv.env[key];
-    return value != null && value.isNotEmpty;
-  }
-
-  static String? getOptional(String key) {
-    return dotenv.env[key];
-  }
-
-  static String getRequired(String key) {
-    final value = dotenv.env[key];
-    if (value == null || value.isEmpty) {
-      throw Exception('$key not found in environment variables');
-    }
-    return value;
+    const url = String.fromEnvironment('SUPABASE_URL');
+    const key = String.fromEnvironment('SUPABASE_ANON_KEY');
+    return url.isNotEmpty && key.isNotEmpty;
   }
 }

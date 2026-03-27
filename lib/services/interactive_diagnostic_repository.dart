@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../models/vehicle.dart';
 import 'supabase_service.dart';
+import 'loki_service.dart';
 
 /// Repository for persisting and loading interactive diagnostic sessions
 class InteractiveDiagnosticRepository {
@@ -22,6 +23,7 @@ class InteractiveDiagnosticRepository {
       return null;
     }
 
+    final sw = Stopwatch()..start();
     try {
       final client = SupabaseService.client;
       final now = DateTime.now().toUtc().toIso8601String();
@@ -47,12 +49,16 @@ class InteractiveDiagnosticRepository {
           .from('interactive_diagnostic_sessions')
           .upsert(sessionData, onConflict: 'id');
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'upsert', table: 'interactive_diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
       if (kDebugMode) {
         print('[InteractiveDiagnosticRepository] Session created: $sessionId');
       }
 
       return sessionId;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'upsert', table: 'interactive_diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
       if (kDebugMode) {
         print('[InteractiveDiagnosticRepository] Error creating session: $e');
       }
@@ -67,6 +73,7 @@ class InteractiveDiagnosticRepository {
     required Map<String, dynamic> nodeData,
   }) async {
     if (!SupabaseService.isAvailable) return false;
+    final sw = Stopwatch()..start();
 
     try {
       final client = SupabaseService.client;
@@ -92,12 +99,16 @@ class InteractiveDiagnosticRepository {
           .update({'root_node_id': nodeId})
           .eq('id', sessionId);
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'upsert', table: 'decision_tree_nodes', responseTimeMs: sw.elapsedMilliseconds);
       if (kDebugMode) {
         print('[InteractiveDiagnosticRepository] Root node created: $nodeId');
       }
 
       return true;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'upsert', table: 'decision_tree_nodes', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
       if (kDebugMode) {
         print('[InteractiveDiagnosticRepository] Error creating root node: $e');
       }
@@ -115,6 +126,7 @@ class InteractiveDiagnosticRepository {
     required int depth,
   }) async {
     if (!SupabaseService.isAvailable) return false;
+    final sw = Stopwatch()..start();
 
     try {
       final client = SupabaseService.client;
@@ -136,8 +148,12 @@ class InteractiveDiagnosticRepository {
           .upsert(data, onConflict: 'id')
           .select();
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'upsert', table: 'decision_tree_nodes', responseTimeMs: sw.elapsedMilliseconds);
       return true;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'upsert', table: 'decision_tree_nodes', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
       if (kDebugMode) {
         print('[InteractiveDiagnosticRepository] Error saving node: $e');
       }
@@ -152,6 +168,7 @@ class InteractiveDiagnosticRepository {
     required List<Map<String, dynamic>> nodes,
   }) async {
     if (!SupabaseService.isAvailable || nodes.isEmpty) return false;
+    final sw = Stopwatch()..start();
 
     try {
       final client = SupabaseService.client;
@@ -166,12 +183,16 @@ class InteractiveDiagnosticRepository {
           .from('decision_tree_nodes')
           .upsert(nodesToSave, onConflict: 'id');
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'upsert', table: 'decision_tree_nodes', responseTimeMs: sw.elapsedMilliseconds);
       if (kDebugMode) {
         print('[InteractiveDiagnosticRepository] Saved ${nodes.length} nodes');
       }
 
       return true;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'upsert', table: 'decision_tree_nodes', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
       if (kDebugMode) {
         print('[InteractiveDiagnosticRepository] Error saving nodes: $e');
       }
@@ -185,6 +206,7 @@ class InteractiveDiagnosticRepository {
     if (!SupabaseService.isAvailable) {
       return (session: null, nodes: <Map<String, dynamic>>[]);
     }
+    final sw = Stopwatch()..start();
 
     try {
       final client = SupabaseService.client;
@@ -203,6 +225,8 @@ class InteractiveDiagnosticRepository {
           .eq('session_id', sessionId)
           .order('created_at');
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'interactive_diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
       if (kDebugMode) {
         print(
           '[InteractiveDiagnosticRepository] Loaded session: $sessionId with ${nodesData.length} nodes',
@@ -214,6 +238,8 @@ class InteractiveDiagnosticRepository {
         nodes: List<Map<String, dynamic>>.from(nodesData as List),
       );
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'select', table: 'interactive_diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
       if (kDebugMode) {
         print('[InteractiveDiagnosticRepository] Error loading session: $e');
       }
@@ -224,6 +250,7 @@ class InteractiveDiagnosticRepository {
   /// Load all sessions for a user
   Future<List<Map<String, dynamic>>> loadUserSessions(String userId) async {
     if (!SupabaseService.isAvailable) return [];
+    final sw = Stopwatch()..start();
 
     try {
       final client = SupabaseService.client;
@@ -234,6 +261,8 @@ class InteractiveDiagnosticRepository {
           .eq('user_id', userId)
           .order('created_at', ascending: false);
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'interactive_diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
       if (kDebugMode) {
         print(
           '[InteractiveDiagnosticRepository] Loaded ${sessions.length} sessions for user',
@@ -242,6 +271,8 @@ class InteractiveDiagnosticRepository {
 
       return List<Map<String, dynamic>>.from(sessions as List);
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'select', table: 'interactive_diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       if (kDebugMode) {
         print(
           '[InteractiveDiagnosticRepository] Error loading user sessions: $e',
@@ -259,6 +290,7 @@ class InteractiveDiagnosticRepository {
     String? finalDiagnosisId,
   }) async {
     if (!SupabaseService.isAvailable) return false;
+    final sw = Stopwatch()..start();
 
     try {
       final client = SupabaseService.client;
@@ -276,6 +308,8 @@ class InteractiveDiagnosticRepository {
           .update(updates)
           .eq('id', sessionId);
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'interactive_diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
       if (kDebugMode) {
         print(
           '[InteractiveDiagnosticRepository] Updated session status: $status',
@@ -284,6 +318,8 @@ class InteractiveDiagnosticRepository {
 
       return true;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'update', table: 'interactive_diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
       if (kDebugMode) {
         print(
           '[InteractiveDiagnosticRepository] Error updating session status: $e',
@@ -299,6 +335,7 @@ class InteractiveDiagnosticRepository {
     required Map<String, dynamic> tsbData,
   }) async {
     if (!SupabaseService.isAvailable) return false;
+    final sw = Stopwatch()..start();
 
     try {
       final client = SupabaseService.client;
@@ -316,12 +353,16 @@ class InteractiveDiagnosticRepository {
           .from('interactive_session_tsbcache')
           .upsert(cacheData, onConflict: 'session_id');
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'upsert', table: 'interactive_session_tsbcache', responseTimeMs: sw.elapsedMilliseconds);
       if (kDebugMode) {
         print('[InteractiveDiagnosticRepository] Cached TSB response');
       }
 
       return true;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'upsert', table: 'interactive_session_tsbcache', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
       if (kDebugMode) {
         print('[InteractiveDiagnosticRepository] Error caching TSB: $e');
       }
@@ -332,6 +373,7 @@ class InteractiveDiagnosticRepository {
   /// Retrieve cached TSB response
   Future<Map<String, dynamic>?> getTSBCache(String sessionId) async {
     if (!SupabaseService.isAvailable) return null;
+    final sw = Stopwatch()..start();
 
     try {
       final client = SupabaseService.client;
@@ -342,12 +384,16 @@ class InteractiveDiagnosticRepository {
           .eq('session_id', sessionId)
           .maybeSingle();
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'interactive_session_tsbcache', responseTimeMs: sw.elapsedMilliseconds);
       if (cacheData != null) {
         return cacheData['tsb_data'] as Map<String, dynamic>?;
       }
 
       return null;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'select', table: 'interactive_session_tsbcache', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
       if (kDebugMode) {
         print(
           '[InteractiveDiagnosticRepository] Error retrieving TSB cache: $e',
@@ -363,6 +409,7 @@ class InteractiveDiagnosticRepository {
     required int computedAt,
   }) async {
     if (!SupabaseService.isAvailable) return false;
+    final sw = Stopwatch()..start();
 
     try {
       final client = SupabaseService.client;
@@ -372,8 +419,12 @@ class InteractiveDiagnosticRepository {
           .update({'computed_at': computedAt})
           .eq('id', nodeId);
 
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'decision_tree_nodes', responseTimeMs: sw.elapsedMilliseconds);
       return true;
     } catch (e) {
+      sw.stop();
+      LokiService.instance.logSupabaseError(operation: 'update', table: 'decision_tree_nodes', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
       if (kDebugMode) {
         print('[InteractiveDiagnosticRepository] Error completing node: $e');
       }
