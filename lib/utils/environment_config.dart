@@ -40,6 +40,27 @@ class EnvironmentConfig {
     return value.isEmpty ? 'development' : value;
   }
 
+  static String get prometheusRemoteWriteUrl {
+    const value = String.fromEnvironment('PROMETHEUS_REMOTE_WRITE_URL');
+    if (value.isEmpty) throw Exception('PROMETHEUS_REMOTE_WRITE_URL not configured');
+    return value;
+  }
+
+  static String get prometheusUsername {
+    const value = String.fromEnvironment('PROMETHEUS_USERNAME');
+    return value; // optional — empty string means no auth
+  }
+
+  static String get prometheusPassword {
+    const value = String.fromEnvironment('PROMETHEUS_PASSWORD');
+    return value; // optional
+  }
+
+  static bool get isMetricsConfigured {
+    const url = String.fromEnvironment('PROMETHEUS_REMOTE_WRITE_URL');
+    return url.isNotEmpty;
+  }
+
   static bool get isOpenAIConfigured {
     const key = String.fromEnvironment('OPENAI_API_KEY');
     return key.isNotEmpty;

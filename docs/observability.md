@@ -10,7 +10,7 @@ Numeric, time-series — for dashboards and alerts.
 
 ### OpenAI API
 - **Request rate** — calls/min to gpt-4o (diagnostic) and gpt-4o-mini (VIN vision)
-- **Response latency** — p50, p95, p99 `response_time_ms` (tracked in `conversation_data`)
+- **Response latency** — p50, p95, p99 `response_time_ms`
 - **Token consumption** — tokens_used per request, total tokens/day, broken down by model
 - **Error rate by category** — auth_error, rate_limit_error, network_error, parsing_error, model_error
 - **Retry count** — how often exponential backoff kicks in, and how many retries before success/failure

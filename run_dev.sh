@@ -22,5 +22,8 @@ flutter run \
   --dart-define=LOKI_HOST="$LOKI_HOST" \
   --dart-define=LOKI_USERNAME="$LOKI_USERNAME" \
   --dart-define=LOKI_API_KEY="$LOKI_API_KEY" \
+  --dart-define=PROMETHEUS_REMOTE_WRITE_URL="$PROMETHEUS_REMOTE_WRITE_URL" \
+  --dart-define=PROMETHEUS_USERNAME="$PROMETHEUS_USERNAME" \
+  --dart-define=PROMETHEUS_PASSWORD="$PROMETHEUS_PASSWORD" \
   --dart-define=ENVIRONMENT=development \
   "$@"

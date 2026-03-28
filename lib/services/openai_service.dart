@@ -8,6 +8,7 @@ import '../utils/environment_config.dart';
 import 'conversation_tracker.dart';
 
 import 'loki_service.dart';
+import 'metrics_service.dart';
 
 class OpenAIService {
   static const String _baseUrl = 'https://api.openai.com/v1';
@@ -177,10 +178,23 @@ class OpenAIService {
       stopwatch.stop();
 
       final parsedResponse = _parseResponse(response.data);
+      final usage = response.data['usage'] as Map<String, dynamic>?;
+      final tokensPrompt = (usage?['prompt_tokens'] as int?) ?? 0;
+      final tokensCompletion = (usage?['completion_tokens'] as int?) ?? 0;
+
       LokiService.instance.logOpenAISuccess(
         callType: 'diagnostic',
         model: _model,
         responseTimeMs: stopwatch.elapsedMilliseconds,
+      );
+      MetricsService.instance.recordRequest(
+        model: _model,
+        callType: 'diagnostic',
+        result: 'success',
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        tokensPrompt: tokensPrompt,
+        tokensCompletion: tokensCompletion,
+        retryAttempt: attemptNumber,
       );
 
       // Track conversation data
@@ -189,14 +203,14 @@ class OpenAIService {
         request: request,
         aiResponse: response.data,
         responseTimeMs: stopwatch.elapsedMilliseconds,
-        tokensUsed: 0,
+        tokensUsed: tokensPrompt + tokensCompletion,
       );
 
       return OpenAIResponse.success(
         steps: parsedResponse['steps'],
         dtcExplanations: parsedResponse['explanations'],
         conversationData: conversationData,
-        tokensUsed: 0,
+        tokensUsed: tokensPrompt + tokensCompletion,
         responseTimeMs: stopwatch.elapsedMilliseconds,
       );
 
@@ -219,6 +233,14 @@ class OpenAIService {
         openaiRequestId: errorDetails['openai_request_id'] as String?,
         rateLimitRemaining: errorDetails['ratelimit_remaining'] as String?,
         rawContent: isParsError ? e.toString() : null,
+      );
+      MetricsService.instance.recordRequest(
+        model: _model,
+        callType: 'diagnostic',
+        result: 'error',
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        errorCategory: errorDetails['error_category'] as String,
+        retryAttempt: attemptNumber,
       );
 
       // Track failed conversation
@@ -608,10 +630,22 @@ extension ChatCompletion on OpenAIService {
       final responseTimeMs = stopwatch.elapsedMilliseconds;
 
       final content = response.data['choices'][0]['message']['content'] as String;
+      final usage = response.data['usage'] as Map<String, dynamic>?;
+      final tokensPrompt = (usage?['prompt_tokens'] as int?) ?? 0;
+      final tokensCompletion = (usage?['completion_tokens'] as int?) ?? 0;
+
       LokiService.instance.logOpenAISuccess(
         callType: 'chat',
         model: model,
         responseTimeMs: responseTimeMs,
+      );
+      MetricsService.instance.recordRequest(
+        model: model,
+        callType: 'chat',
+        result: 'success',
+        responseTimeMs: responseTimeMs,
+        tokensPrompt: tokensPrompt,
+        tokensCompletion: tokensCompletion,
       );
 
       // Track conversation for analytics with proper session data
@@ -631,7 +665,7 @@ extension ChatCompletion on OpenAIService {
         request: request,
         aiResponse: {'content': content},
         responseTimeMs: responseTimeMs,
-        tokensUsed: 0,
+        tokensUsed: tokensPrompt + tokensCompletion,
       );
 
       return content;
@@ -649,6 +683,13 @@ extension ChatCompletion on OpenAIService {
         httpStatus: errorDetails['http_status'] as int?,
         openaiRequestId: errorDetails['openai_request_id'] as String?,
         rateLimitRemaining: errorDetails['ratelimit_remaining'] as String?,
+      );
+      MetricsService.instance.recordRequest(
+        model: model,
+        callType: 'chat',
+        result: 'error',
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        errorCategory: errorDetails['error_category'] as String,
       );
 
       final errorRequest = OpenAIRequest(

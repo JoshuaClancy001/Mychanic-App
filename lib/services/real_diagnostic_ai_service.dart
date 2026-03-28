@@ -27,6 +27,7 @@ import 'package:mychanic/models/responses/test_analysis_response.dart';
 import 'package:mychanic/models/responses/tsb_response.dart';
 import 'package:mychanic/services/diagnostic_ai_service.dart';
 import 'package:mychanic/services/loki_service.dart';
+import 'package:mychanic/services/metrics_service.dart';
 import 'package:mychanic/utils/environment_config.dart';
 
 class RealDiagnosticAIService implements DiagnosticAIService {
@@ -91,6 +92,13 @@ class RealDiagnosticAIService implements DiagnosticAIService {
         errorCategory: 'network',
         errorMessage: e.toString(),
       );
+      MetricsService.instance.recordRequest(
+        model: model,
+        callType: callType,
+        result: 'error',
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        errorCategory: 'network',
+      );
       rethrow;
     }
 
@@ -101,16 +109,24 @@ class RealDiagnosticAIService implements DiagnosticAIService {
           (error['error'] as Map<String, dynamic>?)?['message'] as String? ??
           response.body;
       final statusCode = response.statusCode;
+      final errorCategory = statusCode == 401 ? 'auth' : statusCode == 429 ? 'rate_limit' : 'server_error';
       LokiService.instance.logOpenAIError(
         callType: callType,
         sessionId: sessionId,
         model: model,
         responseTimeMs: stopwatch.elapsedMilliseconds,
-        errorCategory: statusCode == 401 ? 'auth' : statusCode == 429 ? 'rate_limit' : 'server_error',
+        errorCategory: errorCategory,
         errorMessage: message,
         httpStatus: statusCode,
         openaiRequestId: response.headers['x-request-id'],
         rateLimitRemaining: response.headers['x-ratelimit-remaining-requests'],
+      );
+      MetricsService.instance.recordRequest(
+        model: model,
+        callType: callType,
+        result: 'error',
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        errorCategory: errorCategory,
       );
       throw Exception('OpenAI API error $statusCode: $message');
     }
@@ -119,6 +135,9 @@ class RealDiagnosticAIService implements DiagnosticAIService {
     final choice = (data['choices'] as List)[0] as Map<String, dynamic>;
     final content = choice['message']['content'] as String;
     final finishReason = choice['finish_reason'] as String? ?? 'unknown';
+    final usage = data['usage'] as Map<String, dynamic>?;
+    final tokensPrompt = (usage?['prompt_tokens'] as int?) ?? 0;
+    final tokensCompletion = (usage?['completion_tokens'] as int?) ?? 0;
 
     stopwatch.stop();
     LokiService.instance.logOpenAISuccess(
@@ -126,6 +145,14 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       model: model,
       responseTimeMs: stopwatch.elapsedMilliseconds,
       finishReason: finishReason,
+    );
+    MetricsService.instance.recordRequest(
+      model: model,
+      callType: callType,
+      result: 'success',
+      responseTimeMs: stopwatch.elapsedMilliseconds,
+      tokensPrompt: tokensPrompt,
+      tokensCompletion: tokensCompletion,
     );
 
     if (kDebugMode) {
@@ -186,6 +213,13 @@ class RealDiagnosticAIService implements DiagnosticAIService {
         errorCategory: 'network',
         errorMessage: e.toString(),
       );
+      MetricsService.instance.recordRequest(
+        model: model,
+        callType: callType,
+        result: 'error',
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        errorCategory: 'network',
+      );
       rethrow;
     }
 
@@ -196,15 +230,23 @@ class RealDiagnosticAIService implements DiagnosticAIService {
           (error['error'] as Map<String, dynamic>?)?['message'] as String? ??
           response.body;
       final statusCode = response.statusCode;
+      final errorCategory = statusCode == 401 ? 'auth' : statusCode == 429 ? 'rate_limit' : 'server_error';
       LokiService.instance.logOpenAIError(
         callType: callType,
         sessionId: sessionId,
         model: model,
         attemptNumber: 1,
         responseTimeMs: stopwatch.elapsedMilliseconds,
-        errorCategory: statusCode == 401 ? 'auth' : statusCode == 429 ? 'rate_limit' : 'server_error',
+        errorCategory: errorCategory,
         errorMessage: message,
         httpStatus: statusCode,
+      );
+      MetricsService.instance.recordRequest(
+        model: model,
+        callType: callType,
+        result: 'error',
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        errorCategory: errorCategory,
       );
       throw Exception('OpenAI API error $statusCode: $message');
     }
@@ -221,10 +263,22 @@ class RealDiagnosticAIService implements DiagnosticAIService {
           if (cMap['type'] == 'output_text') {
             final text = cMap['text'] as String;
             stopwatch.stop();
+            // Responses API usage is at the top-level usage object
+            final usage = data['usage'] as Map<String, dynamic>?;
+            final tokensPrompt = (usage?['input_tokens'] as int?) ?? 0;
+            final tokensCompletion = (usage?['output_tokens'] as int?) ?? 0;
             LokiService.instance.logOpenAISuccess(
               callType: callType,
               model: model,
               responseTimeMs: stopwatch.elapsedMilliseconds,
+            );
+            MetricsService.instance.recordRequest(
+              model: model,
+              callType: callType,
+              result: 'success',
+              responseTimeMs: stopwatch.elapsedMilliseconds,
+              tokensPrompt: tokensPrompt,
+              tokensCompletion: tokensCompletion,
             );
             if (kDebugMode) {
               debugPrint('[RealAI] Web search response: ${text.substring(0, text.length.clamp(0, 200))}');
@@ -244,6 +298,13 @@ class RealDiagnosticAIService implements DiagnosticAIService {
       responseTimeMs: stopwatch.elapsedMilliseconds,
       errorCategory: 'parse',
       errorMessage: 'No message content in OpenAI Responses API response',
+    );
+    MetricsService.instance.recordRequest(
+      model: model,
+      callType: callType,
+      result: 'error',
+      responseTimeMs: stopwatch.elapsedMilliseconds,
+      errorCategory: 'parse',
     );
     throw Exception('No message content in OpenAI Responses API response');
   }

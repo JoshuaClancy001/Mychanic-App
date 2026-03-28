@@ -5,6 +5,7 @@ import '../models/diagnostic_session.dart';
 import '../models/conversation_data.dart';
 import '../utils/environment_config.dart';
 import 'loki_service.dart';
+import 'metrics_service.dart';
 
 class SupabaseService {
   static SupabaseClient? _client;
@@ -69,11 +70,11 @@ class SupabaseService {
           .single();
 
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'upsert', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('upsert', 'diagnostic_sessions', sw.elapsedMilliseconds);
       return response['id'] as String;
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'upsert', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: session.id);
+      _logError('upsert', 'diagnostic_sessions', sw.elapsedMilliseconds, e.toString(), sessionId: session.id);
       return null;
     }
   }
@@ -101,11 +102,11 @@ class SupabaseService {
           .eq('id', session.id);
 
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('update', 'diagnostic_sessions', sw.elapsedMilliseconds);
       return true;
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: session.id);
+      _logError('update', 'diagnostic_sessions', sw.elapsedMilliseconds, e.toString(), sessionId: session.id);
       return false;
     }
   }
@@ -135,11 +136,11 @@ class SupabaseService {
       }
 
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('select', 'diagnostic_sessions', sw.elapsedMilliseconds);
       return sessions;
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
+      _logError('select', 'diagnostic_sessions', sw.elapsedMilliseconds, e.toString());
       rethrow;
     }
   }
@@ -161,11 +162,11 @@ class SupabaseService {
           .single();
 
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('select', 'diagnostic_sessions', sw.elapsedMilliseconds);
       return DiagnosticSession.fromSupabaseMap(response);
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: supabaseId);
+      _logError('select', 'diagnostic_sessions', sw.elapsedMilliseconds, e.toString(), sessionId: supabaseId);
       return null;
     }
   }
@@ -186,11 +187,11 @@ class SupabaseService {
           .eq('user_id', currentUser.id);
 
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'delete', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('delete', 'diagnostic_sessions', sw.elapsedMilliseconds);
       return true;
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'delete', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: supabaseId);
+      _logError('delete', 'diagnostic_sessions', sw.elapsedMilliseconds, e.toString(), sessionId: supabaseId);
       return false;
     }
   }
@@ -213,11 +214,11 @@ class SupabaseService {
           .maybeSingle();
 
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'session_feedback', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('select', 'session_feedback', sw.elapsedMilliseconds);
       return response;
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'select', table: 'session_feedback', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: supabaseSessionId);
+      _logError('select', 'session_feedback', sw.elapsedMilliseconds, e.toString(), sessionId: supabaseSessionId);
       return null;
     }
   }
@@ -235,11 +236,11 @@ class SupabaseService {
           .insert(conversation.toSupabaseMap());
 
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'insert', table: 'conversation_data', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('insert', 'conversation_data', sw.elapsedMilliseconds);
       return true;
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'insert', table: 'conversation_data', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
+      _logError('insert', 'conversation_data', sw.elapsedMilliseconds, e.toString());
       return false;
     }
   }
@@ -264,13 +265,13 @@ class SupabaseService {
           .order('created_at', ascending: true);
 
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'conversation_data', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('select', 'conversation_data', sw.elapsedMilliseconds);
       return (response as List)
           .map((conversationMap) => ConversationData.fromMap(conversationMap))
           .toList();
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'select', table: 'conversation_data', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: supabaseSessionId);
+      _logError('select', 'conversation_data', sw.elapsedMilliseconds, e.toString(), sessionId: supabaseSessionId);
       return [];
     }
   }
@@ -308,7 +309,7 @@ class SupabaseService {
       }
 
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'session_feedback', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('select', 'session_feedback', sw.elapsedMilliseconds);
       return {
         'feedback_counts': feedbackCounts,
         'total_sessions': response.length,
@@ -323,7 +324,7 @@ class SupabaseService {
       };
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'select', table: 'session_feedback', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
+      _logError('select', 'session_feedback', sw.elapsedMilliseconds, e.toString());
       return {};
     }
   }
@@ -349,7 +350,7 @@ class SupabaseService {
       tokenUsage.sort();
 
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'conversation_data', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('select', 'conversation_data', sw.elapsedMilliseconds);
       return {
         'total_conversations': response.length,
         'avg_response_time':
@@ -360,7 +361,7 @@ class SupabaseService {
       };
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'select', table: 'conversation_data', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
+      _logError('select', 'conversation_data', sw.elapsedMilliseconds, e.toString());
       return {};
     }
   }
@@ -375,11 +376,11 @@ class SupabaseService {
       await client.from('diagnostic_sessions').select('count').limit(1);
 
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('select', 'diagnostic_sessions', sw.elapsedMilliseconds);
       return true;
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
+      _logError('select', 'diagnostic_sessions', sw.elapsedMilliseconds, e.toString());
       return false;
     }
   }
@@ -393,11 +394,11 @@ class SupabaseService {
       final response = await client.rpc('get_server_time');
 
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'rpc', table: 'system', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('rpc', 'system', sw.elapsedMilliseconds);
       return DateTime.parse(response as String);
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'rpc', table: 'system', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
+      _logError('rpc', 'system', sw.elapsedMilliseconds, e.toString());
       return null;
     }
   }
@@ -433,11 +434,11 @@ class SupabaseService {
         'timestamp': DateTime.now().toUtc().toIso8601String(),
       });
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'insert', table: 'chat_messages', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('insert', 'chat_messages', sw.elapsedMilliseconds);
       return true;
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'insert', table: 'chat_messages', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
+      _logError('insert', 'chat_messages', sw.elapsedMilliseconds, e.toString(), sessionId: sessionId);
       return false;
     }
   }
@@ -518,11 +519,11 @@ class SupabaseService {
           .eq('user_id', currentUser.id);
 
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('update', 'diagnostic_sessions', sw.elapsedMilliseconds);
       return true;
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
+      _logError('update', 'diagnostic_sessions', sw.elapsedMilliseconds, e.toString(), sessionId: sessionId);
       return false;
     }
   }
@@ -554,11 +555,11 @@ class SupabaseService {
         'created_at': DateTime.now().toUtc().toIso8601String(),
       });
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'insert', table: 'session_reviews', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('insert', 'session_reviews', sw.elapsedMilliseconds);
       return true;
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'insert', table: 'session_reviews', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
+      _logError('insert', 'session_reviews', sw.elapsedMilliseconds, e.toString(), sessionId: sessionId);
       return false;
     }
   }
@@ -597,11 +598,11 @@ class SupabaseService {
           .eq('id', sessionId)
           .eq('user_id', currentUser.id);
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('update', 'diagnostic_sessions', sw.elapsedMilliseconds);
       return true;
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
+      _logError('update', 'diagnostic_sessions', sw.elapsedMilliseconds, e.toString(), sessionId: sessionId);
       return false;
     }
   }
@@ -669,11 +670,11 @@ class SupabaseService {
         }
       }
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('select', 'diagnostic_sessions', sw.elapsedMilliseconds);
       return result;
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
+      _logError('select', 'diagnostic_sessions', sw.elapsedMilliseconds, e.toString(), sessionId: sessionId);
       return [];
     }
   }
@@ -707,11 +708,11 @@ class SupabaseService {
       }
 
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('select', 'diagnostic_sessions', sw.elapsedMilliseconds);
       return results;
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
+      _logError('select', 'diagnostic_sessions', sw.elapsedMilliseconds, e.toString(), sessionId: sessionId);
       return [];
     }
   }
@@ -733,11 +734,11 @@ class SupabaseService {
           .maybeSingle();
 
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'session_reviews', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('select', 'session_reviews', sw.elapsedMilliseconds);
       return response;
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'select', table: 'session_reviews', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
+      _logError('select', 'session_reviews', sw.elapsedMilliseconds, e.toString(), sessionId: sessionId);
       return null;
     }
   }
@@ -776,11 +777,11 @@ class SupabaseService {
           .getPublicUrl(storagePath);
 
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'storage_upload', table: 'chat_images', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('storage_upload', 'chat_images', sw.elapsedMilliseconds);
       return publicUrl;
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'storage_upload', table: 'chat_images', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionId);
+      _logError('storage_upload', 'chat_images', sw.elapsedMilliseconds, e.toString(), sessionId: sessionId);
       return null;
     }
   }
@@ -811,13 +812,29 @@ class SupabaseService {
       await client.storage.from('chat_images').remove([storagePath]);
 
       sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'storage_delete', table: 'chat_images', responseTimeMs: sw.elapsedMilliseconds);
+      _logSuccess('storage_delete', 'chat_images', sw.elapsedMilliseconds);
       return true;
     } catch (e) {
       sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'storage_delete', table: 'chat_images', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
+      _logError('storage_delete', 'chat_images', sw.elapsedMilliseconds, e.toString());
       return false;
     }
+  }
+
+  void _logSuccess(String operation, String table, int responseTimeMs) {
+    LokiService.instance.logSupabaseSuccess(
+        operation: operation, table: table, responseTimeMs: responseTimeMs);
+    MetricsService.instance.recordOperation(
+        operation: operation, table: table, result: 'success', responseTimeMs: responseTimeMs);
+  }
+
+  void _logError(String operation, String table, int responseTimeMs,
+      String errorMessage, {String? sessionId}) {
+    LokiService.instance.logSupabaseError(
+        operation: operation, table: table, responseTimeMs: responseTimeMs,
+        errorMessage: errorMessage, sessionId: sessionId);
+    MetricsService.instance.recordOperation(
+        operation: operation, table: table, result: 'error', responseTimeMs: responseTimeMs);
   }
 
   /// Helper method to read file as bytes
