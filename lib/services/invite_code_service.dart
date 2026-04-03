@@ -1,21 +1,20 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/invite_code.dart';
+import 'api_client.dart';
 import 'loki_service.dart';
 
 class InviteCodeService {
-  static SupabaseClient get _client => Supabase.instance.client;
-
   /// Validate an invite code
   static Future<InviteCodeValidation> validateCode(String code) async {
     final sw = Stopwatch()..start();
     try {
-      final response = await _client
-          .rpc('validate_invite_code', params: {'code_to_check': code})
-          .single();
-
+      final data = await ApiClient.instance.post(
+        '/api/mobile/invite-codes/validate',
+        body: {'code': code},
+        requireAuth: false,
+      );
       sw.stop();
       LokiService.instance.logSupabaseSuccess(operation: 'rpc', table: 'invite_codes', responseTimeMs: sw.elapsedMilliseconds);
-      return InviteCodeValidation.fromJson(response);
+      return InviteCodeValidation.fromJson(data);
     } catch (e) {
       sw.stop();
       LokiService.instance.logSupabaseError(operation: 'rpc', table: 'invite_codes', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
@@ -36,17 +35,18 @@ class InviteCodeService {
   }) async {
     final sw = Stopwatch()..start();
     try {
-      final response = await _client.rpc('mark_invite_code_used', params: {
-        'code_text': code,
-        'shop_id_param': shopId,
-        'user_id_param': userId,
-        'shop_name_param': shopName,
-        'user_email_param': userEmail,
-      });
-
+      final data = await ApiClient.instance.post(
+        '/api/mobile/invite-codes/use',
+        body: {
+          'code': code,
+          'shopId': shopId,
+          'shopName': shopName,
+          'userEmail': userEmail,
+        },
+      );
       sw.stop();
       LokiService.instance.logSupabaseSuccess(operation: 'rpc', table: 'invite_codes', responseTimeMs: sw.elapsedMilliseconds);
-      return response as bool? ?? false;
+      return data['success'] as bool? ?? false;
     } catch (e) {
       sw.stop();
       LokiService.instance.logSupabaseError(operation: 'rpc', table: 'invite_codes', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
@@ -54,19 +54,17 @@ class InviteCodeService {
     }
   }
 
-  /// Get invite code details (if you need them)
+  /// Get invite code details
   static Future<InviteCode?> getCodeDetails(String code) async {
     final sw = Stopwatch()..start();
     try {
-      final response = await _client
-          .from('invite_codes')
-          .select()
-          .eq('code', code)
-          .single();
-
+      final data = await ApiClient.instance.get(
+        '/api/mobile/invite-codes/$code',
+        requireAuth: false,
+      );
       sw.stop();
       LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'invite_codes', responseTimeMs: sw.elapsedMilliseconds);
-      return InviteCode.fromJson(response);
+      return InviteCode.fromJson(data);
     } catch (e) {
       sw.stop();
       LokiService.instance.logSupabaseError(operation: 'select', table: 'invite_codes', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
@@ -76,22 +74,7 @@ class InviteCodeService {
 
   /// Check if a code exists (quick check without full validation)
   static Future<bool> codeExists(String code) async {
-    final sw = Stopwatch()..start();
-    try {
-      final response = await _client
-          .from('invite_codes')
-          .select('code')
-          .eq('code', code)
-          .maybeSingle();
-
-      sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'invite_codes', responseTimeMs: sw.elapsedMilliseconds);
-      return response != null;
-    } catch (e) {
-      sw.stop();
-      LokiService.instance.logSupabaseError(operation: 'select', table: 'invite_codes', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
-      return false;
-    }
+    final result = await getCodeDetails(code);
+    return result != null;
   }
 }
-

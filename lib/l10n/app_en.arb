@@ -551,5 +551,10 @@
   "vehicleIdentifiedSuccessfully": "Vehicle identified successfully",
   
   "scanVinWithCameraButton": "Scan VIN with Camera",
-  "processingImage": "Processing image..."
+  "processingImage": "Processing image...",
+
+  "tryThisStep": "Try This Step",
+  "notHelpfulButton": "Not Helpful",
+  "markCompletedTooltip": "Mark Completed",
+  "markNotHelpfulTooltip": "Mark Not Helpful"
 }

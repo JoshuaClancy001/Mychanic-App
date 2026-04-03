@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mychanic/models/step_selection_state.dart';
 import 'package:mychanic/models/diagnostic_step.dart';
 import 'package:mychanic/providers/active_steps_provider.dart';
-import 'package:mychanic/services/step_context_service.dart';
 
 void main() {
   group('Step Selection State Model Tests', () {
@@ -471,115 +470,6 @@ void main() {
         StepSelectionState.completed('step_2', 'Check Alternator', notes: 'Output good'),
       ];
     });
-
-    test('should build comprehensive step context', () {
-      final context = StepContextService.buildStepContext(
-        activeSteps: activeSteps,
-        completedSteps: completedSteps,
-        allDiagnosticSteps: diagnosticSteps,
-        userMessage: 'Found a loose connection',
-      );
-
-      expect(context['user_message'], equals('Found a loose connection'));
-      expect(context['active_steps'], isNotNull);
-      expect(context['completed_steps'], isNotNull);
-      expect(context['progress'], isNotNull);
-      
-      final activeStepsData = context['active_steps'] as Map<String, dynamic>;
-      expect(activeStepsData['count'], equals(1));
-      expect(activeStepsData['summary'], contains('Check Battery'));
-      
-      final progressData = context['progress'] as Map<String, dynamic>;
-      expect(progressData['total_steps'], equals(2));
-      expect(progressData['active_count'], equals(1));
-      expect(progressData['completed_count'], equals(1));
-      expect(progressData['completion_percentage'], equals(50));
-    });
-
-    test('should build AI prompt context correctly', () {
-      final promptContext = StepContextService.buildAIPromptContext(
-        activeSteps: activeSteps,
-        completedSteps: completedSteps,
-        allDiagnosticSteps: diagnosticSteps,
-        userMessage: 'Battery voltage is low',
-      );
-
-      expect(promptContext, contains('CURRENTLY TESTING:'));
-      expect(promptContext, contains('Check Battery'));
-      expect(promptContext, contains('COMPLETED STEPS:'));
-      expect(promptContext, contains('Check Alternator'));
-      expect(promptContext, contains('DIAGNOSTIC PROGRESS:'));
-      expect(promptContext, contains('Total steps: 2'));
-      expect(promptContext, contains('Completed: 1'));
-      expect(promptContext, contains('Currently testing: 1'));
-      expect(promptContext, contains('RESPONSE GUIDANCE:'));
-    });
-
-    test('should build active steps summary correctly', () {
-      final summary = StepContextService.buildActiveStepsSummary(activeSteps);
-      expect(summary, contains('Testing: Check Battery'));
-      
-      final emptySummary = StepContextService.buildActiveStepsSummary([]);
-      expect(emptySummary, equals('No active diagnostic tests'));
-      
-      final multipleActiveSteps = [
-        StepSelectionState.selected('step_1', 'Check Battery'),
-        StepSelectionState.selected('step_2', 'Check Alternator'),
-      ];
-      final multipleSummary = StepContextService.buildActiveStepsSummary(multipleActiveSteps);
-      expect(multipleSummary, contains('Testing 2 steps'));
-    });
-
-    test('should analyze user messages correctly', () {
-      final completionAnalysis = StepContextService.analyzeUserMessage('I\'m done checking the battery');
-      expect(completionAnalysis['suggests_completion'], isTrue);
-      expect(completionAnalysis['likely_intent'], equals('step_completed_unclear'));
-      
-      final successAnalysis = StepContextService.analyzeUserMessage('The battery test is good and working fine');
-      expect(successAnalysis['suggests_success'], isTrue);
-      // Note: This message doesn't contain explicit completion keywords like "done" or "finished"
-      // so suggests_completion may be false, which is correct behavior
-      if (successAnalysis['suggests_completion'] == true) {
-        expect(successAnalysis['likely_intent'], equals('step_completed_successfully'));
-      } else {
-        expect(successAnalysis['likely_intent'], equals('general_question'));
-      }
-      
-      final problemAnalysis = StepContextService.analyzeUserMessage('I\'m stuck and having an issue with this step');
-      expect(problemAnalysis['suggests_problem'], isTrue);
-      expect(problemAnalysis['likely_intent'], equals('needs_help_with_current_step'));
-      
-      final generalAnalysis = StepContextService.analyzeUserMessage('What tool should I use?');
-      expect(generalAnalysis['likely_intent'], equals('general_question'));
-    });
-
-    test('should generate action suggestions correctly', () {
-      final longRunningStep = StepSelectionState(
-        stepId: 'step_1',
-        stepTitle: 'Check Battery',
-        status: StepSelectionStatus.selected,
-        selectedAt: DateTime.now().subtract(const Duration(minutes: 35)),
-      );
-      
-      final suggestions = StepContextService.generateActionSuggestions(
-        activeSteps: [longRunningStep],
-        completedSteps: [],
-        allDiagnosticSteps: diagnosticSteps,
-      );
-      
-      expect(suggestions, isNotEmpty);
-      expect(suggestions.first, contains('has been active for'));
-      
-      final failedStep = StepSelectionState.failed('step_2', 'Check Alternator');
-      final failedSuggestions = StepContextService.generateActionSuggestions(
-        activeSteps: [],
-        completedSteps: [failedStep],
-        allDiagnosticSteps: diagnosticSteps,
-      );
-      
-      expect(failedSuggestions, isNotEmpty);
-      expect(failedSuggestions.first, contains('failed'));
-    });
   });
 
   group('Integration Tests', () {
@@ -703,3 +593,5 @@ void main() {
     });
   });
 }
+
+

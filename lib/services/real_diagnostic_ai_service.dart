@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
+import 'api_client.dart';
 import 'package:mychanic/models/decision_tree/diagnosis_node.dart';
 import 'package:mychanic/models/decision_tree/hypothesis_options_node.dart';
 import 'package:mychanic/models/decision_tree/test_node.dart';
@@ -28,16 +28,9 @@ import 'package:mychanic/models/responses/tsb_response.dart';
 import 'package:mychanic/services/diagnostic_ai_service.dart';
 import 'package:mychanic/services/loki_service.dart';
 import 'package:mychanic/services/metrics_service.dart';
-import 'package:mychanic/utils/environment_config.dart';
 
 class RealDiagnosticAIService implements DiagnosticAIService {
-  static const String _baseUrl = 'https://api.openai.com/v1/chat/completions';
-  static const String _responsesUrl = 'https://api.openai.com/v1/responses';
   static const _uuid = Uuid();
-
-  String get _apiKey => EnvironmentConfig.openAIApiKey;
-
-  static final http.Client _client = http.Client();
 
   // ---------------------------------------------------------------------------
   // Core OpenAI caller
@@ -55,41 +48,56 @@ class RealDiagnosticAIService implements DiagnosticAIService {
   }) async {
     final stopwatch = Stopwatch()..start();
 
-    final body = <String, dynamic>{
-      'model': model,
-      'messages': [
-        {'role': 'system', 'content': systemPrompt},
-        for (final m in conversationHistory) m,
-        {'role': 'user', 'content': userPrompt},
-      ],
-      'temperature': temperature,
-      'response_format': {'type': 'json_object'},
-      if (maxTokens != null) 'max_tokens': maxTokens,
-    };
+    if (kDebugMode) debugPrint('[RealAI] POST /api/mobile/ai/chat model=$model');
 
-    if (kDebugMode) {
-      debugPrint('[RealAI] POST $_baseUrl model=$model');
-    }
-
-    http.Response response;
     try {
-      response = await _client.post(
-        Uri.parse(_baseUrl),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $_apiKey',
+      final messages = [
+        {'role': 'system', 'content': systemPrompt},
+        ...conversationHistory,
+        {'role': 'user', 'content': userPrompt},
+      ];
+
+      final data = await ApiClient.instance.post(
+        '/api/mobile/ai/chat',
+        body: {
+          'messages': messages,
+          'model': model,
+          'temperature': temperature,
+          'responseFormat': {'type': 'json_object'},
+          if (maxTokens != null) 'maxTokens': maxTokens,
         },
-        body: jsonEncode(body),
       );
+
+      stopwatch.stop();
+      final content = data['content'] as String;
+      final usage = data['usage'] as Map<String, dynamic>?;
+      final tokensPrompt = (usage?['prompt_tokens'] as int?) ?? 0;
+      final tokensCompletion = (usage?['completion_tokens'] as int?) ?? 0;
+
+      LokiService.instance.logOpenAISuccess(
+        callType: callType,
+        model: model,
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+      );
+      MetricsService.instance.recordRequest(
+        model: model,
+        callType: callType,
+        result: 'success',
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        tokensPrompt: tokensPrompt,
+        tokensCompletion: tokensCompletion,
+      );
+
+      if (kDebugMode) debugPrint('[RealAI] Response length=${content.length}');
+      return content;
     } catch (e) {
       stopwatch.stop();
       LokiService.instance.logOpenAIError(
         callType: callType,
         sessionId: sessionId,
         model: model,
-        attemptNumber: 1,
         responseTimeMs: stopwatch.elapsedMilliseconds,
-        errorCategory: 'network',
+        errorCategory: 'api_proxy',
         errorMessage: e.toString(),
       );
       MetricsService.instance.recordRequest(
@@ -97,74 +105,13 @@ class RealDiagnosticAIService implements DiagnosticAIService {
         callType: callType,
         result: 'error',
         responseTimeMs: stopwatch.elapsedMilliseconds,
-        errorCategory: 'network',
+        errorCategory: 'api_proxy',
       );
       rethrow;
     }
-
-    if (response.statusCode != 200) {
-      stopwatch.stop();
-      final error = jsonDecode(response.body) as Map<String, dynamic>;
-      final message =
-          (error['error'] as Map<String, dynamic>?)?['message'] as String? ??
-          response.body;
-      final statusCode = response.statusCode;
-      final errorCategory = statusCode == 401 ? 'auth' : statusCode == 429 ? 'rate_limit' : 'server_error';
-      LokiService.instance.logOpenAIError(
-        callType: callType,
-        sessionId: sessionId,
-        model: model,
-        responseTimeMs: stopwatch.elapsedMilliseconds,
-        errorCategory: errorCategory,
-        errorMessage: message,
-        httpStatus: statusCode,
-        openaiRequestId: response.headers['x-request-id'],
-        rateLimitRemaining: response.headers['x-ratelimit-remaining-requests'],
-      );
-      MetricsService.instance.recordRequest(
-        model: model,
-        callType: callType,
-        result: 'error',
-        responseTimeMs: stopwatch.elapsedMilliseconds,
-        errorCategory: errorCategory,
-      );
-      throw Exception('OpenAI API error $statusCode: $message');
-    }
-
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    final choice = (data['choices'] as List)[0] as Map<String, dynamic>;
-    final content = choice['message']['content'] as String;
-    final finishReason = choice['finish_reason'] as String? ?? 'unknown';
-    final usage = data['usage'] as Map<String, dynamic>?;
-    final tokensPrompt = (usage?['prompt_tokens'] as int?) ?? 0;
-    final tokensCompletion = (usage?['completion_tokens'] as int?) ?? 0;
-
-    stopwatch.stop();
-    LokiService.instance.logOpenAISuccess(
-      callType: callType,
-      model: model,
-      responseTimeMs: stopwatch.elapsedMilliseconds,
-      finishReason: finishReason,
-    );
-    MetricsService.instance.recordRequest(
-      model: model,
-      callType: callType,
-      result: 'success',
-      responseTimeMs: stopwatch.elapsedMilliseconds,
-      tokensPrompt: tokensPrompt,
-      tokensCompletion: tokensCompletion,
-    );
-
-    if (kDebugMode) {
-      debugPrint('[RealAI] finish_reason=$finishReason length=${content.length}');
-      debugPrint('[RealAI] Response: $content');
-    }
-
-    return content;
   }
 
-  /// Calls the OpenAI Responses API with the web_search_preview tool enabled,
-  /// allowing the model to look up real, current information (e.g. TSBs).
+  /// Calls the OpenAI Responses API with web_search_preview via the API proxy.
   Future<String> _callOpenAIWithSearch({
     required String systemPrompt,
     required String userPrompt,
@@ -176,32 +123,43 @@ class RealDiagnosticAIService implements DiagnosticAIService {
   }) async {
     final stopwatch = Stopwatch()..start();
 
-    final body = <String, dynamic>{
-      'model': model,
-      'tools': [
-        {'type': 'web_search_preview'},
-      ],
-      'input': [
-        {'role': 'system', 'content': systemPrompt},
-        {'role': 'user', 'content': userPrompt},
-      ],
-      if (maxTokens != null) 'max_output_tokens': maxTokens,
-    };
+    if (kDebugMode) debugPrint('[RealAI] POST /api/mobile/ai/search model=$model');
 
-    if (kDebugMode) {
-      debugPrint('[RealAI] POST $_responsesUrl (web search) model=$model');
-    }
-
-    http.Response response;
     try {
-      response = await _client.post(
-        Uri.parse(_responsesUrl),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $_apiKey',
+      final data = await ApiClient.instance.post(
+        '/api/mobile/ai/search',
+        body: {
+          'systemPrompt': systemPrompt,
+          'userPrompt': userPrompt,
+          'model': model,
+          if (maxTokens != null) 'maxOutputTokens': maxTokens,
         },
-        body: jsonEncode(body),
       );
+
+      stopwatch.stop();
+      final text = data['content'] as String;
+      final usage = data['usage'] as Map<String, dynamic>?;
+      final tokensPrompt = (usage?['inputTokens'] as int?) ?? 0;
+      final tokensCompletion = (usage?['outputTokens'] as int?) ?? 0;
+
+      LokiService.instance.logOpenAISuccess(
+        callType: callType,
+        model: model,
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+      );
+      MetricsService.instance.recordRequest(
+        model: model,
+        callType: callType,
+        result: 'success',
+        responseTimeMs: stopwatch.elapsedMilliseconds,
+        tokensPrompt: tokensPrompt,
+        tokensCompletion: tokensCompletion,
+      );
+
+      if (kDebugMode) {
+        debugPrint('[RealAI] Web search response: ${text.substring(0, text.length.clamp(0, 200))}');
+      }
+      return text;
     } catch (e) {
       stopwatch.stop();
       LokiService.instance.logOpenAIError(
@@ -210,7 +168,7 @@ class RealDiagnosticAIService implements DiagnosticAIService {
         model: model,
         attemptNumber: 1,
         responseTimeMs: stopwatch.elapsedMilliseconds,
-        errorCategory: 'network',
+        errorCategory: 'api_proxy',
         errorMessage: e.toString(),
       );
       MetricsService.instance.recordRequest(
@@ -218,95 +176,10 @@ class RealDiagnosticAIService implements DiagnosticAIService {
         callType: callType,
         result: 'error',
         responseTimeMs: stopwatch.elapsedMilliseconds,
-        errorCategory: 'network',
+        errorCategory: 'api_proxy',
       );
       rethrow;
     }
-
-    if (response.statusCode != 200) {
-      stopwatch.stop();
-      final error = jsonDecode(response.body) as Map<String, dynamic>;
-      final message =
-          (error['error'] as Map<String, dynamic>?)?['message'] as String? ??
-          response.body;
-      final statusCode = response.statusCode;
-      final errorCategory = statusCode == 401 ? 'auth' : statusCode == 429 ? 'rate_limit' : 'server_error';
-      LokiService.instance.logOpenAIError(
-        callType: callType,
-        sessionId: sessionId,
-        model: model,
-        attemptNumber: 1,
-        responseTimeMs: stopwatch.elapsedMilliseconds,
-        errorCategory: errorCategory,
-        errorMessage: message,
-        httpStatus: statusCode,
-      );
-      MetricsService.instance.recordRequest(
-        model: model,
-        callType: callType,
-        result: 'error',
-        responseTimeMs: stopwatch.elapsedMilliseconds,
-        errorCategory: errorCategory,
-      );
-      throw Exception('OpenAI API error $statusCode: $message');
-    }
-
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    final output = data['output'] as List;
-
-    for (final item in output) {
-      final itemMap = item as Map<String, dynamic>;
-      if (itemMap['type'] == 'message') {
-        final content = itemMap['content'] as List;
-        for (final c in content) {
-          final cMap = c as Map<String, dynamic>;
-          if (cMap['type'] == 'output_text') {
-            final text = cMap['text'] as String;
-            stopwatch.stop();
-            // Responses API usage is at the top-level usage object
-            final usage = data['usage'] as Map<String, dynamic>?;
-            final tokensPrompt = (usage?['input_tokens'] as int?) ?? 0;
-            final tokensCompletion = (usage?['output_tokens'] as int?) ?? 0;
-            LokiService.instance.logOpenAISuccess(
-              callType: callType,
-              model: model,
-              responseTimeMs: stopwatch.elapsedMilliseconds,
-            );
-            MetricsService.instance.recordRequest(
-              model: model,
-              callType: callType,
-              result: 'success',
-              responseTimeMs: stopwatch.elapsedMilliseconds,
-              tokensPrompt: tokensPrompt,
-              tokensCompletion: tokensCompletion,
-            );
-            if (kDebugMode) {
-              debugPrint('[RealAI] Web search response: ${text.substring(0, text.length.clamp(0, 200))}');
-            }
-            return text;
-          }
-        }
-      }
-    }
-
-    stopwatch.stop();
-    LokiService.instance.logOpenAIError(
-      callType: callType,
-      sessionId: sessionId,
-      model: model,
-      attemptNumber: 1,
-      responseTimeMs: stopwatch.elapsedMilliseconds,
-      errorCategory: 'parse',
-      errorMessage: 'No message content in OpenAI Responses API response',
-    );
-    MetricsService.instance.recordRequest(
-      model: model,
-      callType: callType,
-      result: 'error',
-      responseTimeMs: stopwatch.elapsedMilliseconds,
-      errorCategory: 'parse',
-    );
-    throw Exception('No message content in OpenAI Responses API response');
   }
 
   // ---------------------------------------------------------------------------
@@ -505,9 +378,9 @@ class RealDiagnosticAIService implements DiagnosticAIService {
   ) async {
     const suffix =
         '\n\nRespond with a JSON object containing a "questions" array of EXACTLY 3 items. '
-        'Each element must have: question (string — a genuine question about observable state, not an instruction), '
+        'Each element must have: question (string — a genuine question about observable state without testing or a bunch of numbers), '
         'options (3–4 strings describing specific observable values or conditions), answerKey (snake_case string). '
-        'No explanation outside the JSON.';
+        'No explanation outside the JSON.'; 
 
     final content = await _callOpenAI(
       systemPrompt: request.systemPrompt + suffix,

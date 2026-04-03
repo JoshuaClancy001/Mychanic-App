@@ -2485,6 +2485,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Processing image...'**
   String get processingImage;
+
+  /// No description provided for @tryThisStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Try This Step'**
+  String get tryThisStep;
+
+  /// No description provided for @notHelpfulButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Helpful'**
+  String get notHelpfulButton;
+
+  /// No description provided for @markCompletedTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark Completed'**
+  String get markCompletedTooltip;
+
+  /// No description provided for @markNotHelpfulTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark Not Helpful'**
+  String get markNotHelpfulTooltip;
 }
 
 class _AppLocalizationsDelegate

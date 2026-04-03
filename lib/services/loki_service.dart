@@ -1,16 +1,12 @@
-import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:dio/dio.dart';
+import 'api_client.dart';
 import '../utils/environment_config.dart';
 
+/// Forwards structured log entries to the Mychanic API telemetry proxy,
+/// which injects Loki credentials server-side.
 class LokiService {
   static final LokiService instance = LokiService._();
   LokiService._();
-
-  final Dio _dio = Dio(BaseOptions(
-    connectTimeout: const Duration(seconds: 5),
-    receiveTimeout: const Duration(seconds: 5),
-  ));
 
   void logOpenAISuccess({
     required String callType,
@@ -64,10 +60,7 @@ class LokiService {
   }) {
     _send(
       labels: {'app': 'mychanic', 'platform': 'mobile', 'service': 'supabase', 'result': 'success', 'operation': operation},
-      fields: {
-        'table': table,
-        'response_time_ms': responseTimeMs,
-      },
+      fields: {'table': table, 'response_time_ms': responseTimeMs},
     );
   }
 
@@ -108,38 +101,38 @@ class LokiService {
   }
 
   void _send({required Map<String, String> labels, required Map<String, dynamic> fields}) {
-    _doSend(labels: {...labels, 'environment': EnvironmentConfig.environment}, fields: fields).catchError((e) {
-      debugPrint('[LokiService] Failed to send log: $e');
-    });
-  }
-
-  Future<void> _doSend({required Map<String, String> labels, required Map<String, dynamic> fields}) async {
     final timestampNs = DateTime.now().microsecondsSinceEpoch * 1000;
-
-    final body = {
+    final payload = {
       'streams': [
         {
-          'stream': labels,
+          'stream': {...labels, 'environment': EnvironmentConfig.environment},
           'values': [
-            [timestampNs.toString(), jsonEncode(fields)],
+            [timestampNs.toString(), _encodeFields(fields)],
           ],
         }
       ],
     };
 
-    final credentials = base64Encode(
-      utf8.encode('${EnvironmentConfig.lokiUsername}:${EnvironmentConfig.lokiApiKey}'),
-    );
+    ApiClient.instance.postTelemetry('/api/mobile/telemetry/logs', payload).catchError((e) {
+      if (kDebugMode) debugPrint('[LokiService] Failed to send log: $e');
+    });
+  }
 
-    await _dio.post(
-      '${EnvironmentConfig.lokiHost}/loki/api/v1/push',
-      data: body,
-      options: Options(
-        headers: {
-          'Authorization': 'Basic $credentials',
-          'Content-Type': 'application/json',
-        },
-      ),
-    );
+  String _encodeFields(Map<String, dynamic> fields) {
+    // Simple JSON encoding for Loki values
+    final buffer = StringBuffer('{');
+    var first = true;
+    fields.forEach((k, v) {
+      if (!first) buffer.write(',');
+      buffer.write('"$k":');
+      if (v is String) {
+        buffer.write('"${v.replaceAll('"', '\\"')}"');
+      } else {
+        buffer.write(v);
+      }
+      first = false;
+    });
+    buffer.write('}');
+    return buffer.toString();
   }
 }

@@ -1269,4 +1269,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get processingImage => 'Processing image...';
+
+  @override
+  String get tryThisStep => 'Try This Step';
+
+  @override
+  String get notHelpfulButton => 'Not Helpful';
+
+  @override
+  String get markCompletedTooltip => 'Mark Completed';
+
+  @override
+  String get markNotHelpfulTooltip => 'Mark Not Helpful';
 }

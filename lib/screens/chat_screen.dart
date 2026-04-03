@@ -6,13 +6,12 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dio/dio.dart';
-import 'package:http/http.dart' as http;
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:image_picker/image_picker.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/app_router.dart';
 import '../utils/app_theme.dart';
-import '../utils/environment_config.dart';
+import '../services/api_client.dart';
 import '../providers/auth_provider.dart';
 import '../providers/session_history_provider.dart';
 import '../providers/language_provider.dart';
@@ -744,17 +743,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           .toList();
 
       // Upsert session with messages array (efficient single-row update)
-      final sw = Stopwatch()..start();
-      await SupabaseService.client
-          .from('diagnostic_sessions')
-          .update({
-            'messages_data': messagesJson, // Store as JSONB array
-            'message_count': _messages.length,
-            'updated_at': DateTime.now().toUtc().toIso8601String(),
-          })
-          .eq('id', _sessionId!);
-      sw.stop();
-      LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
+      await _supabaseService.patchSession(_sessionId!, {
+        'messages_data': messagesJson, // Store as JSONB array
+        'message_count': _messages.length,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
 
       _hasUnsavedMessages = false;
     } catch (e) {
@@ -1715,13 +1708,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           _sessionStartTime = DateTime.now();
         }
 
-        final currentUser = ref.read(currentUserProvider);
-
-        final sw = Stopwatch()..start();
-        await SupabaseService.client.from('diagnostic_sessions').upsert({
+        await _supabaseService.upsertSessionFields({
           'id': _sessionId,
-          'user_id': currentUser?.id,
-          'shop_id': currentUser?.shopId,
           'vin': vin.isNotEmpty ? vin : null,
           'vehicle_year': year.isNotEmpty ? int.tryParse(year) : null,
           'vehicle_make': make.isNotEmpty ? make : null,
@@ -1735,8 +1723,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           'created_at': _sessionStartTime?.toUtc().toIso8601String(),
           'updated_at': DateTime.now().toUtc().toIso8601String(),
         });
-        sw.stop();
-        LokiService.instance.logSupabaseSuccess(operation: 'upsert', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
       } catch (e) {
         LokiService.instance.logSupabaseError(operation: 'upsert', table: 'diagnostic_sessions', responseTimeMs: 0, errorMessage: e.toString(), sessionId: _sessionId);
         if (mounted) {
@@ -2351,31 +2337,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         } else {
           // Messages exist - just clear VIN/vehicle fields but preserve session
 
-          // Update Supabase
-          if (SupabaseService.isAvailable) {
-            final currentUser = SupabaseService.client.auth.currentUser;
-            if (currentUser != null) {
-              // Industry standard: Filter by user_id for security
-              final sw = Stopwatch()..start();
-              try {
-                await SupabaseService.client
-                    .from('diagnostic_sessions')
-                    .update({
-                      'vin': null,
-                      'vehicle_year': null,
-                      'vehicle_make': null,
-                      'vehicle_model': null,
-                      'updated_at': DateTime.now().toUtc().toIso8601String(),
-                    })
-                    .eq('id', sessionIdToDelete)
-                    .eq('user_id', currentUser.id);
-                sw.stop();
-                LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
-              } catch (e) {
-                sw.stop();
-                LokiService.instance.logSupabaseError(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionIdToDelete);
-              }
-            }
+          // Update via Supabase — clear VIN/vehicle fields but preserve session
+          final sw = Stopwatch()..start();
+          try {
+            await _supabaseService.patchSession(sessionIdToDelete, {
+              'vin': null,
+              'vehicle_year': null,
+              'vehicle_make': null,
+              'vehicle_model': null,
+              'updated_at': DateTime.now().toUtc().toIso8601String(),
+            });
+          } catch (e) {
+            sw.stop();
+            LokiService.instance.logSupabaseError(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString(), sessionId: sessionIdToDelete);
           }
 
           // Update local database - recreate session without vehicle info
@@ -2801,23 +2775,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     });
 
     try {
-      // Update session status to in-progress in Supabase
-      if (SupabaseService.isAvailable) {
-        final currentUser = SupabaseService.client.auth.currentUser;
-        if (currentUser != null) {
-          final sw = Stopwatch()..start();
-          await SupabaseService.client
-              .from('diagnostic_sessions')
-              .update({
-                'status': 'in_progress',
-                'updated_at': DateTime.now().toUtc().toIso8601String(),
-              })
-              .eq('id', _sessionId!)
-              .eq('user_id', currentUser.id);
-          sw.stop();
-          LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
-        }
-      }
+      // Update session status to in-progress
+      await _supabaseService.patchSession(_sessionId!, {
+        'status': 'in_progress',
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
 
       // Update local database
       final session = await _supabaseService.downloadSession(_sessionId!);
@@ -2859,13 +2821,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   /// Industry standard: Let AI parse natural language instead of brittle regex
   Future<String> _extractSymptomFromText(String text) async {
     try {
-      final response = await http.post(
-        Uri.parse('https://api.openai.com/v1/chat/completions'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ${EnvironmentConfig.openAIApiKey}',
-        },
-        body: json.encode({
+      final data = await ApiClient.instance.post(
+        '/api/mobile/ai/chat',
+        body: {
           'model': 'gpt-4o-mini',
           'messages': [
             {
@@ -2876,40 +2834,36 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             {'role': 'user', 'content': text},
           ],
           'temperature': 0.3,
-          'max_tokens': 50,
-        }),
+          'maxTokens': 50,
+        },
       );
 
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final extractedSymptom = data['choices'][0]['message']['content']
-            .trim();
+      final extractedSymptom = (data['content'] as String? ?? '').trim();
 
-        // Remove quotes if OpenAI wrapped the response
-        String cleaned = extractedSymptom;
-        if ((cleaned.startsWith('"') && cleaned.endsWith('"')) ||
-            (cleaned.startsWith("'") && cleaned.endsWith("'"))) {
-          cleaned = cleaned.substring(1, cleaned.length - 1);
-        }
+      // Remove quotes if OpenAI wrapped the response
+      String cleaned = extractedSymptom;
+      if ((cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+          (cleaned.startsWith("'") && cleaned.endsWith("'"))) {
+        cleaned = cleaned.substring(1, cleaned.length - 1);
+      }
 
-        // If OpenAI returned "NONE" or empty, return empty string (no symptom)
-        if (cleaned.isEmpty || cleaned.toUpperCase() == 'NONE') {
-          return '';
-        }
-
-        return cleaned;
-      } else {
-        LokiService.instance.logOpenAIError(
-          callType: 'symptom_extraction',
-          sessionId: _sessionId ?? '',
-          model: 'gpt-4o-mini',
-          responseTimeMs: 0,
-          errorCategory: response.statusCode == 429 ? 'rate_limit' : 'server_error',
-          errorMessage: 'HTTP ${response.statusCode}',
-          httpStatus: response.statusCode,
-        );
+      // If OpenAI returned "NONE" or empty, return empty string (no symptom)
+      if (cleaned.isEmpty || cleaned.toUpperCase() == 'NONE') {
         return '';
       }
+
+      return cleaned;
+    } on ApiException catch (e) {
+      LokiService.instance.logOpenAIError(
+        callType: 'symptom_extraction',
+        sessionId: _sessionId ?? '',
+        model: 'gpt-4o-mini',
+        responseTimeMs: 0,
+        errorCategory: e.statusCode == 429 ? 'rate_limit' : 'server_error',
+        errorMessage: 'HTTP ${e.statusCode}',
+        httpStatus: e.statusCode,
+      );
+      return '';
     } catch (e) {
       LokiService.instance.logOpenAIError(
         callType: 'symptom_extraction',
@@ -2928,13 +2882,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Future<Vehicle?> _parseVehicleInfoFromText(String text) async {
     // Industry standard: Use OpenAI to extract vehicle info (more accurate than regex)
     try {
-      final response = await http.post(
-        Uri.parse('https://api.openai.com/v1/chat/completions'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ${EnvironmentConfig.openAIApiKey}',
-        },
-        body: json.encode({
+      final data = await ApiClient.instance.post(
+        '/api/mobile/ai/chat',
+        body: {
           'model': 'gpt-4o-mini',
           'messages': [
             {
@@ -2960,44 +2910,41 @@ Example inputs/outputs:
             {'role': 'user', 'content': text},
           ],
           'temperature': 0.1, // Very low for consistency
-          'max_tokens': 100,
-        }),
+          'maxTokens': 100,
+        },
       );
 
-      if (response.statusCode == 200) {
-        final jsonResponse = json.decode(response.body);
-        final content = jsonResponse['choices'][0]['message']['content'].trim();
+      final content = (data['content'] as String? ?? '').trim();
 
-        // Parse the JSON response
-        final vehicleData = json.decode(content);
+      // Parse the JSON response
+      final vehicleData = json.decode(content) as Map<String, dynamic>;
 
-        // Extract fields
-        final year = vehicleData['year'] as String?;
-        final make = vehicleData['make'] as String?;
-        final model = vehicleData['model'] as String?;
-        final mileage = vehicleData['mileage'] as int?;
+      // Extract fields
+      final year = vehicleData['year'];
+      final make = vehicleData['make'] as String?;
+      final model = vehicleData['model'] as String?;
+      final mileage = vehicleData['mileage'] as int?;
 
-        // Only return if we found at least make
-        if (make != null && make.isNotEmpty) {
-          return Vehicle(
-            vin: null,
-            year: year != null ? int.tryParse(year) : null,
-            make: make,
-            model: model,
-            mileage: mileage,
-          );
-        }
-      } else {
-        LokiService.instance.logOpenAIError(
-          callType: 'vehicle_parse',
-          sessionId: _sessionId ?? '',
-          model: 'gpt-4o-mini',
-          responseTimeMs: 0,
-          errorCategory: response.statusCode == 429 ? 'rate_limit' : 'server_error',
-          errorMessage: 'HTTP ${response.statusCode}',
-          httpStatus: response.statusCode,
+      // Only return if we found at least make
+      if (make != null && make.isNotEmpty) {
+        return Vehicle(
+          vin: null,
+          year: year != null ? int.tryParse(year.toString()) : null,
+          make: make,
+          model: model,
+          mileage: mileage,
         );
       }
+    } on ApiException catch (e) {
+      LokiService.instance.logOpenAIError(
+        callType: 'vehicle_parse',
+        sessionId: _sessionId ?? '',
+        model: 'gpt-4o-mini',
+        responseTimeMs: 0,
+        errorCategory: e.statusCode == 429 ? 'rate_limit' : 'server_error',
+        errorMessage: 'HTTP ${e.statusCode}',
+        httpStatus: e.statusCode,
+      );
     } catch (e) {
       LokiService.instance.logOpenAIError(
         callType: 'vehicle_parse',
@@ -3263,8 +3210,10 @@ Example inputs/outputs:
       _sessionStartTime = DateTime.now();
     }
 
-    // Get user ID from auth
+    // Capture all ref-dependent values BEFORE any await — the widget may be
+    // unmounted by the time awaits resume (navigation happens before this call).
     final user = ref.read(currentUserProvider);
+    final sessionHistoryNotifier = ref.read(sessionHistoryProvider.notifier);
     final userId = user?.id;
 
     if (userId == null) {
@@ -3338,7 +3287,7 @@ Example inputs/outputs:
       );
 
       // Save session to local database and Supabase
-      await ref.read(sessionHistoryProvider.notifier).saveSession(sessionData);
+      await sessionHistoryNotifier.saveSession(sessionData);
 
       // Mark session as completed in UI state
       if (mounted) {
@@ -3383,12 +3332,13 @@ Example inputs/outputs:
         sessionDurationMinutes: sessionDurationMinutes,
       );
 
-      // Industry standard: Reload sessions from database to update statistics
-      // This ensures home screen statistics update immediately
-      if (mounted) {
-        await ref.read(sessionHistoryProvider.notifier).loadSessions();
+      // Reload sessions regardless of mount state — sessionHistoryNotifier was
+      // captured before navigation, so it's safe to call after unmount.
+      // This ensures home screen statistics reflect the completed session.
+      await sessionHistoryNotifier.loadSessions();
 
-        // Show success confirmation using toast
+      // Show success confirmation using toast
+      if (mounted) {
         // Industry standard: Use toast for non-blocking feedback
         // Note: Navigation already happened before this method was called
         Future.delayed(const Duration(milliseconds: 300), () {
@@ -3961,21 +3911,16 @@ Then stop - do not provide the requested off-topic information.''';
     late final Response streamResponse;
     try {
       streamResponse = await dio.post(
-        'https://api.openai.com/v1/chat/completions',
+        ApiClient.instance.buildUrl('/api/mobile/ai/chat/stream'),
         options: Options(
-          headers: {
-            'Authorization': 'Bearer ${EnvironmentConfig.openAIApiKey}',
-            'Content-Type': 'application/json',
-          },
+          headers: ApiClient.instance.authHeaders,
           responseType: ResponseType.stream,
         ),
         data: {
           'model': 'gpt-4o',
           'messages': messages,
-          'max_tokens': 1500,
+          'maxTokens': 1500,
           'temperature': 0.7,
-          'stream': true,
-          'stream_options': {'include_usage': true},
         },
       );
     } on DioException catch (e) {
@@ -4209,75 +4154,78 @@ Then stop - do not provide the requested off-topic information.''';
           ? 'Genera un título conciso y descriptivo (máximo 6 palabras) para esta conversación de diagnóstico automotriz. Formato: "Descripción del problema/síntoma" (ej., "P0420 Eficiencia Catalizador Bajo Umbral" o "Falla Motor Arranque Frío"). Sé específico y técnico como un título de orden de trabajo del taller. RESPONDE SOLO EN ESPAÑOL.'
           : 'Generate a concise, descriptive title (max 6 words) for this automotive diagnostic conversation. Format: "Issue/symptom description" (e.g., "P0420 Catalyst Efficiency Below Threshold" or "Engine Misfire Cold Start Issues"). Be specific and technical like a shop work order title.';
 
-      final request = {
-        'model': 'gpt-4o-mini', // Fast and cost-effective for title generation
-        'messages': [
-          {'role': 'system', 'content': systemPrompt},
-          {
-            'role': 'user',
-            'content':
-                'Mechanic: $userPreview\n\nAI Diagnostic Response: $aiPreview',
-          },
-        ],
-        'max_tokens': 20,
-        'temperature': 0.7,
-      };
-
-      final response = await http.post(
-        Uri.parse('https://api.openai.com/v1/chat/completions'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ${EnvironmentConfig.openAIApiKey}',
+      final data = await ApiClient.instance.post(
+        '/api/mobile/ai/chat',
+        body: {
+          'model': 'gpt-4o-mini', // Fast and cost-effective for title generation
+          'messages': [
+            {'role': 'system', 'content': systemPrompt},
+            {
+              'role': 'user',
+              'content':
+                  'Mechanic: $userPreview\n\nAI Diagnostic Response: $aiPreview',
+            },
+          ],
+          'maxTokens': 20,
+          'temperature': 0.7,
         },
-        body: json.encode(request),
       );
 
-      if (response.statusCode != 200) {
-        LokiService.instance.logOpenAIError(
-          callType: 'session_title',
-          sessionId: _sessionId ?? '',
-          model: 'gpt-4o-mini',
-          responseTimeMs: 0,
-          errorCategory: response.statusCode == 429 ? 'rate_limit' : 'server_error',
-          errorMessage: 'HTTP ${response.statusCode}',
-          httpStatus: response.statusCode,
+      String generatedTitle = (data['content'] as String? ?? '').trim();
+
+      // Remove quotes if AI wrapped title in quotes
+      if (generatedTitle.startsWith('"') || generatedTitle.startsWith("'")) {
+        generatedTitle = generatedTitle.substring(1);
+      }
+      if (generatedTitle.endsWith('"') || generatedTitle.endsWith("'")) {
+        generatedTitle = generatedTitle.substring(
+          0,
+          generatedTitle.length - 1,
         );
-      } else {
-        final data = json.decode(response.body);
-        String generatedTitle =
-            data['choices'][0]['message']['content']?.trim() ?? '';
+      }
 
-        // Remove quotes if AI wrapped title in quotes
-        if (generatedTitle.startsWith('"') || generatedTitle.startsWith("'")) {
-          generatedTitle = generatedTitle.substring(1);
-        }
-        if (generatedTitle.endsWith('"') || generatedTitle.endsWith("'")) {
-          generatedTitle = generatedTitle.substring(
-            0,
-            generatedTitle.length - 1,
-          );
-        }
+      // Add vehicle prefix if available (YEAR MAKE MODEL format)
+      String finalTitle = generatedTitle;
+      if (_decodedVehicle != null &&
+          _decodedVehicle!.make != null &&
+          _decodedVehicle!.model != null) {
+        final vehicleString =
+            '${_decodedVehicle!.year ?? ''} ${_decodedVehicle!.make} ${_decodedVehicle!.model}'
+                .trim();
+        finalTitle = '$vehicleString: $generatedTitle';
+      }
 
-        // Add vehicle prefix if available (YEAR MAKE MODEL format)
-        String finalTitle = generatedTitle;
-        if (_decodedVehicle != null &&
-            _decodedVehicle!.make != null &&
-            _decodedVehicle!.model != null) {
-          final vehicleString =
-              '${_decodedVehicle!.year ?? ''} ${_decodedVehicle!.make} ${_decodedVehicle!.model}'
-                  .trim();
-          finalTitle = '$vehicleString: $generatedTitle';
-        }
+      if (mounted && finalTitle.isNotEmpty) {
+        setState(() {
+          _sessionTitle = finalTitle;
+          _shouldAnimateTitle = true; // Animate the title change
+        });
 
-        if (mounted && finalTitle.isNotEmpty) {
-          setState(() {
-            _sessionTitle = finalTitle;
-            _shouldAnimateTitle = true; // Animate the title change
-          });
-
-          // Update session in database with new title
-          await _updateSessionTitle(finalTitle);
-        }
+        // Update session in database with new title
+        await _updateSessionTitle(finalTitle);
+      }
+    } on ApiException catch (e) {
+      LokiService.instance.logOpenAIError(
+        callType: 'session_title',
+        sessionId: _sessionId ?? '',
+        model: 'gpt-4o-mini',
+        responseTimeMs: 0,
+        errorCategory: e.statusCode == 429 ? 'rate_limit' : 'server_error',
+        errorMessage: 'HTTP ${e.statusCode}',
+        httpStatus: e.statusCode,
+      );
+      // Fallback to symptom-based title
+      final fallbackTitle = _generateSessionTitle(
+        vin: _capturedVIN ?? _decodedVehicle?.vin,
+        symptoms: _messages.isNotEmpty && _messages.first.isUser
+            ? _messages.first.text
+            : null,
+        status: SessionStatus.inProgress,
+      );
+      if (mounted) {
+        setState(() {
+          _sessionTitle = fallbackTitle;
+        });
       }
     } catch (e) {
       LokiService.instance.logOpenAIError(
@@ -4309,19 +4257,10 @@ Then stop - do not provide the requested off-topic information.''';
     if (_sessionId == null) return;
 
     try {
-      // Update in Supabase
-      if (SupabaseService.isAvailable) {
-        final sw = Stopwatch()..start();
-        await SupabaseService.client
-            .from('diagnostic_sessions')
-            .update({
-              'title': title,
-              'updated_at': DateTime.now().toUtc().toIso8601String(),
-            })
-            .eq('id', _sessionId!);
-        sw.stop();
-        LokiService.instance.logSupabaseSuccess(operation: 'update', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
-      }
+      await _supabaseService.patchSession(_sessionId!, {
+        'title': title,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
 
       // Update local database by re-saving the full session with new title
       // This triggers optimistic update in provider (doesn't reset state)

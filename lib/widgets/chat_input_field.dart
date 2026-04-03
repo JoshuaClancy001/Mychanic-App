@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mychanic/l10n/app_localizations.dart';
 import '../models/chat_message.dart';
 
 class ChatInputField extends ConsumerStatefulWidget {
@@ -52,6 +53,8 @@ class _ChatInputFieldState extends ConsumerState<ChatInputField> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     final theme = Theme.of(context);
 
     return Container(

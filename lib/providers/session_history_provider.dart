@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/diagnostic_session.dart';
 import '../services/supabase_service.dart';
+import '../services/api_client.dart';
 import '../services/interactive_diagnostic_repository.dart';
 import '../services/loki_service.dart';
 import 'auth_provider.dart';
@@ -252,14 +253,34 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
   final InteractiveDiagnosticRepository _interactiveRepository;
   final Ref _ref;
 
+  bool _isFetching = false;
+
   SessionHistoryNotifier(
     this._supabaseService,
     this._interactiveRepository,
     this._ref,
   ) : super(const SessionHistoryState());
 
+  Future<(List<DiagnosticSession>, List<Map<String, dynamic>>)> _fetchBoth() async {
+    final currentUser = _ref.read(currentUserProvider);
+    final results = await Future.wait([
+      _supabaseService.downloadSessions(),
+      if (currentUser?.id != null)
+        _interactiveRepository.loadUserSessions(currentUser!.id)
+      else
+        Future.value(<Map<String, dynamic>>[]),
+    ]);
+    return (
+      results[0] as List<DiagnosticSession>,
+      results[1] as List<Map<String, dynamic>>,
+    );
+  }
+
   /// Load sessions from Supabase (both chat and interactive)
   Future<void> loadSessions() async {
+    if (_isFetching) return;
+    _isFetching = true;
+
     // Don't show loading if we already have data (prevents flash)
     final shouldShowLoading =
         state.sessions.isEmpty && state.interactiveSessions.isEmpty;
@@ -277,19 +298,7 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
         return;
       }
 
-      // Load chat sessions
-      final chatSessions = await _supabaseService.downloadSessions();
-
-      // Load interactive sessions for current user
-      // Use _ref.read() for async operations (not _ref.watch())
-      final currentUser = _ref.read(currentUserProvider);
-      List<Map<String, dynamic>> interactiveSessions = [];
-
-      if (currentUser?.id != null) {
-        interactiveSessions = await _interactiveRepository.loadUserSessions(
-          currentUser!.id,
-        );
-      }
+      final (chatSessions, interactiveSessions) = await _fetchBoth();
 
       state = state.copyWith(
         sessions: chatSessions,
@@ -301,12 +310,16 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
         isLoading: false,
         errorMessage: 'Failed to load sessions: $e',
       );
+    } finally {
+      _isFetching = false;
     }
   }
 
   /// Refresh sessions from Supabase (pull-to-refresh)
   /// Loads both chat and interactive sessions
   Future<void> refreshSessions() async {
+    if (_isFetching) return;
+    _isFetching = true;
     state = state.copyWith(isLoading: true, errorMessage: null);
 
     try {
@@ -318,19 +331,7 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
         return;
       }
 
-      // Load chat sessions
-      final chatSessions = await _supabaseService.downloadSessions();
-
-      // Load interactive sessions for current user
-      // Use _ref.read() for async operations (not _ref.watch())
-      final currentUser = _ref.read(currentUserProvider);
-      List<Map<String, dynamic>> interactiveSessions = [];
-
-      if (currentUser?.id != null) {
-        interactiveSessions = await _interactiveRepository.loadUserSessions(
-          currentUser!.id,
-        );
-      }
+      final (chatSessions, interactiveSessions) = await _fetchBoth();
 
       state = state.copyWith(
         sessions: chatSessions,
@@ -343,6 +344,8 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
         isLoading: false,
         errorMessage: 'Failed to refresh sessions: $e',
       );
+    } finally {
+      _isFetching = false;
     }
   }
 
@@ -361,23 +364,19 @@ class SessionHistoryNotifier extends StateNotifier<SessionHistoryState> {
     // This searches the messages_data JSONB column in Supabase
     final sw = Stopwatch()..start();
     try {
-      if (SupabaseService.isAvailable) {
-        // Search in Supabase messages_data JSONB field
-        final results = await SupabaseService.client
-            .from('diagnostic_sessions')
-            .select('id')
-            .ilike('messages_data::text', '%$query%');
+      final data = await ApiClient.instance.get(
+        '/api/mobile/sessions',
+        queryParams: {'search': query},
+      );
+      sw.stop();
+      LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
+      final matchingIds = (data['ids'] as List? ?? []).map((id) => id as String).toSet();
 
-        sw.stop();
-        LokiService.instance.logSupabaseSuccess(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds);
-        final matchingIds = results.map((row) => row['id'] as String).toSet();
-
-        // Update state with matching session IDs
-        state = state.copyWith(
-          searchQuery: query,
-          chatSearchMatchingIds: matchingIds,
-        );
-      }
+      // Update state with matching session IDs
+      state = state.copyWith(
+        searchQuery: query,
+        chatSearchMatchingIds: matchingIds,
+      );
     } catch (e) {
       sw.stop();
       LokiService.instance.logSupabaseError(operation: 'select', table: 'diagnostic_sessions', responseTimeMs: sw.elapsedMilliseconds, errorMessage: e.toString());
@@ -529,9 +528,13 @@ final sessionStatisticsProvider = Provider<Map<String, dynamic>>((ref) {
   }
 
   final completedSessions = sessions.where((s) => s.isCompleted).length;
+  final completedInteractiveSessions = interactiveSessions
+      .where((s) => s['final_diagnosis_id'] != null)
+      .length;
   final inProgressSessions = sessions.length - completedSessions;
-  final completionRate = sessions.isNotEmpty
-      ? (completedSessions / sessions.length)
+  final totalSessions = sessions.length + interactiveSessions.length;
+  final completionRate = totalSessions > 0
+      ? ((completedSessions + completedInteractiveSessions) / totalSessions)
       : 0.0;
 
   final totalStepsCompleted = sessions.fold<int>(
@@ -564,7 +567,7 @@ final sessionStatisticsProvider = Provider<Map<String, dynamic>>((ref) {
 
   return {
     'total': sessions.length + interactiveSessions.length,
-    'completed': completedSessions,
+    'completed': completedSessions + completedInteractiveSessions,
     'inProgress': inProgressSessions,
     'completion_rate': completionRate,
     'total_steps_completed': totalStepsCompleted,
