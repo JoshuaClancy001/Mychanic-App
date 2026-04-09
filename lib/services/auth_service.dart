@@ -235,6 +235,7 @@ class AuthService {
       'status': shopData['status'],
       'created_at': shopData['createdAt'] ?? DateTime.now().toUtc().toIso8601String(),
       'updated_at': shopData['updatedAt'] ?? DateTime.now().toUtc().toIso8601String(),
+      'subscription_active': shopData['subscriptionActive'] ?? true,
     });
 
     return models.AuthState(

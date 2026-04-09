@@ -128,6 +128,8 @@ CREATE TABLE public.shops (
   mobile_shop_code character varying UNIQUE,
   shop_type text DEFAULT 'auto_repair'::text,
   is_active boolean DEFAULT true,
+  subscription_active boolean DEFAULT false,
+  monthly_rate numeric(10, 2) DEFAULT 0.00,
   CONSTRAINT shops_pkey PRIMARY KEY (id),
   CONSTRAINT shops_owner_id_fkey FOREIGN KEY (owner_id) REFERENCES public.users(id)
 );

@@ -17,6 +17,7 @@ import '../screens/interactive_diagnostic_sessions/select_diagnostic_version_scr
 import '../screens/interactive_diagnostic_sessions/diagnostic_session_flow_screen.dart';
 import '../screens/interactive_diagnostic_sessions/diagnostic_tree_view_screen.dart';
 import '../screens/settings_screen.dart';
+import '../screens/subscription_inactive_screen.dart';
 import '../l10n/app_localizations.dart';
 // import '../screens/auth/signup_screen.dart'; // Disabled - registration now handled via website
 // import '../screens/auth/email_verification_screen.dart'; // Disabled - keeping for potential future use
@@ -72,6 +73,21 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       // If authenticated and trying to access login, go to home
       if (isAuthenticated && state.matchedLocation.startsWith('/login')) {
         return '/home';
+      }
+
+      // Subscription gate: block non-admins when subscription is inactive
+      if (isAuthenticated) {
+        final authState = ref.read(authProvider);
+        final isAdmin = authState.user?.isAdmin ?? false;
+        final isSubscriptionActive = authState.shop?.subscriptionActive ?? true;
+        final isSubscriptionRoute = state.matchedLocation == '/subscription-inactive';
+
+        if (!isSubscriptionActive && !isAdmin && !isSubscriptionRoute) {
+          return '/subscription-inactive';
+        }
+        if ((isSubscriptionActive || isAdmin) && isSubscriptionRoute) {
+          return '/home';
+        }
       }
 
       // No redirect needed
@@ -135,6 +151,13 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const SettingsScreen(),
           ),
         ],
+      ),
+
+      // Subscription gate (no bottom nav, blocks app access)
+      GoRoute(
+        path: '/subscription-inactive',
+        name: 'subscription-inactive',
+        builder: (context, state) => const SubscriptionInactiveScreen(),
       ),
 
       // Other protected routes (without bottom nav)

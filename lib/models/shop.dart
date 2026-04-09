@@ -17,6 +17,7 @@ class Shop {
   final DateTime updatedAt;
   final String? logoUrl;
   final Map<String, dynamic>? settings;
+  final bool subscriptionActive;
 
   const Shop({
     required this.id,
@@ -35,6 +36,7 @@ class Shop {
     required this.updatedAt,
     this.logoUrl,
     this.settings,
+    this.subscriptionActive = true,
   });
 
   String get fullAddress => '$address, $city, $state $zipCode, $country';
@@ -63,6 +65,7 @@ class Shop {
       'updated_at': updatedAt.toIso8601String(),
       'logo_url': logoUrl,
       'settings': settings,
+      'subscription_active': subscriptionActive,
     };
   }
 
@@ -84,6 +87,7 @@ class Shop {
       updatedAt: DateTime.parse(json['updated_at'] as String),
       logoUrl: json['logo_url'] as String?,
       settings: json['settings'] as Map<String, dynamic>?,
+      subscriptionActive: json['subscription_active'] as bool? ?? true,
     );
   }
 
@@ -104,6 +108,7 @@ class Shop {
     DateTime? updatedAt,
     String? logoUrl,
     Map<String, dynamic>? settings,
+    bool? subscriptionActive,
   }) {
     return Shop(
       id: id ?? this.id,
@@ -122,6 +127,7 @@ class Shop {
       updatedAt: updatedAt ?? this.updatedAt,
       logoUrl: logoUrl ?? this.logoUrl,
       settings: settings ?? this.settings,
+      subscriptionActive: subscriptionActive ?? this.subscriptionActive,
     );
   }
 
