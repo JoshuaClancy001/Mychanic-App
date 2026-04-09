@@ -36,6 +36,10 @@ class _ComprehensiveDiagnosisSetupScreenState
   void initState() {
     super.initState();
     _vinController.addListener(_onVinChanged);
+    // Reset VIN state so previous session data doesn't carry over
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(vinStateProvider.notifier).reset();
+    });
 
     // Open VIN scanner automatically on first load — delay to let route animation finish
     Future.delayed(const Duration(milliseconds: 500), () {
