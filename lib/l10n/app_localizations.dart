@@ -2309,8 +2309,20 @@ abstract class AppLocalizations {
   /// No description provided for @pleaseAddAtLeastOneDtcCode.
   ///
   /// In en, this message translates to:
-  /// **'Please add at least one DTC code'**
+  /// **'Please add at least one DTC code or indicate no codes were found'**
   String get pleaseAddAtLeastOneDtcCode;
+
+  /// No description provided for @noDtcCodesFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No DTC codes found'**
+  String get noDtcCodesFound;
+
+  /// No description provided for @noDtcCodesFoundDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanner showed no trouble codes'**
+  String get noDtcCodesFoundDescription;
 
   /// No description provided for @pleaseDescribeTheSymptoms.
   ///

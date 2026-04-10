@@ -1193,7 +1193,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get pleaseAddAtLeastOneDtcCode =>
-      'Por favor añade al menos un código DTC';
+      'Por favor añade al menos un código DTC o indica que no se encontraron códigos';
+
+  @override
+  String get noDtcCodesFound => 'No se encontraron códigos DTC';
+
+  @override
+  String get noDtcCodesFoundDescription =>
+      'El escáner no mostró códigos de falla';
 
   @override
   String get pleaseDescribeTheSymptoms => 'Por favor describe los síntomas';

@@ -1176,7 +1176,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Please enter vehicle information';
 
   @override
-  String get pleaseAddAtLeastOneDtcCode => 'Please add at least one DTC code';
+  String get pleaseAddAtLeastOneDtcCode =>
+      'Please add at least one DTC code or indicate no codes were found';
+
+  @override
+  String get noDtcCodesFound => 'No DTC codes found';
+
+  @override
+  String get noDtcCodesFoundDescription => 'Scanner showed no trouble codes';
 
   @override
   String get pleaseDescribeTheSymptoms => 'Please describe the symptoms';

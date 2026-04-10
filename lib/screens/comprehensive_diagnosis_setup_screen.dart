@@ -30,6 +30,7 @@ class _ComprehensiveDiagnosisSetupScreenState
   final FocusNode _vinFocusNode = FocusNode();
 
   bool _showManualVinEntry = false;
+  bool _noDtcCodesFound = false;
   List<String> _addedDtcCodes = [];
 
   @override
@@ -159,7 +160,7 @@ class _ComprehensiveDiagnosisSetupScreenState
       return;
     }
 
-    if (_addedDtcCodes.isEmpty) {
+    if (_addedDtcCodes.isEmpty && !_noDtcCodesFound) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(l10n.pleaseAddAtLeastOneDtcCode)));
@@ -256,15 +257,15 @@ class _ComprehensiveDiagnosisSetupScreenState
                     theme,
                     stepNumber: 2,
                     title: l10n.diagnosticTroubleCodesLabel,
-                    isComplete: _addedDtcCodes.isNotEmpty,
+                    isComplete: _addedDtcCodes.isNotEmpty || _noDtcCodesFound,
                   ),
                   const SizedBox(height: 16),
                   _buildDtcEntrySection(theme, l10n),
                   const SizedBox(height: 32),
                 ],
 
-                // Step 3: Symptoms Section (only visible if DTC codes are added)
-                if (isVinComplete && _addedDtcCodes.isNotEmpty) ...[
+                // Step 3: Symptoms Section (only visible if DTC codes are added or none found)
+                if (isVinComplete && (_addedDtcCodes.isNotEmpty || _noDtcCodesFound)) ...[
                   _buildStepHeader(
                     theme,
                     stepNumber: 3,
@@ -278,7 +279,7 @@ class _ComprehensiveDiagnosisSetupScreenState
 
                 // Step 4: Summary and Proceed Button (only visible if all are complete)
                 if (isVinComplete &&
-                    _addedDtcCodes.isNotEmpty &&
+                    (_addedDtcCodes.isNotEmpty || _noDtcCodesFound) &&
                     _symptomsController.text.trim().isNotEmpty) ...[
                   _buildStepHeader(
                     theme,
@@ -297,7 +298,7 @@ class _ComprehensiveDiagnosisSetupScreenState
                   child: ElevatedButton(
                     onPressed:
                         (isVinComplete &&
-                            _addedDtcCodes.isNotEmpty &&
+                            (_addedDtcCodes.isNotEmpty || _noDtcCodesFound) &&
                             _symptomsController.text.trim().isNotEmpty)
                         ? _proceedToProblemDescription
                         : null,
@@ -747,6 +748,57 @@ class _ComprehensiveDiagnosisSetupScreenState
               ],
             ),
 
+            // No DTC codes option
+            const SizedBox(height: 16),
+            const Divider(),
+            const SizedBox(height: 8),
+            InkWell(
+              onTap: () {
+                setState(() {
+                  _noDtcCodesFound = !_noDtcCodesFound;
+                  if (_noDtcCodesFound) _addedDtcCodes.clear();
+                });
+              },
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8.0),
+                child: Row(
+                  children: [
+                    Checkbox(
+                      value: _noDtcCodesFound,
+                      onChanged: (value) {
+                        setState(() {
+                          _noDtcCodesFound = value ?? false;
+                          if (_noDtcCodesFound) _addedDtcCodes.clear();
+                        });
+                      },
+                      activeColor: AppTheme.mychanicBlue,
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.noDtcCodesFound,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          Text(
+                            l10n.noDtcCodesFoundDescription,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: AppTheme.charcoal.withValues(alpha: 0.6),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
             // Added DTC Codes Display
             if (_addedDtcCodes.isNotEmpty) ...[
               const SizedBox(height: 24),
@@ -958,7 +1010,9 @@ class _ComprehensiveDiagnosisSetupScreenState
             const SizedBox(height: 8),
             _buildSummaryRow(
               '${l10n.dtcCodesLabel}:',
-              l10n.codesAddedCount(_addedDtcCodes.length),
+              _noDtcCodesFound
+                  ? l10n.noDtcCodesFound
+                  : l10n.codesAddedCount(_addedDtcCodes.length),
               theme,
             ),
             const SizedBox(height: 8),
