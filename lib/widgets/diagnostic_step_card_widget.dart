@@ -1,6 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mychanic/l10n/app_localizations.dart';
 import '../models/diagnostic_step.dart';
 import '../models/step_selection_state.dart';
 import '../providers/active_steps_provider.dart';
@@ -35,6 +35,7 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
     StepSelectionState? stepState,
     WidgetRef ref,
   ) {
+    final l10n = AppLocalizations.of(context)!;
     final isActive = stepState?.isActive ?? false;
     final isCompleted = stepState?.isCompleted ?? false;
     final canBeSelected = stepState?.canBeSelected ?? true;
@@ -79,6 +80,7 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
                     canBeSelected,
                     isActive,
                     isCompleted,
+                    l10n,
                   ),
                   if (stepState?.notes != null &&
                       stepState!.notes!.isNotEmpty) ...[
@@ -100,6 +102,7 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
     StepSelectionState? stepState,
     WidgetRef ref,
   ) {
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       height: 60,
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -153,7 +156,7 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
                     ],
                   ),
                 ),
-                _buildCompressedActions(theme, stepState, ref),
+                _buildCompressedActions(theme, stepState, ref, l10n),
               ],
             ),
           ),
@@ -231,50 +234,6 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
     );
   }
 
-  Widget _buildToolsSection(ThemeData theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(Icons.build, size: 26, color: theme.colorScheme.primary),
-            const SizedBox(width: 6),
-            Text(
-              'Tools needed:',
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 6,
-          runSpacing: 4,
-          children: diagnosticStep.tools.map((tool) {
-            return Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Text(
-                tool,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-
   Widget _buildExpectedResultSection(ThemeData theme) {
     return Container(
       padding: const EdgeInsets.all(12),
@@ -325,23 +284,24 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
     bool canBeSelected,
     bool isActive,
     bool isCompleted,
+    AppLocalizations l10n,
   ) {
     if (isCompleted) {
       return _buildCompletedActions(theme, stepState, ref);
     }
 
     if (isActive) {
-      return _buildActiveActions(theme, ref);
+      return _buildActiveActions(theme, ref, l10n);
     }
 
     if (canBeSelected) {
-      return _buildSelectionButton(theme, ref);
+      return _buildSelectionButton(theme, ref, l10n);
     }
 
     return const SizedBox.shrink();
   }
 
-  Widget _buildSelectionButton(ThemeData theme, WidgetRef ref) {
+  Widget _buildSelectionButton(ThemeData theme, WidgetRef ref, AppLocalizations l10n) {
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton.icon(
@@ -369,7 +329,7 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
     );
   }
 
-  Widget _buildActiveActions(ThemeData theme, WidgetRef ref) {
+  Widget _buildActiveActions(ThemeData theme, WidgetRef ref, AppLocalizations l10n) {
     return Row(
       children: [
         Expanded(
@@ -477,6 +437,7 @@ class DiagnosticStepCardWidget extends ConsumerWidget {
     ThemeData theme,
     StepSelectionState? stepState,
     WidgetRef ref,
+    AppLocalizations l10n,
   ) {
     return Row(
       mainAxisSize: MainAxisSize.min,

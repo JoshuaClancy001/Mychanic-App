@@ -2309,8 +2309,20 @@ abstract class AppLocalizations {
   /// No description provided for @pleaseAddAtLeastOneDtcCode.
   ///
   /// In en, this message translates to:
-  /// **'Please add at least one DTC code'**
+  /// **'Please add at least one DTC code or indicate no codes were found'**
   String get pleaseAddAtLeastOneDtcCode;
+
+  /// No description provided for @noDtcCodesFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No DTC codes found'**
+  String get noDtcCodesFound;
+
+  /// No description provided for @noDtcCodesFoundDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanner showed no trouble codes'**
+  String get noDtcCodesFoundDescription;
 
   /// No description provided for @pleaseDescribeTheSymptoms.
   ///
@@ -2485,6 +2497,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Processing image...'**
   String get processingImage;
+
+  /// No description provided for @tryThisStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Try This Step'**
+  String get tryThisStep;
+
+  /// No description provided for @notHelpfulButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Not Helpful'**
+  String get notHelpfulButton;
+
+  /// No description provided for @markCompletedTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark Completed'**
+  String get markCompletedTooltip;
+
+  /// No description provided for @markNotHelpfulTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark Not Helpful'**
+  String get markNotHelpfulTooltip;
 }
 
 class _AppLocalizationsDelegate

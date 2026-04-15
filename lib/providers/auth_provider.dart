@@ -54,6 +54,11 @@ final isTechnicianProvider = Provider<bool>((ref) {
   return user?.isTechnician ?? false;
 });
 
+final isSubscriptionActiveProvider = Provider<bool>((ref) {
+  final shop = ref.watch(currentShopProvider);
+  return shop?.subscriptionActive ?? true;
+});
+
 class AuthNotifier extends StateNotifier<AuthState> {
   final Ref _ref;
   // String? _pendingVerificationEmail; // Disabled - email verification not required

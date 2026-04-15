@@ -71,3 +71,10 @@ test/reports/
 .flutter-plugins
 
 .flutter-plugins-dependencies
+
+
+# Build Scripts
+
+build_release_android.sh
+build_release_ios.sh
+run_dev.sh

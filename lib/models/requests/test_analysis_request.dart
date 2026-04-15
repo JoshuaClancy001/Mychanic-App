@@ -41,7 +41,8 @@ class TestAnalysisRequest extends AIRequest {
     this.testHistorySummary,
     double temperature = 0.5,
     int? maxTokens,
-  }) : super(model: model, temperature: temperature, maxTokens: maxTokens);
+    String sessionId = '',
+  }) : super(model: model, temperature: temperature, maxTokens: maxTokens, sessionId: sessionId);
 
   @override
   String get systemPrompt =>

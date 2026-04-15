@@ -26,6 +26,7 @@ class InitialHypothesesRequest extends AIRequest {
     this.additionalContext,
     super.temperature = 0.6, // Moderate temperature for balanced responses
     super.maxTokens,
+    super.sessionId,
   });
 
   @override

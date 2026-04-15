@@ -1,86 +1,25 @@
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-
 class EnvironmentConfig {
-  // Industry standard: Use dart-define for production builds, .env for development
-  static String get openAIApiKey {
-    // Try dart-define first (production), fallback to .env (development)
-    const dartDefineKey = String.fromEnvironment('OPENAI_API_KEY');
-    if (dartDefineKey.isNotEmpty) {
-      return dartDefineKey;
-    }
-    
-    final key = dotenv.env['OPENAI_API_KEY'];
-    if (key == null || key.isEmpty) {
-      throw Exception('OPENAI_API_KEY not found in environment variables');
-    }
-    return key;
+  static String get apiBaseUrl {
+    const url = String.fromEnvironment('API_BASE_URL');
+    if (url.isEmpty) throw Exception('API_BASE_URL not configured');
+    return url;
   }
 
+  // Safe to expose — scoped by Row Level Security on the database.
   static String get supabaseUrl {
-    // Try dart-define first (production), fallback to .env (development)
-    const dartDefineUrl = String.fromEnvironment('SUPABASE_URL');
-    if (dartDefineUrl.isNotEmpty) {
-      return dartDefineUrl;
-    }
-    
-    final url = dotenv.env['SUPABASE_URL'];
-    if (url == null || url.isEmpty) {
-      throw Exception('SUPABASE_URL not found in environment variables');
-    }
+    const url = String.fromEnvironment('SUPABASE_URL');
+    if (url.isEmpty) throw Exception('SUPABASE_URL not configured');
     return url;
   }
 
   static String get supabaseAnonKey {
-    // Try dart-define first (production), fallback to .env (development)
-    const dartDefineKey = String.fromEnvironment('SUPABASE_ANON_KEY');
-    if (dartDefineKey.isNotEmpty) {
-      return dartDefineKey;
-    }
-    
-    final key = dotenv.env['SUPABASE_ANON_KEY'];
-    if (key == null || key.isEmpty) {
-      throw Exception('SUPABASE_ANON_KEY not found in environment variables');
-    }
+    const key = String.fromEnvironment('SUPABASE_ANON_KEY');
+    if (key.isEmpty) throw Exception('SUPABASE_ANON_KEY not configured');
     return key;
   }
 
-  static bool get isOpenAIConfigured {
-    try {
-      openAIApiKey;
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  static bool get isSupabaseConfigured {
-    try {
-      supabaseUrl;
-      supabaseAnonKey;
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  static Map<String, String> get allEnvironmentVariables {
-    return Map<String, String>.from(dotenv.env);
-  }
-
-  static bool isConfigured(String key) {
-    final value = dotenv.env[key];
-    return value != null && value.isNotEmpty;
-  }
-
-  static String? getOptional(String key) {
-    return dotenv.env[key];
-  }
-
-  static String getRequired(String key) {
-    final value = dotenv.env[key];
-    if (value == null || value.isEmpty) {
-      throw Exception('$key not found in environment variables');
-    }
-    return value;
+  static String get environment {
+    const value = String.fromEnvironment('ENVIRONMENT');
+    return value.isEmpty ? 'development' : value;
   }
 }

@@ -1,33 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'app.dart';
-import 'services/supabase_service.dart';
+import 'services/api_client.dart';
+import 'services/auth_service.dart';
 import 'services/notification_service.dart';
 import 'providers/language_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Load environment variables
-  await dotenv.load(fileName: ".env");
-
   // Preload language preference before app starts to avoid flash of wrong language
   final initialLocale = await preloadLanguagePreference();
 
-  // Initialize Supabase (required for app functionality)
-  try {
-    await SupabaseService.initialize();
-  } catch (e) {
-    // Supabase initialization failed - app requires internet
-  }
+  // Initialize API client (loads persisted tokens from storage)
+  await ApiClient.instance.initialize();
+
+  // Restore auth session from stored tokens (no-op if no tokens saved)
+  await AuthService.getCurrentSession();
 
   // Initialize notifications and request permissions
   await NotificationService.initialize();
+
   runApp(
     ProviderScope(
       overrides: [
-        // Override the language provider with the preloaded locale
         languageProvider.overrideWith((ref) => LanguageNotifier(initialLocale)),
       ],
       child: const MychanicApp(),

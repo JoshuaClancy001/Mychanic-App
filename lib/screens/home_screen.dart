@@ -23,14 +23,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-
-    // Reload sessions from Supabase when screen loads
-    // This ensures data is always fresh, especially after creating new sessions
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _reloadData();
-      }
-    });
   }
 
   @override
@@ -171,11 +163,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         child: _buildCompactStatCard(
                           icon: Icons.trending_up,
                           label: l10n.rate,
-                          value:
-                              statistics['total'] != null &&
-                                  statistics['total'] > 0
-                              ? '${((statistics['completed'] ?? 0) / statistics['total'] * 100).round()}%'
-                              : '0%',
+                          value: '${((statistics['completion_rate'] ?? 0.0) * 100).round()}%',
                           color: AppTheme.mychanicBlue,
                         ),
                       ),

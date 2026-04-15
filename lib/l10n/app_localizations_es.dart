@@ -1193,7 +1193,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get pleaseAddAtLeastOneDtcCode =>
-      'Por favor añade al menos un código DTC';
+      'Por favor añade al menos un código DTC o indica que no se encontraron códigos';
+
+  @override
+  String get noDtcCodesFound => 'No se encontraron códigos DTC';
+
+  @override
+  String get noDtcCodesFoundDescription =>
+      'El escáner no mostró códigos de falla';
 
   @override
   String get pleaseDescribeTheSymptoms => 'Por favor describe los síntomas';
@@ -1287,4 +1294,16 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get processingImage => 'Procesando imagen...';
+
+  @override
+  String get tryThisStep => 'Probar Este Paso';
+
+  @override
+  String get notHelpfulButton => 'No Útil';
+
+  @override
+  String get markCompletedTooltip => 'Marcar Completado';
+
+  @override
+  String get markNotHelpfulTooltip => 'Marcar No Útil';
 }

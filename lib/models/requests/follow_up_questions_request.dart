@@ -22,6 +22,7 @@ class FollowUpQuestionsRequest extends AIRequest {
     required super.model,
     super.temperature = 0.7,
     super.maxTokens,
+    super.sessionId,
   });
 
   @override

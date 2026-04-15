@@ -37,6 +37,7 @@ class DiagnosticSessionContextBuilder {
           state.followUpAnswers.isNotEmpty ? state.followUpAnswers : null,
       model: 'gpt-4o',
       maxTokens: 500,
+      sessionId: state.sessionId ?? '',
     );
     return request;
   }
@@ -49,6 +50,7 @@ class DiagnosticSessionContextBuilder {
       symptoms: state.symptoms,
       model: 'gpt-4o',
       maxTokens: 400,
+      sessionId: state.sessionId ?? '',
     );
     return request;
   }
@@ -63,6 +65,7 @@ class DiagnosticSessionContextBuilder {
           state.followUpAnswers.isNotEmpty ? state.followUpAnswers : null,
       model: 'gpt-4o',
       maxTokens: 500,
+      sessionId: state.sessionId ?? '',
     );
 
     return request;
@@ -123,6 +126,7 @@ class DiagnosticSessionContextBuilder {
       model: 'gpt-4o',
       temperature: 0.5,
       maxTokens: 300,
+      sessionId: state.sessionId ?? '',
     );
     
     return request;
@@ -190,6 +194,7 @@ class DiagnosticSessionContextBuilder {
       additionalContext: additionalContext,
       model: 'gpt-4o',
       maxTokens: 500,
+      sessionId: state.sessionId ?? '',
     );
 
     return request;
@@ -234,6 +239,7 @@ class DiagnosticSessionContextBuilder {
       followUpAnswers: const {},
       model: 'gpt-4o',
       maxTokens: 2000,
+      sessionId: state.sessionId ?? '',
     );
     
     return request;
@@ -268,7 +274,7 @@ class DiagnosticSessionContextBuilder {
       conversationHistory: conversationHistory,
       model: 'gpt-4o',
       maxTokens: 200,
-
+      sessionId: state.sessionId ?? '',
     );
     
     return request;

@@ -26,9 +26,6 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
   final ScrollController _scrollController = ScrollController();
   bool _showSearch = false;
   bool _isResumingInteractiveSession = false;
-  bool _isEditMode =
-      false; // Industry standard: Edit mode for multi-select delete
-  Set<String> _selectedSessions = {}; // Selected session IDs
 
   @override
   void initState() {
@@ -44,25 +41,6 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
-  }
-
-  void _toggleEditMode() {
-    setState(() {
-      _isEditMode = !_isEditMode;
-      if (!_isEditMode) {
-        _selectedSessions.clear(); // Clear selection when exiting edit mode
-      }
-    });
-  }
-
-  void _toggleSessionSelection(String sessionId) {
-    setState(() {
-      if (_selectedSessions.contains(sessionId)) {
-        _selectedSessions.remove(sessionId);
-      } else {
-        _selectedSessions.add(sessionId);
-      }
-    });
   }
 
   String _formatTimeAgo(DateTime date) {
@@ -147,72 +125,50 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: _isEditMode
-            ? Text(l10n.sessionsSelected(_selectedSessions.length))
-            : (_showSearch
-                  ? _buildSearchField(theme, l10n)
-                  : Text(l10n.sessionHistory)),
+        title: _showSearch
+            ? _buildSearchField(theme, l10n)
+            : Text(l10n.sessionHistory),
         backgroundColor: AppTheme.primaryColor,
         foregroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(_isEditMode ? Icons.close : Icons.arrow_back),
-          onPressed: () {
-            if (_isEditMode) {
-              _toggleEditMode();
-            } else {
-              context.pop();
-            }
-          },
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
         ),
-        actions: _isEditMode
-            ? [
-                // Delete button in edit mode
-                if (_selectedSessions.isNotEmpty)
-                  IconButton(
-                    icon: const Icon(Icons.delete),
-                    onPressed: _showDeleteSelectedDialog,
-                  ),
-              ]
-            : [
-                // Edit button (pencil icon)
-                IconButton(
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: _toggleEditMode,
-                ),
-                // Search toggle
-                IconButton(
-                  icon: Icon(_showSearch ? Icons.close : Icons.search),
-                  onPressed: _toggleSearch,
-                ),
-                // Filter menu - native platform picker
-                IconButton(
-                  icon: const Icon(Icons.filter_list),
-                  onPressed: () =>
-                      _showFilterPicker(context, theme, historyState.filter),
-                ),
-                // Refresh button
-                IconButton(
-                  icon: const Icon(Icons.refresh),
-                  onPressed: () async {
-                    try {
-                      await ref
-                          .read(sessionHistoryProvider.notifier)
-                          .refreshSessions();
-                      if (mounted) {
-                        Fluttertoast.showToast(msg: 'Sessions refreshed');
-                      }
-                    } catch (e) {
-                      if (mounted) {
-                        Fluttertoast.showToast(
-                          msg: 'Refresh failed: $e',
-                          toastLength: Toast.LENGTH_LONG,
-                        );
-                      }
-                    }
-                  },
-                ),
-              ],
+        actions: [
+          // Search toggle
+          IconButton(
+            icon: Icon(_showSearch ? Icons.close : Icons.search),
+            onPressed: _toggleSearch,
+          ),
+          // Filter menu - native platform picker
+          IconButton(
+            icon: const Icon(Icons.filter_list),
+            onPressed: () =>
+                _showFilterPicker(context, theme, historyState.filter),
+          ),
+          // Refresh button
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: () async {
+              try {
+                await ref
+                    .read(sessionHistoryProvider.notifier)
+                    .refreshSessions();
+                if (mounted) {
+                  Fluttertoast.showToast(msg: 'Sessions refreshed');
+                }
+              } catch (e) {
+                if (mounted) {
+                  Fluttertoast.showToast(
+                    msg: 'Refresh failed: $e',
+                    toastLength: Toast.LENGTH_LONG,
+                  );
+                }
+              }
+            },
+          ),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -552,32 +508,6 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
             final item = filteredSessions[index];
 
             if (item is DiagnosticSession) {
-              if (_isEditMode) {
-                // Keep edit-mode selection for chat sessions
-                return CheckboxListTile(
-                  value: _selectedSessions.contains(item.id),
-                  onChanged: (bool? value) {
-                    _toggleSessionSelection(item.id);
-                  },
-                  title: Text(
-                    _generateSessionTitle(item),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    _getVehicleDisplay(item),
-                    style: const TextStyle(fontSize: 13),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  activeColor: AppTheme.primaryColor,
-                );
-              }
-
               return _buildChatSessionItem(theme, item);
             }
 
@@ -733,92 +663,6 @@ class _SessionHistoryScreenState extends ConsumerState<SessionHistoryScreen> {
         builder: (context) => SessionDetailScreen(sessionId: session.id),
       ),
     );
-  }
-
-  void _showDeleteSelectedDialog() {
-    final l10n = AppLocalizations.of(context)!;
-
-    if (Platform.isIOS) {
-      showCupertinoDialog(
-        context: context,
-        builder: (BuildContext context) => CupertinoAlertDialog(
-          title: Text(l10n.deleteSessionsTitle),
-          content: Text(l10n.deleteSessionsConfirm(_selectedSessions.length)),
-          actions: [
-            CupertinoDialogAction(
-              isDefaultAction: true,
-              onPressed: () => Navigator.pop(context),
-              child: Text(AppLocalizations.of(context)!.cancel),
-            ),
-            CupertinoDialogAction(
-              isDestructiveAction: true,
-              onPressed: () async {
-                Navigator.pop(context);
-                await _deleteSelectedSessions();
-              },
-              child: Text(l10n.delete),
-            ),
-          ],
-        ),
-      );
-    } else {
-      showDialog(
-        context: context,
-        builder: (BuildContext context) => AlertDialog(
-          title: Text(l10n.deleteSessionsTitle),
-          content: Text(l10n.deleteSessionsConfirm(_selectedSessions.length)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(AppLocalizations.of(context)!.cancel),
-            ),
-            TextButton(
-              onPressed: () async {
-                Navigator.pop(context);
-                await _deleteSelectedSessions();
-              },
-              style: TextButton.styleFrom(foregroundColor: Colors.red),
-              child: Text(l10n.delete),
-            ),
-          ],
-        ),
-      );
-    }
-  }
-
-  Future<void> _deleteSelectedSessions() async {
-    final sessionIds = _selectedSessions.toList();
-    int successCount = 0;
-
-    for (final sessionId in sessionIds) {
-      final success = await ref
-          .read(sessionHistoryProvider.notifier)
-          .deleteSession(sessionId);
-      if (success) successCount++;
-    }
-
-    if (mounted) {
-      setState(() {
-        _selectedSessions.clear();
-        _isEditMode = false;
-      });
-
-      // Industry standard: Native device notification
-      Fluttertoast.showToast(
-        msg: "Deleted $successCount of ${sessionIds.length} session(s)",
-        toastLength: Toast.LENGTH_SHORT,
-        gravity: ToastGravity.BOTTOM,
-        timeInSecForIosWeb: 2,
-        backgroundColor: successCount == sessionIds.length
-            ? Colors.green
-            : Colors.orange,
-        textColor: Colors.white,
-        fontSize: 16.0,
-      );
-
-      // Refresh the session list to update statistics
-      await ref.read(sessionHistoryProvider.notifier).loadSessions();
-    }
   }
 
   /// Build individual interactive session item
